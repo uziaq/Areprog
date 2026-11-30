@@ -225,3 +225,19 @@
     @media (max-width: 520px) {
       .odis-real-photos { grid-template-columns: 1fr; }
     }
+
+    /* RÉPARATION BCM2 AUDI (/diagnostic/reparation-bcm2-audi) */
+    .bcm-hero-fig { max-width: 420px; margin-left: auto; }
+    .bcm-note { color: var(--muted); font-size: .85rem; line-height: 1.7; margin-top: 1.5rem; }
+    .bcm-faq-list { margin-top: 3rem; max-width: 820px; border-top: 1px solid var(--border); }
+    .bcm-faq-list details { border-bottom: 1px solid var(--border); }
+    .bcm-faq-list summary {
+      cursor: pointer; padding: 1.2rem 0;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700; font-size: 1.15rem; text-transform: uppercase;
+    }
+    .bcm-faq-list summary:hover { color: var(--blue); }
+    .bcm-faq-list details p { color: var(--muted); line-height: 1.8; font-size: .92rem; padding-bottom: 1.2rem; margin: 0; }
+    @media (max-width: 900px) {
+      .bcm-hero-fig { margin: 0 auto; }
+    }
