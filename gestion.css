@@ -486,7 +486,9 @@ select option{background:var(--bg2);color:var(--text)}
 /* Modal RDV */
 .rdv-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:320;align-items:center;justify-content:center;padding:20px}
 .rdv-modal.open{display:flex}
-.rdv-box{background:var(--bg2);border:1px solid var(--border-blue);border-radius:14px;width:500px;max-width:100%;padding:26px}
+.rdv-box{background:var(--bg2);border:1px solid var(--border-blue);border-radius:14px;width:500px;max-width:100%;padding:26px;
+  /* La modale ne doit jamais dépasser l'écran : sinon les boutons du bas (Enregistrer…) sont hors de portée sur mobile. */
+  max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}
 .rdv-box-title{font-family:var(--fh);font-size:19px;font-weight:700;margin-bottom:18px}
 .rdv-box-wide{width:620px}
 
@@ -925,13 +927,18 @@ select option{background:var(--bg2);color:var(--text)}
   /* ── MODALS ── */
   .modal-toolbar{
     flex-wrap:wrap;gap:6px;border-radius:10px;padding:10px;
+    position:sticky;top:0;z-index:2;
   }
   .modal-toolbar button{flex:1;font-size:11px;padding:8px;text-align:center}
   .modal-toolbar span{display:none}
   .modal-inner{border-radius:10px}
-  .preview-body{padding:16px}
+  #modal{padding:8px}
 
   .wa-box,.carnet-box,.cat-box,.rdv-box{padding:18px 14px}
+  .rdv-modal{padding:10px}
+  .rdv-box{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}
+  /* Boutons d'action collés en bas de la modale RDV, toujours visibles */
+  #rdv-modal .rdv-box > div:last-child{position:sticky;bottom:-18px;background:var(--bg2);margin:12px -14px -18px;padding:12px 14px;border-top:1px solid var(--border);z-index:2}
   .wa-actions,.carnet-box > div:last-child,.rdv-box > div:last-child{
     flex-wrap:wrap;gap:6px;
   }
@@ -1098,6 +1105,6 @@ select option{background:var(--bg2);color:var(--text)}
   #modal{display:block!important;position:static!important;background:#fff!important;padding:0!important;overflow:visible!important}
   .modal-wrap{display:block!important}
   .modal-toolbar{display:none!important}
-  .modal-inner{box-shadow:none!important;border-radius:0!important;width:100%!important}
+  .modal-inner{box-shadow:none!important;border-radius:0!important;width:100%!important;max-width:100%!important;zoom:1!important}
   .pdf-newpage{break-before:page;page-break-before:always;margin-top:0;border-top:none;padding-top:44px}
 }

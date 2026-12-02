@@ -1369,6 +1369,8 @@ function previewAcomptePDF() {
   var ac = _getAcompteData();
   $('preview').innerHTML = renderAcompteHTML(doc, ac);
   $('modal').classList.add('open');
+  resetMobilePrint();
+  fitPreview();
   $('modal').dataset.printTitle = 'AREPROG_Acompte_' + (doc.num || 'doc').replace(/[^a-zA-Z0-9_-]/g,'-') + '_' + (doc.cn || 'client').replace(/\s+/g,'-');
 }
 
@@ -2147,6 +2149,8 @@ function openPreview() {
   _currentDocForEmail = doc;
   $('preview').innerHTML = renderDocHTML(doc);
   $('modal').classList.add('open');
+  resetMobilePrint();
+  fitPreview();
   $('modal').dataset.printTitle = buildPdfTitle(doc);
 }
 function previewDoc(docId) {
@@ -2155,25 +2159,100 @@ function previewDoc(docId) {
   _currentDocForEmail = doc;
   $('preview').innerHTML = renderDocHTML(doc);
   $('modal').classList.add('open');
+  resetMobilePrint();
+  fitPreview();
   $('modal').dataset.printTitle = buildPdfTitle(doc);
 }
 function closeModal() {
   $('modal').classList.remove('open');
+  resetMobilePrint();
   restoreTitle();
 }
-function printFromModal() {
+// Aperçu : le document garde sa largeur « papier » (780px) et on le réduit
+// (CSS zoom) pour qu'il tienne dans l'écran, au lieu de tasser les colonnes.
+function fitPreview() {
+  var modal = $('modal'), inner = modal && modal.querySelector('.modal-inner');
+  if (!inner || !modal.classList.contains('open')) return;
+  var cs = getComputedStyle(modal);
+  var avail = modal.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  if (avail > 0 && avail < 780) {
+    inner.style.width = '780px';
+    inner.style.maxWidth = 'none';
+    inner.style.zoom = (avail / 780).toFixed(4);
+  } else {
+    inner.style.width = inner.style.maxWidth = inner.style.zoom = '';
+  }
+}
+window.addEventListener('resize', fitPreview);
+
+// Sur téléphone/tablette, window.print() ne fait rien dans l'app installée
+// (mode standalone iOS) et imprime mal ailleurs : on génère le PDF et on
+// l'ouvre via la feuille de partage (qui propose « Imprimer »).
+function isTouchDevice() {
+  return !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+}
+var _mobilePdfFile = null;
+async function printFromModal() {
   var title = $('modal').dataset.printTitle || _originalTitle;
-  document.title = title;
-  window.print();
-  // Restaurer après impression (délai pour laisser le dialog s'ouvrir)
-  setTimeout(restoreTitle, 2000);
+  if (!isTouchDevice()) {
+    document.title = title;
+    window.print();
+    // Restaurer après impression (délai pour laisser le dialog s'ouvrir)
+    setTimeout(restoreTitle, 2000);
+    return;
+  }
+  var btn = $('modal-print-btn');
+  if (_mobilePdfFile) return partagerPdfMobile(btn);
+  var label = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Génération du PDF…'; }
+  try {
+    var b64 = await generatePdfBase64('preview');
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    _mobilePdfFile = new File([bytes], title.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', { type: 'application/pdf' });
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+    alert('Impossible de générer le PDF : ' + (e && e.message || e));
+    return;
+  }
+  if (btn) { btn.disabled = false; btn.textContent = label; }
+  partagerPdfMobile(btn);
+}
+async function partagerPdfMobile(btn) {
+  var file = _mobilePdfFile;
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: file.name });
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // partage annulé par l'utilisateur
+      // NotAllowedError : la génération a pris trop de temps, le navigateur
+      // exige un nouveau tap → le PDF est prêt, on le propose sur le bouton.
+      if (e && e.name === 'NotAllowedError' && btn) { btn.textContent = '📤 Ouvrir / imprimer le PDF'; return; }
+    }
+  }
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.target = '_blank';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+}
+function resetMobilePrint() {
+  _mobilePdfFile = null;
+  var btn = $('modal-print-btn');
+  if (btn) { btn.disabled = false; btn.textContent = '🖨️ Imprimer / PDF'; }
 }
 function printDoc() {
   var doc = buildObj();
   _currentDocForEmail = doc;
   $('preview').innerHTML = renderDocHTML(doc);
   $('modal').classList.add('open');
+  resetMobilePrint();
+  fitPreview();
   $('modal').dataset.printTitle = buildPdfTitle(doc);
+  if (isTouchDevice()) return; // sur mobile : l'aperçu s'ouvre, le bouton Imprimer génère le PDF
   setTimeout(function(){
     document.title = buildPdfTitle(doc);
     window.print();
