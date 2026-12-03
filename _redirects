@@ -42,6 +42,7 @@
 /diagnostic/vag                              /diagnostic/vag.html                             200
 /diagnostic/bmw                              /diagnostic/bmw.html                             200
 /reparation/bcm2-audi                        /reparation/bcm2-audi.html                       200
+/reparation/cas3-bmw-mini                     /reparation/cas3-bmw-mini.html                   200
 /entretien/vidange-boite-automatique         /entretien/vidange-boite-automatique.html        200
 /activation/carplay                          /activation/carplay.html                         200
 # Pas encore de page hub pour ces trois univers : renvoi vers leur unique page.

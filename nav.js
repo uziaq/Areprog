@@ -38,6 +38,7 @@ const NAV_HTML = `
  <a href="#" class="nav-dropdown-toggle" data-page="reparation">Réparation ▾</a>
  <ul class="nav-dropdown-menu">
  <li><a href="/reparation/bcm2-audi">BCM2 Audi (J393)</a></li>
+ <li><a href="/reparation/cas3-bmw-mini">CAS3 BMW · MINI</a></li>
  </ul>
  </li>
  <li class="nav-dropdown">
@@ -88,6 +89,7 @@ const NAV_HTML = `
  <summary>Réparation</summary>
  <div class="nm-panel">
  <a href="/reparation/bcm2-audi" data-page="reparation-bcm2">Réparation BCM2 Audi</a>
+ <a href="/reparation/cas3-bmw-mini" data-page="reparation-cas3">Réparation CAS3 BMW · MINI</a>
  </div>
  </details>
  <details class="nm-group">
@@ -141,6 +143,7 @@ const FOOTER_HTML = `
  <a href="/activation/carplay">Activation CarPlay</a>
  <div class="footer-col-title" style="margin-top:1.4rem">Réparation</div>
  <a href="/reparation/bcm2-audi">Réparation BCM2 Audi</a>
+ <a href="/reparation/cas3-bmw-mini">Réparation CAS3 BMW · MINI</a>
  </div>
  <div class="footer-col">
  <div class="footer-col-title">Reprogrammation</div>
