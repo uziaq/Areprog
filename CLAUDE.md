@@ -8,10 +8,11 @@ AREPROG is a French-language SaaS platform for automotive diagnostics and chip-t
 
 Service pages are filed by "universe", one folder per universe, and the URL mirrors the folder (`/reprogrammation/stage1` ← `reprogrammation/stage1.html`):
 - **Reprogrammation** (`reprogrammation/index.html` hub, `/reprogrammation`) — `stage1`, `stage2`, `conversion-e85`, `desactivation-{egr,fap,adblue}`, `optimisation-consommation`, `boite-vitesse` (TCU), `deblocage-calculateur`.
-- **Diagnostic** (`diagnostic/index.html` hub, `/diagnostic`) — multi-brand electronic diagnostics, plus `vag` (official ODIS tool), `bmw` (ISTA) and `reparation-bcm2-audi` (Audi J393 comfort module board repair; shares `diagnostic-vag.css`).
-- **Entretien** (`entretien/`) — `vidange-boite-automatique`. **Activation** (`activation/`) — `carplay`. Neither has a hub page yet: `/entretien` and `/activation` 302 to their only page (replace by a real hub once a second page exists).
+- **Diagnostic** (`diagnostic/index.html` hub, `/diagnostic`) — multi-brand electronic diagnostics, plus `vag` (official ODIS tool) and `bmw` (ISTA).
+- **Réparation** (`reparation/`) — `bcm2-audi` (Audi J393 comfort module board repair; shares `diagnostic-vag.css`; the Diagnostic hub keeps a cross-link card to it).
+- **Entretien** (`entretien/`) — `vidange-boite-automatique`. **Activation** (`activation/`) — `carplay`. None of Réparation/Entretien/Activation has a hub page yet: `/reparation`, `/entretien` and `/activation` 302 to their only page (replace by a real hub once a second page exists).
 
-General pages (tarifs, simulateur, guide, faq, about, contact, rdv, legal) stay at the root. The old flat URLs (`/stage1`, `/diagnostic-vag`, `/activation-carplay`…) 301 to the new ones (block at the end of `_redirects`). Adding a page to a universe means: the file in its folder, a `200` rewrite in the "Univers" block of `_redirects`, a `sitemap.xml` entry, and — like the blog — **absolute** paths for every asset (`/shared.css?v=…`, `/nav.js?v=…`, images). Page CSS files stay at the root under their old names (`/diagnostic-vag.css`, `/deblocage-calculateur.css`).
+General pages (tarifs, simulateur, guide, faq, about, contact, rdv, legal) stay at the root. The old flat URLs (`/stage1`, `/diagnostic-vag`, `/activation-carplay`, `/diagnostic/reparation-bcm2-audi`…) 301 to the new ones (block at the end of `_redirects`). Adding a page to a universe means: the file in its folder, a `200` rewrite in the "Univers" block of `_redirects`, a `sitemap.xml` entry, and — like the blog — **absolute** paths for every asset (`/shared.css?v=…`, `/nav.js?v=…`, images). Page CSS files stay at the root under their old names (`/diagnostic-vag.css`, `/deblocage-calculateur.css`).
 
 `index.html` remains the main SEO-loaded homepage and funnels visitors into these two hubs via a two-card split (`.universe-grid`/`.universe-card` in `home.css`).
 

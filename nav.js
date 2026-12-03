@@ -31,8 +31,13 @@ const NAV_HTML = `
  <li><a href="/diagnostic">Diagnostic multimarque</a></li>
  <li><a href="/diagnostic/vag">Diagnostic VAG <span class="nav-badge">ODIS</span></a></li>
  <li><a href="/diagnostic/bmw">Diagnostic BMW <span class="nav-badge">ISTA</span></a></li>
- <li><a href="/diagnostic/reparation-bcm2-audi">Réparation BCM2 Audi</a></li>
  <li><a href="/activation/carplay">Activation CarPlay</a></li>
+ </ul>
+ </li>
+ <li class="nav-dropdown">
+ <a href="#" class="nav-dropdown-toggle" data-page="reparation">Réparation ▾</a>
+ <ul class="nav-dropdown-menu">
+ <li><a href="/reparation/bcm2-audi">BCM2 Audi (J393)</a></li>
  </ul>
  </li>
  <li class="nav-dropdown">
@@ -76,8 +81,13 @@ const NAV_HTML = `
  <a href="/diagnostic" data-page="diagnostic">Diagnostic multimarque</a>
  <a href="/diagnostic/vag" data-page="diagnostic-vag">Diagnostic VAG <span class="nm-badge">ODIS</span></a>
  <a href="/diagnostic/bmw" data-page="diagnostic-bmw">Diagnostic BMW <span class="nm-badge">ISTA</span></a>
- <a href="/diagnostic/reparation-bcm2-audi" data-page="diagnostic-bcm2">Réparation BCM2 Audi</a>
  <a href="/activation/carplay" data-page="activation-carplay">Activation CarPlay</a>
+ </div>
+ </details>
+ <details class="nm-group">
+ <summary>Réparation</summary>
+ <div class="nm-panel">
+ <a href="/reparation/bcm2-audi" data-page="reparation-bcm2">Réparation BCM2 Audi</a>
  </div>
  </details>
  <details class="nm-group">
@@ -128,8 +138,9 @@ const FOOTER_HTML = `
  <a href="/diagnostic">Diagnostic multimarque</a>
  <a href="/diagnostic/vag">Diagnostic VAG (ODIS)</a>
  <a href="/diagnostic/bmw">Diagnostic BMW (ISTA)</a>
- <a href="/diagnostic/reparation-bcm2-audi">Réparation BCM2 Audi</a>
  <a href="/activation/carplay">Activation CarPlay</a>
+ <div class="footer-col-title" style="margin-top:1.4rem">Réparation</div>
+ <a href="/reparation/bcm2-audi">Réparation BCM2 Audi</a>
  </div>
  <div class="footer-col">
  <div class="footer-col-title">Reprogrammation</div>

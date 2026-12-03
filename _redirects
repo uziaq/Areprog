@@ -26,7 +26,7 @@
 /admin                              /gestion.html                       301
 /perf                                /perf.html                          200
 
-# ── Univers (dossiers) : /reprogrammation/…, /diagnostic/…, /entretien/…, /activation/…
+# ── Univers (dossiers) : /reprogrammation/…, /diagnostic/…, /reparation/…, /entretien/…, /activation/…
 #    Pages dans des sous-dossiers : tous leurs assets en chemin absolu (/shared.css…).
 /reprogrammation                             /reprogrammation/index.html                      200
 /reprogrammation/stage1                      /reprogrammation/stage1.html                     200
@@ -41,10 +41,11 @@
 /diagnostic                                  /diagnostic/index.html                           200
 /diagnostic/vag                              /diagnostic/vag.html                             200
 /diagnostic/bmw                              /diagnostic/bmw.html                             200
-/diagnostic/reparation-bcm2-audi             /diagnostic/reparation-bcm2-audi.html            200
+/reparation/bcm2-audi                        /reparation/bcm2-audi.html                       200
 /entretien/vidange-boite-automatique         /entretien/vidange-boite-automatique.html        200
 /activation/carplay                          /activation/carplay.html                         200
-# Pas encore de page hub pour ces deux univers : renvoi vers leur unique page.
+# Pas encore de page hub pour ces trois univers : renvoi vers leur unique page.
+/reparation                                  /reparation/bcm2-audi                            302
 /entretien                                   /entretien/vidange-boite-automatique             302
 /activation                                  /activation/carplay                              302
 
@@ -142,5 +143,8 @@
 /vidange-boite-automatique.html           /entretien/vidange-boite-automatique          301
 /activation-carplay                       /activation/carplay                           301
 /activation-carplay.html                  /activation/carplay                           301
+# Réparation BCM2 sortie de l'univers Diagnostic (déc. 2026)
+/diagnostic/reparation-bcm2-audi          /reparation/bcm2-audi                         301
+/diagnostic/reparation-bcm2-audi.html     /reparation/bcm2-audi                         301
 /reprogrammation.html                     /reprogrammation                              301
 /diagnostic.html                          /diagnostic                                   301
