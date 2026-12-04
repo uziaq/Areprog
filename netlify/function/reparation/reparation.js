@@ -102,7 +102,7 @@ function recapLignes(r, lead) {
     ['Boîtier', r.boitierNom],
     ['Référence', r.ref],
     ['Véhicule', [v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' ')],
-    ['Tarif', r.tarif ? (r.profil === 'pro' ? eur(r.tarif.ht) + ' HT' : eur(r.tarif.ttc) + ' TTC') : 'Sur devis après diagnostic'],
+    ['Tarif', r.tarif ? (r.tarif.aPartirDe ? 'à partir de ' : '') + (r.profil === 'pro' ? eur(r.tarif.ht) + ' HT' : eur(r.tarif.ttc) + ' TTC') : 'Sur devis après diagnostic'],
     ['Formule', r.envoi === 'postal' ? 'Envoi du colis' : 'Dépôt à l\'atelier de Biarritz'],
   ];
 }
@@ -220,7 +220,7 @@ async function demande(body, event) {
       lignes: [{
         label: 'FORFAIT RÉPARATION BOITIER ÉLECTRONIQUE — ' + r.boitierNom,
         qte: 1, pu: ht, ref: '', remise: 0, remiseType: 'pct',
-        desc: [!ht && 'À tarifer', `Dossier ${dossier}`, r.ref && `réf. ${r.ref}`, profil === 'pro' && `tarif pro −${REP.CONFIG.REMISE_PRO} %`].filter(Boolean).join(' · '),
+        desc: [!ht && 'À tarifer', r.tarif && r.tarif.aPartirDe && 'prix de départ, à confirmer', `Dossier ${dossier}`, r.ref && `réf. ${r.ref}`, profil === 'pro' && `tarif pro −${REP.CONFIG.REMISE_PRO} %`].filter(Boolean).join(' · '),
       }],
       total: ht, aTarifer: ht ? 0 : 1,
     },

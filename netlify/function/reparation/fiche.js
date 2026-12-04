@@ -158,7 +158,7 @@ async function buildFiche(d, tpl, opts) {
   const t = d.tarif;
   if (t) {
     const tva = Math.round(t.ht * 0.2 * 100) / 100;
-    yr = kv(rightX, yr, 'Tarif' + (d.profil === 'pro' ? ' pro' : ''), eur(t.ht) + ' HT', colW);
+    yr = kv(rightX, yr, 'Tarif' + (d.profil === 'pro' ? ' pro' : ''), (t.aPartirDe ? 'à partir de ' : '') + eur(t.ht) + ' HT', colW);
     yr = kv(rightX, yr, 'Retour', opts && opts.retourInclus && d.envoi === 'postal' ? 'inclus' : '-', colW);
     yr = kv(rightX, yr, 'TVA 20 %', eur(tva), colW);
     page.drawText(clean('Total : ' + eur(t.ht + tva) + ' TTC'), { x: rightX, y: yr - 2, size: 11, font: bold, color: accent });

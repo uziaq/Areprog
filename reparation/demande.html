@@ -228,7 +228,7 @@
     function tarif() { return R.tarif(boitier(), radio('profil')); }
     function prixTexte() {
       var t = tarif(); if (!t) return 'Sur devis';
-      return t.affiche === 'ht' ? euro(t.ht) + ' HT' : euro(t.ttc) + ' TTC';
+      return (t.aPartirDe ? 'dès ' : '') + (t.affiche === 'ht' ? euro(t.ht) + ' HT' : euro(t.ttc) + ' TTC');
     }
     function majBoitier() {
       var b = boitier();
@@ -316,8 +316,8 @@
         return '<div class="rep-recap-row"><span>' + esc(l[0]) + '</span><b>' + esc(l[1]) + '</b></div>';
       }).join('');
       var t = tarif();
-      $('total-label').textContent = t ? (pro ? 'Forfait réparation (HT)' : 'Forfait réparation (TTC)') : 'Tarif';
-      $('total-val').textContent = t ? (pro ? euro(t.ht) : euro(t.ttc)) : 'Sur devis';
+      $('total-label').textContent = t ? (t.aPartirDe ? 'Prix de départ' : 'Forfait réparation') + (pro ? ' (HT)' : ' (TTC)') : 'Tarif';
+      $('total-val').textContent = t ? (t.aPartirDe ? 'dès ' : '') + (pro ? euro(t.ht) : euro(t.ttc)) : 'Sur devis';
       $('total-note').textContent = t
         ? (R.CONFIG.RETOUR_INCLUS && postal ? 'Retour en envoi suivi compris. ' : '') + 'Si la panne dépasse le forfait, vous recevez un devis avant toute intervention.'
         : 'Diagnostic à réception puis devis détaillé : rien n\'est réparé sans votre accord.';

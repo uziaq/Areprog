@@ -13,13 +13,14 @@
        node tools/build-reparation.js
    et bumper ?v= sur reparation-data.js si le fichier a changé (cf. CLAUDE.md).
 
-   Prix : prixHT = tarif HT particulier (TVA 20 % ajoutée à l'affichage).
-   Les pros paient prixHT − REMISE_PRO %. prixHT: null → « sur devis ».
+   Prix : prixTTC = tarif particulier TTC. HT = TTC / 1,2 ; les pros paient
+   HT − REMISE_PRO %. prixTTC: null → « sur devis ». aPartirDe: true →
+   affiché « à partir de ». prixNote : précision affichée sous le prix.
    page: 'custom' → page écrite à la main (non générée), seulement listée.
    ══════════════════════════════════════════════════════════════════════ */
 (function (root) {
   var CONFIG = {
-    FORFAIT_HT: 220,          // « FORFAIT RÉPARATION BOITIER ÉLECTRONIQUE » du catalogue
+    FORFAIT_HT: 220,          // « FORFAIT RÉPARATION BOITIER ÉLECTRONIQUE » du catalogue (BCM2, boîtiers sans prix public)
     TVA: 0.20,
     REMISE_PRO: 10,           // % sur le HT pour les comptes professionnels
     RETOUR_INCLUS: true,      // retour en envoi suivi compris dans le forfait
@@ -41,7 +42,7 @@
       symptomes: ['Clé non reconnue', 'Démarrage impossible', 'Verrouillage centralisé HS'],
       resume: 'Clé non reconnue, démarrage impossible, télécommande muette : réparation du module CAS3 d\'origine, clés et données conservées.',
       envoi: 'Envoyez le boîtier CAS avec au moins une clé du véhicule et, si votre modèle en est équipé, l\'antivol de colonne (ELV) pour que le système soit testé complet.',
-      prixHT: 220,
+      prixTTC: 200,
     },
     {
       slug: 'bcm2-audi',
@@ -55,7 +56,7 @@
       symptomes: ['Clé non reconnue', 'Pas de contact', 'Défaut confort'],
       resume: 'Module confort et autorisation de démarrage des A4 B8, A5 et Q5 : réparation de carte, adaptation conservée.',
       envoi: 'Envoyez le module J393 seul, dans un sachet antistatique, avec une clé du véhicule.',
-      prixHT: 220,
+      prixTTC: 264,
     },
     {
       slug: 'elv-esl-mercedes',
@@ -77,7 +78,7 @@
       travaux: ['Contrôle du moteur, des contacts et de la carte de l\'ELV', 'Remplacement des éléments usés', 'Vérification du dialogue avec l\'EZS et de l\'appairage', 'Essais de verrouillage et de déverrouillage répétés'],
       resume: 'Clé qui ne tourne plus, volant bloqué, pas de contact : réparation de l\'antivol de colonne ELV / ESL des Classe C, E, A, B et CLA.',
       envoi: 'Envoyez l\'ELV/ESL démonté, le contacteur EZS et au moins une clé : les trois éléments sont appairés et se testent ensemble.',
-      prixHT: 220,
+      prixTTC: 400,
       faq: [
         { q: 'Comment savoir si c\'est l\'ELV et pas l\'EZS ?', a: 'Si la clé est reconnue (le contacteur l\'accepte) mais refuse de tourner, l\'ELV est le premier suspect. Une lecture des défauts de l\'EZS le confirme. En cas de doute, envoyez les deux : nous testons l\'ensemble.' },
         { q: 'Faut-il reprogrammer quelque chose après la réparation ?', a: 'Non. Nous réparons votre ELV d\'origine : il reste appairé à votre EZS et à vos clés, il suffit de le remonter.' },
@@ -103,7 +104,7 @@
       travaux: ['Contrôle de la carte : relais, pistes, soudures, composants de puissance', 'Traitement de l\'oxydation', 'Remplacement des composants défaillants', 'Contrôle de la mémoire et des données d\'antidémarrage'],
       resume: 'Fonctions qui s\'affolent, antidémarrage, batterie vidée : réparation du BSI d\'origine des Peugeot, Citroën et DS, sans recodage.',
       envoi: 'Envoyez le BSI seul, avec une clé du véhicule si le défaut concerne le démarrage. Notez la référence complète figurant sur l\'étiquette.',
-      prixHT: 220,
+      prixTTC: 280,
       faq: [
         { q: 'Faut-il recoder le BSI après réparation ?', a: 'Non : c\'est votre BSI d\'origine qui revient, avec ses données. Il se remonte sans programmation, contrairement à un BSI d\'occasion.' },
       ],
@@ -129,7 +130,8 @@
       travaux: ['Lecture de la mémoire du module', 'Restauration des données corrompues', 'Contrôle et réparation de la carte si nécessaire', 'Test sur banc des sorties d\'éclairage'],
       resume: 'Plus de feux, de vitres ni de rétros après un souci de batterie : restauration du module FRM2 / FRM3 d\'origine des BMW et MINI.',
       envoi: 'Envoyez le module FRM seul. Il se trouve dans le passage de roue côté conducteur, derrière la garniture du pied avant.',
-      prixHT: 220,
+      prixTTC: 150,
+      prixNote: 'Tarif FRM3 / FRM3R. FRM2 : 200,00 € TTC (clonage vers un module de remplacement).',
       faq: [
         { q: 'Mon FRM est mort après un changement de batterie, est-ce récupérable ?', a: 'Dans la très grande majorité des cas, oui : c\'est la mémoire qui est corrompue, pas la carte. Nous la restaurons et le module redevient fonctionnel avec votre codage.' },
         { q: 'Faut-il recoder le module à son retour ?', a: 'Non, il revient avec les données de votre véhicule et se remonte tel quel. Un contrôle des défauts au diagnostic après remontage reste conseillé.' },
@@ -155,7 +157,7 @@
       travaux: ['Contrôle de la carte et des relais', 'Réparation des soudures et composants défaillants', 'Contrôle des données d\'antidémarrage et des cartes enregistrées', 'Tests de fonctionnement sur banc'],
       resume: '« Carte non détectée », Start sans réaction, batterie vidée : réparation de l\'UCH d\'origine des Mégane 3, Scénic 3, Laguna 3 et Clio.',
       envoi: 'Envoyez l\'UCH avec une carte du véhicule et, si possible, le lecteur de carte.',
-      prixHT: 220,
+      prixTTC: 250,
     },
     // ── Boîte de vitesses ────────────────────────────────────────────
     {
@@ -179,7 +181,7 @@
       travaux: ['Lecture et sauvegarde des données du calculateur', 'Diagnostic des capteurs de vitesse intégrés', 'Réparation de la carte ou remplacement des capteurs défaillants', 'Restauration des données et contrôle de fonctionnement'],
       resume: 'Mode dégradé, à-coups, perte de communication : réparation du calculateur VGS de la boîte 7G-Tronic 722.9 Mercedes.',
       envoi: 'Envoyez la platine électrohydraulique (ou le calculateur VGS seul s\'il a été déposé), propre et égouttée de son huile, dans un sachet fermé puis un carton calé.',
-      prixHT: 220,
+      prixTTC: 480,
       faq: [
         { q: 'Faut-il démonter la boîte pour accéder au calculateur ?', a: 'Non : il suffit de vidanger la boîte et de déposer le carter d\'huile pour accéder à la platine. C\'est une opération que votre garage réalise sans dépose de la boîte.' },
         { q: 'Le calculateur doit-il être reprogrammé après réparation ?', a: 'Nous restaurons ses données d\'origine : il se remonte sur votre boîte sans codage. Une remise à zéro des adaptations au diagnostic est conseillée après remontage.' },
@@ -205,9 +207,9 @@
       travaux: ['Diagnostic électronique et hydraulique de la mécatronique', 'Réparation du calculateur intégré', 'Contrôle de l\'accumulateur et des circuits de pression', 'Remise en état et tests'],
       resume: 'PRNDS qui clignote, plus de rapports, P17BF ou P189C : diagnostic et réparation de la mécatronique DSG7 DQ200 (0AM).',
       envoi: 'Envoyez la mécatronique complète, propre et égouttée, orifices obturés, dans un carton rigide bien calé. Joignez le relevé des codes défaut si vous l\'avez.',
-      prixHT: null,
+      prixTTC: 690,
       faq: [
-        { q: 'Pourquoi la mécatronique DQ200 est-elle sur devis ?', a: 'Une panne de mécatronique peut être purement électronique ou toucher la partie hydraulique (accumulateur, pompe, carter fissuré). Le coût varie beaucoup selon le cas : nous la diagnostiquons à réception et vous envoyons un devis avant toute intervention.' },
+        { q: 'Que comprend le forfait mécatronique DQ200 ?', a: 'Le diagnostic, la réparation de la partie électronique de la mécatronique et ses essais. Si l\'inspection révèle un dommage hydraulique lourd (carter fissuré, pompe ou accumulateur hors d\'usage), vous recevez un devis complémentaire avant toute intervention.' },
         { q: 'L\'embrayage peut-il être en cause plutôt que la mécatronique ?', a: 'Oui : broutements ou patinage à l\'accélération pointent plutôt vers le double embrayage. Les codes défaut et vos symptômes nous aident à orienter le diagnostic avant envoi.' },
       ],
     },
@@ -232,7 +234,9 @@
       travaux: ['Lecture et sauvegarde complète (Flash et EEPROM)', 'Diagnostic de la carte sur banc', 'Réparation des étages de puissance et de l\'alimentation', 'Si irréparable : clonage des données vers un calculateur de remplacement, immobiliseur compris'],
       resume: 'Plus de communication, défaut injecteur, calculateur noyé : réparation des calculateurs moteur Bosch EDC17 et MED17, ou clonage.',
       envoi: 'Envoyez le calculateur seul, boîtier fermé, connecteurs propres, dans un sachet antistatique. Pour un clonage, joignez aussi le calculateur de remplacement.',
-      prixHT: 220,
+      prixTTC: 349,
+      aPartirDe: true,
+      prixNote: 'Prix de départ : le montant exact dépend de la panne et de la référence, confirmé avant toute intervention.',
       faq: [
         { q: 'Mon calculateur est irréparable, que faites-vous ?', a: 'Nous clonons ses données (programme, immobiliseur, numéro de châssis) vers un calculateur de remplacement de même référence. Il se monte ensuite sans programmation chez le concessionnaire.' },
         { q: 'Où trouver la référence de mon calculateur ?', a: 'Sur l\'étiquette du boîtier : une référence Bosch à 10 chiffres commençant par 0281 (diesel) ou 0261 (essence), et la référence constructeur.' },
@@ -248,14 +252,16 @@
   };
 
   // Tarif affiché pour un boîtier selon le profil. null = sur devis.
+  function arrondi(n) { return Math.round(n * 100) / 100; }
   function tarif(b, profil) {
-    if (!b || b.prixHT == null) return null;
-    var ht = b.prixHT;
+    if (!b || b.prixTTC == null) return null;
+    var ht = b.prixTTC / (1 + CONFIG.TVA);
+    var des = !!b.aPartirDe;
     if (profil === 'pro') {
-      ht = Math.round(ht * (100 - CONFIG.REMISE_PRO)) / 100;
-      return { ht: ht, ttc: Math.round(ht * (1 + CONFIG.TVA) * 100) / 100, affiche: 'ht' };
+      ht = arrondi(ht * (100 - CONFIG.REMISE_PRO) / 100);
+      return { ht: ht, ttc: arrondi(ht * (1 + CONFIG.TVA)), affiche: 'ht', aPartirDe: des };
     }
-    return { ht: ht, ttc: Math.round(ht * (1 + CONFIG.TVA) * 100) / 100, affiche: 'ttc' };
+    return { ht: arrondi(ht), ttc: b.prixTTC, affiche: 'ttc', aPartirDe: des };
   }
 
   function trouver(slug) {

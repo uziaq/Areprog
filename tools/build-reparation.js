@@ -95,7 +95,7 @@ const PROVIDER = {
 
 function prixCarte(b) {
   const t = R.tarif(b, 'part');
-  return t ? `${euro(t.ttc)}<small>TTC</small>` : 'Sur devis';
+  return t ? `${t.aPartirDe ? '<small style="margin:0 .25rem 0 0">dès</small>' : ''}${euro(t.ttc)}<small>TTC</small>` : 'Sur devis';
 }
 
 function urlBoitier(b) { return `/reparation/${b.slug}`; }
@@ -159,7 +159,7 @@ function fiche(b) {
   const tPro = R.tarif(b, 'pro');
   const refsTitre = b.refs.filter((r) => /\d/.test(r)).slice(0, 3);
   const title = `Réparation ${b.court}${refsTitre.length ? ' — ' + refsTitre.join(', ') : ''} | AREPROG`;
-  const description = `${b.resume} Références ${b.refs.slice(0, 5).join(', ')}. Envoi postal ou dépôt à Biarritz${tPart ? ', ' + euro(tPart.ttc) + ' TTC' : ''}.`;
+  const description = `${b.resume} Références ${b.refs.slice(0, 5).join(', ')}. Envoi postal ou dépôt à Biarritz${tPart ? ', ' + (tPart.aPartirDe ? 'dès ' : '') + euro(tPart.ttc) + ' TTC' : ''}.`;
   const faq = [...(b.faq || []), ...faqGenerale().slice(0, 3)];
   const demande = `/reparation/demande?b=${encodeURIComponent(b.slug)}`;
 
@@ -186,13 +186,14 @@ function fiche(b) {
   const related = BOITIERS.filter((x) => x.slug !== b.slug)
     .sort((x, y) => (y.categorie === b.categorie) - (x.categorie === b.categorie)).slice(0, 4);
 
-  const prixBox = tPart ? `          <div class="rep-price-row"><span>Réparation, particuliers (TTC)</span><b>${euro(tPart.ttc)}</b></div>
-          <div class="rep-price-row pro"><span>Professionnels (HT, −${CONFIG.REMISE_PRO} %)</span><b>${euro(tPro.ht)}</b></div>
-          <div class="rep-price-note">Forfait réparation${CONFIG.RETOUR_INCLUS ? ', retour en envoi suivi compris' : ''}. Si la panne dépasse le forfait, devis avant toute intervention.</div>`
+  const des = tPart && tPart.aPartirDe ? 'À partir de ' : '';
+  const prixBox = tPart ? `          <div class="rep-price-row"><span>Réparation, particuliers (TTC)</span><b>${des}${euro(tPart.ttc)}</b></div>
+          <div class="rep-price-row pro"><span>Professionnels (HT, −${CONFIG.REMISE_PRO} %)</span><b>${des}${euro(tPro.ht)}</b></div>
+          <div class="rep-price-note">${b.prixNote ? esc(b.prixNote) + ' ' : ''}${des ? '' : 'Forfait réparation' + (CONFIG.RETOUR_INCLUS ? ', retour en envoi suivi compris. ' : '. ')}Si la panne dépasse le forfait, devis avant toute intervention.</div>`
     : `          <div class="rep-price-row"><span>Tarif</span><b>Sur devis</b></div>
           <div class="rep-price-note">Diagnostic à réception puis devis détaillé avant toute intervention. Rien n'est réparé sans votre accord.</div>`;
 
-  const sticky = `  <div class="rep-sticky"><span class="p">${tPart ? euro(tPart.ttc) : 'Sur devis'}</span><a href="${demande}" class="btn btn-primary">Demander une prise en charge</a></div>
+  const sticky = `  <div class="rep-sticky"><span class="p">${tPart ? (tPart.aPartirDe ? 'dès ' : '') + euro(tPart.ttc) : 'Sur devis'}</span><a href="${demande}" class="btn btn-primary">Demander une prise en charge</a></div>
   <script>document.body.classList.add('has-rep-sticky');</script>
 `;
 
@@ -352,7 +353,7 @@ ${items.map(carte).join('\n')}
         return { b: it.b, score: score };
       }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 6);
     }
-    function prix(b) { var t = R.tarif(b, 'part'); return t ? t.ttc.toFixed(2).replace('.', ',') + ' € TTC' : 'Sur devis'; }
+    function prix(b) { var t = R.tarif(b, 'part'); return t ? (t.aPartirDe ? 'dès ' : '') + t.ttc.toFixed(2).replace('.', ',') + ' € TTC' : 'Sur devis'; }
     function afficher() {
       var q = input.value.trim();
       if (q.length < 2) { box.hidden = true; return; }
