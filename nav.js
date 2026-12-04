@@ -39,18 +39,16 @@ const NAV_HTML = `
  <ul class="nav-dropdown-menu">
  <li><a href="/reparation">Tous les boîtiers <span class="nav-badge" style="color:#10a36d;border-color:rgba(11,122,82,.4)">NEW</span></a></li>
  <li class="dropdown-divider"></li>
- <li class="dropdown-group-label">Accès &amp; démarrage</li>
- <li><a href="/reparation/cas3-bmw-mini">CAS3 BMW · MINI</a></li>
- <li><a href="/reparation/bcm2-audi">BCM2 Audi (J393)</a></li>
- <li><a href="/reparation/elv-esl-mercedes">ELV / ESL Mercedes</a></li>
- <li><a href="/reparation/bsi-peugeot-citroen">BSI Peugeot · Citroën</a></li>
- <li class="dropdown-group-label">Confort</li>
- <li><a href="/reparation/frm-bmw-mini">FRM BMW · MINI</a></li>
- <li><a href="/reparation/uch-renault">UCH Renault</a></li>
- <li class="dropdown-group-label">Boîte &amp; moteur</li>
- <li><a href="/reparation/tcu-7g-tronic-mercedes">TCU 7G-Tronic</a></li>
- <li><a href="/reparation/mecatronique-dq200-dsg7">Mécatronique DQ200</a></li>
- <li><a href="/reparation/calculateur-moteur-bosch-edc17-med17">Calculateur EDC17 / MED17</a></li>
+ <li class="dropdown-group-label">Par catégorie</li>
+ <li><a href="/reparation#cat-acces">Accès &amp; démarrage</a></li>
+ <li><a href="/reparation#cat-confort">Confort &amp; habitacle</a></li>
+ <li><a href="/reparation#cat-compteur">Compteurs</a></li>
+ <li><a href="/reparation#cat-boite">Boîte de vitesses</a></li>
+ <li><a href="/reparation#cat-moteur">Calculateurs moteur</a></li>
+ <li><a href="/reparation#cat-freinage">Freinage</a></li>
+ <li><a href="/reparation#cat-direction">Direction assistée</a></li>
+ <li><a href="/reparation#cat-securite">Airbag</a></li>
+ <li><a href="/reparation#cat-antipollution">AdBlue</a></li>
  <li class="dropdown-divider"></li>
  <li><a href="/reparation/demande">Demander une prise en charge</a></li>
  <li><a href="/reparation/suivi">Suivre mon dossier</a></li>
@@ -105,15 +103,15 @@ const NAV_HTML = `
  <summary>Réparation</summary>
  <div class="nm-panel">
  <a href="/reparation" data-page="reparation">Tous les boîtiers</a>
- <a href="/reparation/cas3-bmw-mini" data-page="reparation-cas3">CAS3 BMW · MINI</a>
- <a href="/reparation/bcm2-audi" data-page="reparation-bcm2">BCM2 Audi</a>
- <a href="/reparation/elv-esl-mercedes">ELV / ESL Mercedes</a>
- <a href="/reparation/bsi-peugeot-citroen">BSI Peugeot · Citroën</a>
- <a href="/reparation/frm-bmw-mini">FRM BMW · MINI</a>
- <a href="/reparation/uch-renault">UCH Renault</a>
- <a href="/reparation/tcu-7g-tronic-mercedes">TCU 7G-Tronic</a>
- <a href="/reparation/mecatronique-dq200-dsg7">Mécatronique DQ200</a>
- <a href="/reparation/calculateur-moteur-bosch-edc17-med17">Calculateur EDC17 / MED17</a>
+ <a href="/reparation#cat-acces">Accès &amp; démarrage</a>
+ <a href="/reparation#cat-confort">Confort &amp; habitacle</a>
+ <a href="/reparation#cat-compteur">Compteurs</a>
+ <a href="/reparation#cat-boite">Boîte de vitesses</a>
+ <a href="/reparation#cat-moteur">Calculateurs moteur</a>
+ <a href="/reparation#cat-freinage">Freinage</a>
+ <a href="/reparation#cat-direction">Direction assistée</a>
+ <a href="/reparation#cat-securite">Airbag</a>
+ <a href="/reparation#cat-antipollution">AdBlue</a>
  <div class="nm-label">Mon dossier</div>
  <a href="/reparation/demande">Demander une prise en charge</a>
  <a href="/reparation/suivi">Suivre mon dossier</a>
