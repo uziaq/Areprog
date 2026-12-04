@@ -6716,7 +6716,9 @@ function normaliserDemande(id, d, collection) {
     devisId: d.devisId || null,
     ecu: d.ecu || null,
     dossier: d.dossier || '',
-    clientNotified: d.clientNotified
+    clientNotified: d.clientNotified,
+    reparation: d.reparation || null,
+    pro: d.pro || null
   };
 }
 
@@ -6773,8 +6775,31 @@ function paintDemandes() {
 var SOURCE_LABEL = {
   contact:    { txt: '📝 Formulaire', col: 'var(--blue)' },
   simulateur: { txt: '📊 Simulateur', col: 'var(--orange)' },
-  deblocage:  { txt: '🔓 Déblocage calculateur', col: 'var(--green)' }
+  deblocage:  { txt: '🔓 Déblocage calculateur', col: 'var(--green)' },
+  reparation: { txt: '🛠️ Réparation boîtier', col: 'var(--green)' },
+  'compte-pro': { txt: '🏢 Compte pro à valider', col: 'var(--orange)' }
 };
+
+// Étapes du suivi public des réparations de boîtier (/reparation/suivi) —
+// mêmes clés que ETAPES dans netlify/function/reparation/reparation.js.
+var REP_ETAPES = [
+  ['enregistree', 'Demande enregistrée'], ['recue', 'Pièce reçue'], ['diagnostic', 'Diagnostic en cours'],
+  ['attente_accord', 'Devis en attente d\'accord'], ['reparation', 'Réparation en cours'],
+  ['prete', 'Réparée, attente règlement'], ['expediee', 'Expédiée'], ['annulee', 'Dossier clos']
+];
+
+function majEtapeReparation(ref, etape) {
+  var d = trouverDemande(ref);
+  if (!d || !db || !d.reparation) return;
+  var maj = { 'reparation.etape': etape, etapes: firebase.firestore.FieldValue.arrayUnion({ etape: etape, at: new Date().toISOString() }) };
+  if (etape === 'expediee') {
+    var num = prompt('N° de suivi du colis retour (facultatif) :', d.reparation.suiviColis || '');
+    if (num !== null) maj['reparation.suiviColis'] = num.trim().slice(0, 60);
+  }
+  db.collection(d.collection).doc(d.id).update(maj)
+    .then(function(){ d.reparation.etape = etape; if (maj['reparation.suiviColis'] !== undefined) d.reparation.suiviColis = maj['reparation.suiviColis']; paintDemandes(); })
+    .catch(function(e){ alert('Impossible de mettre à jour : ' + e.message); });
+}
 
 function carteDemande(d) {
   var src = SOURCE_LABEL[d.source] || SOURCE_LABEL.contact;
@@ -6794,6 +6819,25 @@ function carteDemande(d) {
     ajouter('Calculateur', [d.ecu.ref, d.ecu.numero].filter(Boolean).join(' · '));
     ajouter('Formule', d.ecu.mode === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal');
     if (d.clientNotified === false) ajouter('Mail client', '⚠️ non envoyé — instructions à transmettre');
+  }
+  var r = d.reparation;
+  if (r) {
+    ajouter('Dossier', d.dossier);
+    ajouter('Boîtier', r.boitierNom + (r.ref ? ' · réf. ' + r.ref : ''));
+    ajouter('Profil', r.profil === 'pro' ? 'Pro — ' + r.societe + ' · SIRET ' + r.siret + (r.tva ? ' · TVA ' + r.tva : '') : 'Particulier');
+    ajouter('Formule', r.envoi === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal');
+    if (r.contact) ajouter('Adresse', r.contact.adresse + ', ' + r.contact.cp + ' ' + r.contact.ville + (r.contact.pays && r.contact.pays !== 'France' ? ', ' + r.contact.pays : ''));
+    if (r.retour) ajouter('Retour à', r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville);
+    ajouter('VIN', r.vin);
+    ajouter('Permanente', r.permanente);
+    ajouter('Codes défaut', r.codes);
+    ajouter('Suivi colis', r.suiviColis);
+    if (d.clientNotified === false) ajouter('Mail client', '⚠️ non envoyé — fiche et adresse à transmettre');
+  }
+  if (d.pro) {
+    ajouter('Société', d.pro.societe + ' · SIRET ' + d.pro.siret + (d.pro.tva ? ' · TVA ' + d.pro.tva : ''));
+    ajouter('Activité', d.pro.activite);
+    ajouter('Volume', d.pro.volume);
   }
   ajouter('Véhicule', veh);
   ajouter('Motorisation', d.moteur);
@@ -6848,6 +6892,12 @@ function carteDemande(d) {
       + '<div style="font-size:11px;color:var(--text-muted);white-space:nowrap">' + escHtml(quand) + '</div>'
     + '</div>'
     + '<div style="margin-top:8px">' + lignes + '</div>'
+    + (d.reparation
+      ? '<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px"><span style="color:var(--text-muted);min-width:88px">Étape suivi</span>'
+        + '<select onchange="majEtapeReparation(\'' + ref + '\', this.value)" style="font-size:12.5px;padding:3px 6px">'
+        + REP_ETAPES.map(function(e){ return '<option value="' + e[0] + '"' + ((d.reparation.etape || 'enregistree') === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
+        + '</select></div>'
+      : '')
     + devisPreview
     + '<div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">' + contacts + actions + '</div>'
     + '</div>';

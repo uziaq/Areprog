@@ -37,8 +37,24 @@ const NAV_HTML = `
  <li class="nav-dropdown">
  <a href="#" class="nav-dropdown-toggle" data-page="reparation">Réparation ▾</a>
  <ul class="nav-dropdown-menu">
- <li><a href="/reparation/bcm2-audi">BCM2 Audi (J393)</a></li>
+ <li><a href="/reparation">Tous les boîtiers <span class="nav-badge" style="color:#10a36d;border-color:rgba(11,122,82,.4)">NEW</span></a></li>
+ <li class="dropdown-divider"></li>
+ <li class="dropdown-group-label">Accès &amp; démarrage</li>
  <li><a href="/reparation/cas3-bmw-mini">CAS3 BMW · MINI</a></li>
+ <li><a href="/reparation/bcm2-audi">BCM2 Audi (J393)</a></li>
+ <li><a href="/reparation/elv-esl-mercedes">ELV / ESL Mercedes</a></li>
+ <li><a href="/reparation/bsi-peugeot-citroen">BSI Peugeot · Citroën</a></li>
+ <li class="dropdown-group-label">Confort</li>
+ <li><a href="/reparation/frm-bmw-mini">FRM BMW · MINI</a></li>
+ <li><a href="/reparation/uch-renault">UCH Renault</a></li>
+ <li class="dropdown-group-label">Boîte &amp; moteur</li>
+ <li><a href="/reparation/tcu-7g-tronic-mercedes">TCU 7G-Tronic</a></li>
+ <li><a href="/reparation/mecatronique-dq200-dsg7">Mécatronique DQ200</a></li>
+ <li><a href="/reparation/calculateur-moteur-bosch-edc17-med17">Calculateur EDC17 / MED17</a></li>
+ <li class="dropdown-divider"></li>
+ <li><a href="/reparation/demande">Demander une prise en charge</a></li>
+ <li><a href="/reparation/suivi">Suivre mon dossier</a></li>
+ <li><a href="/reparation/pro">Compte professionnel</a></li>
  </ul>
  </li>
  <li class="nav-dropdown">
@@ -88,8 +104,20 @@ const NAV_HTML = `
  <details class="nm-group">
  <summary>Réparation</summary>
  <div class="nm-panel">
- <a href="/reparation/bcm2-audi" data-page="reparation-bcm2">Réparation BCM2 Audi</a>
- <a href="/reparation/cas3-bmw-mini" data-page="reparation-cas3">Réparation CAS3 BMW · MINI</a>
+ <a href="/reparation" data-page="reparation">Tous les boîtiers</a>
+ <a href="/reparation/cas3-bmw-mini" data-page="reparation-cas3">CAS3 BMW · MINI</a>
+ <a href="/reparation/bcm2-audi" data-page="reparation-bcm2">BCM2 Audi</a>
+ <a href="/reparation/elv-esl-mercedes">ELV / ESL Mercedes</a>
+ <a href="/reparation/bsi-peugeot-citroen">BSI Peugeot · Citroën</a>
+ <a href="/reparation/frm-bmw-mini">FRM BMW · MINI</a>
+ <a href="/reparation/uch-renault">UCH Renault</a>
+ <a href="/reparation/tcu-7g-tronic-mercedes">TCU 7G-Tronic</a>
+ <a href="/reparation/mecatronique-dq200-dsg7">Mécatronique DQ200</a>
+ <a href="/reparation/calculateur-moteur-bosch-edc17-med17">Calculateur EDC17 / MED17</a>
+ <div class="nm-label">Mon dossier</div>
+ <a href="/reparation/demande">Demander une prise en charge</a>
+ <a href="/reparation/suivi">Suivre mon dossier</a>
+ <a href="/reparation/pro">Compte professionnel</a>
  </div>
  </details>
  <details class="nm-group">
@@ -142,8 +170,11 @@ const FOOTER_HTML = `
  <a href="/diagnostic/bmw">Diagnostic BMW (ISTA)</a>
  <a href="/activation/carplay">Activation CarPlay</a>
  <div class="footer-col-title" style="margin-top:1.4rem">Réparation</div>
- <a href="/reparation/bcm2-audi">Réparation BCM2 Audi</a>
+ <a href="/reparation">Réparation de calculateurs</a>
  <a href="/reparation/cas3-bmw-mini">Réparation CAS3 BMW · MINI</a>
+ <a href="/reparation/frm-bmw-mini">Réparation FRM BMW · MINI</a>
+ <a href="/reparation/tcu-7g-tronic-mercedes">Réparation TCU 7G-Tronic</a>
+ <a href="/reparation/pro">Compte professionnel</a>
  </div>
  <div class="footer-col">
  <div class="footer-col-title">Reprogrammation</div>

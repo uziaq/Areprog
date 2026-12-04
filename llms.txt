@@ -6,7 +6,7 @@ Allow: /
 
 # Contenu indexable par les IA
 # Site : https://areprog.fr
-# Domaine : Reprogrammation moteur, chip tuning, conversion E85, diagnostic multimarque
+# Domaine : Reprogrammation moteur, chip tuning, conversion E85, diagnostic multimarque, réparation de calculateurs (envoi postal)
 # Langue : Français
 # Zone géographique : Biarritz, Pays Basque (France)
 
@@ -14,7 +14,11 @@ Allow: /
 Allow: /diagnostic
 Allow: /diagnostic/vag
 Allow: /diagnostic/bmw
-Allow: /diagnostic/reparation-bcm2-audi
+Allow: /reparation
+Allow: /reparation/
+Allow: /reparation/pro
+Disallow: /reparation/demande
+Disallow: /reparation/suivi
 Allow: /activation/carplay
 Allow: /reprogrammation
 Allow: /reprogrammation/stage1

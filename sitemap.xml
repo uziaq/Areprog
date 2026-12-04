@@ -82,18 +82,74 @@
     <changefreq>monthly</changefreq>
     <priority>0.80</priority>
   </url>
+  <!-- REPARATION:START (tools/build-reparation.js) -->
   <url>
-    <loc>https://areprog.fr/reparation/bcm2-audi</loc>
-    <lastmod>2026-12-03</lastmod>
+    <loc>https://areprog.fr/reparation</loc>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://areprog.fr/reparation/cas3-bmw-mini</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
+  <url>
+    <loc>https://areprog.fr/reparation/bcm2-audi</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://areprog.fr/reparation/elv-esl-mercedes</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://areprog.fr/reparation/bsi-peugeot-citroen</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://areprog.fr/reparation/frm-bmw-mini</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://areprog.fr/reparation/uch-renault</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://areprog.fr/reparation/tcu-7g-tronic-mercedes</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://areprog.fr/reparation/mecatronique-dq200-dsg7</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://areprog.fr/reparation/calculateur-moteur-bosch-edc17-med17</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://areprog.fr/reparation/pro</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <!-- REPARATION:END -->
   <url>
     <loc>https://areprog.fr/reprogrammation</loc>
     <lastmod>2026-10-23</lastmod>

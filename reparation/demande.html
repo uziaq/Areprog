@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Demande de prise en charge — Réparation de calculateur | AREPROG</title>
+  <meta name="description" content="Demandez la prise en charge de votre calculateur ou boîtier électronique : n° de dossier immédiat, fiche à joindre au colis, suivi en ligne."/>
+  <link rel="canonical" href="https://areprog.fr/reparation/demande"/>
+  <meta name="robots" content="noindex, follow"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=20261023"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261204"/>
+</head>
+<body data-page="reparation">
+  <div id="nav-container"></div>
+  <div class="page-wrap" id="contenu">
+    <div class="rep-form-page">
+      <nav class="rep-crumbs" aria-label="Fil d'Ariane"><a href="/">Accueil</a> / <a href="/reparation">Réparations</a> / <span aria-current="page">Prise en charge</span></nav>
+
+      <div class="rep-form-head">
+        <button type="button" class="rep-back" id="btn-back" aria-label="Étape précédente" hidden>←</button>
+        <div>
+          <h1 id="step-title">Choisissez votre profil</h1>
+          <p id="step-sub">Pour afficher le bon tarif et préparer votre fiche.</p>
+        </div>
+      </div>
+      <div class="rep-progress" id="progress" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+
+      <form id="rep-form" novalidate>
+        <!-- 1. Profil -->
+        <div class="rep-step-pane" data-step="0">
+          <div class="rep-choices">
+            <label class="rep-choice"><input type="radio" name="profil" value="part" checked/><span class="rep-choice-body"><b>Je suis particulier</b><small>Tarif TTC. Paiement à réception de la facture, avant le retour du boîtier.</small></span></label>
+            <label class="rep-choice"><input type="radio" name="profil" value="pro"/><span class="rep-choice-body"><b>Je suis professionnel</b><small>Garage, carrossier, électricien auto : tarif HT remisé, facture au nom de votre société.</small></span></label>
+          </div>
+          <div class="rep-panel" id="pro-fields" hidden style="margin-top:1rem">
+            <h2>Votre société</h2>
+            <div class="rep-row">
+              <div class="rep-fg"><label class="rep-label-f" for="f-societe">Raison sociale <i>*</i></label><input class="rep-input" id="f-societe" autocomplete="organization" maxlength="120"/><span class="rep-err-msg"></span></div>
+              <div class="rep-fg"><label class="rep-label-f" for="f-siret">SIRET <i>*</i></label><input class="rep-input" id="f-siret" inputmode="numeric" maxlength="17" placeholder="14 chiffres"/><span class="rep-err-msg"></span></div>
+            </div>
+            <div class="rep-fg"><label class="rep-label-f" for="f-tva">N° de TVA intracommunautaire</label><input class="rep-input" id="f-tva" maxlength="20" placeholder="FR…"/></div>
+            <p class="rep-hint">Pas encore de compte ? Vous pouvez faire cette demande dès maintenant, ou <a href="/reparation/pro">ouvrir un compte professionnel</a>.</p>
+          </div>
+        </div>
+
+        <!-- 2. Boîtier et véhicule -->
+        <div class="rep-step-pane" data-step="1" hidden>
+          <div class="rep-panel">
+            <h2>Votre boîtier</h2>
+            <div class="rep-fg">
+              <label class="rep-label-f" for="f-boitier">Boîtier <i>*</i></label>
+              <select class="rep-select" id="f-boitier"></select>
+              <span class="rep-err-msg"></span>
+              <div class="rep-boitier-mini" id="boitier-mini" hidden><div><b id="bm-nom"></b><div class="rep-hint" id="bm-refs"></div></div><span class="p" id="bm-prix"></span></div>
+            </div>
+            <div class="rep-fg">
+              <label class="rep-label-f" for="f-ref">Référence lue sur l'étiquette <span id="ref-req"></span></label>
+              <input class="rep-input" id="f-ref" maxlength="80" placeholder="ex. A0335457332, 8K0907064, 0281…"/>
+              <span class="rep-hint">Pour vérifier la compatibilité. <a href="/reparation#rep-help" target="_blank" rel="noopener">Où la trouver ?</a></span>
+              <span class="rep-err-msg"></span>
+            </div>
+          </div>
+          <div class="rep-panel">
+            <h2>Le véhicule</h2>
+            <div class="rep-row">
+              <div class="rep-fg"><label class="rep-label-f" for="f-marque">Marque <i>*</i></label><input class="rep-input" id="f-marque" maxlength="60" placeholder="BMW, Mercedes, Peugeot…"/><span class="rep-err-msg"></span></div>
+              <div class="rep-fg"><label class="rep-label-f" for="f-modele">Modèle <i>*</i></label><input class="rep-input" id="f-modele" maxlength="80" placeholder="ex. Série 3 E90 320d"/><span class="rep-err-msg"></span></div>
+            </div>
+            <div class="rep-row">
+              <div class="rep-fg"><label class="rep-label-f" for="f-annee">Année</label><input class="rep-input" id="f-annee" inputmode="numeric" maxlength="4" placeholder="ex. 2012"/></div>
+              <div class="rep-fg"><label class="rep-label-f" for="f-vin">N° de châssis (VIN)</label><input class="rep-input" id="f-vin" maxlength="17" style="text-transform:uppercase" placeholder="17 caractères, facultatif"/></div>
+            </div>
+            <div class="rep-fg"><label class="rep-label-f" for="f-symptomes">Symptômes observés</label><textarea class="rep-textarea" id="f-symptomes" maxlength="1500" placeholder="Ce qui ne fonctionne plus, depuis quand, dans quelles circonstances…"></textarea></div>
+            <div class="rep-fg"><label class="rep-label-f" for="f-codes">Codes défaut</label><input class="rep-input" id="f-codes" maxlength="300" placeholder="ex. P0717, U0101 — si un diagnostic a été fait"/></div>
+            <div class="rep-fg">
+              <span class="rep-label-f">La panne est-elle permanente ?</span>
+              <div class="rep-seg" role="radiogroup" aria-label="Panne permanente">
+                <label><input type="radio" name="permanente" value="oui"/><span>Oui</span></label>
+                <label><input type="radio" name="permanente" value="non"/><span>Non, intermittente</span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Coordonnées -->
+        <div class="rep-step-pane" data-step="2" hidden>
+          <div class="rep-panel">
+            <h2>Vos coordonnées</h2>
+            <div class="rep-row">
+              <div class="rep-fg"><label class="rep-label-f" for="f-prenom">Prénom <i>*</i></label><input class="rep-input" id="f-prenom" autocomplete="given-name" maxlength="60"/><span class="rep-err-msg"></span></div>
+              <div class="rep-fg"><label class="rep-label-f" for="f-nom">Nom <i>*</i></label><input class="rep-input" id="f-nom" autocomplete="family-name" maxlength="60"/><span class="rep-err-msg"></span></div>
+            </div>
+            <div class="rep-row">
+              <div class="rep-fg"><label class="rep-label-f" for="f-email">E-mail <i>*</i></label><input class="rep-input" id="f-email" type="email" autocomplete="email" maxlength="120"/><span class="rep-err-msg"></span></div>
+              <div class="rep-fg"><label class="rep-label-f" for="f-tel">Téléphone <i>*</i></label><input class="rep-input" id="f-tel" type="tel" autocomplete="tel" maxlength="30" placeholder="06 XX XX XX XX"/><span class="rep-err-msg"></span></div>
+            </div>
+            <div class="rep-fg"><label class="rep-label-f" for="f-adresse">Adresse <i>*</i></label><input class="rep-input" id="f-adresse" autocomplete="street-address" maxlength="160"/><span class="rep-err-msg"></span></div>
+            <div class="rep-row-3">
+              <div class="rep-fg"><label class="rep-label-f" for="f-cp">Code postal <i>*</i></label><input class="rep-input" id="f-cp" autocomplete="postal-code" maxlength="10"/><span class="rep-err-msg"></span></div>
+              <div class="rep-fg"><label class="rep-label-f" for="f-ville">Ville <i>*</i></label><input class="rep-input" id="f-ville" autocomplete="address-level2" maxlength="80"/><span class="rep-err-msg"></span></div>
+              <div class="rep-fg"><label class="rep-label-f" for="f-pays">Pays</label>
+                <select class="rep-select" id="f-pays"><option>France</option><option>Belgique</option><option>Luxembourg</option><option>Suisse</option><option>Monaco</option><option>Espagne</option></select>
+              </div>
+            </div>
+            <p class="rep-hint">Cette adresse sert d'adresse de facturation et, par défaut, de retour du colis.</p>
+          </div>
+        </div>
+
+        <!-- 4. Envoi et retour -->
+        <div class="rep-step-pane" data-step="3" hidden>
+          <div class="rep-panel">
+            <h2>Comment nous faire parvenir le boîtier ?</h2>
+            <div class="rep-choices">
+              <label class="rep-choice"><input type="radio" name="envoi" value="postal" checked/><span class="rep-choice-body"><b>J'envoie le colis</b><small>Envoi suivi par le transporteur de votre choix (Colissimo, Chronopost, DHL…). L'adresse figure sur votre fiche de prise en charge.</small></span></label>
+              <label class="rep-choice"><input type="radio" name="envoi" value="atelier"/><span class="rep-choice-body"><b>Je dépose à l'atelier</b><small>Atelier AREPROG à Biarritz, sur rendez-vous. Nous vous appelons pour fixer le créneau.</small></span></label>
+            </div>
+          </div>
+          <div class="rep-panel" id="retour-panel">
+            <h2>Adresse de retour du colis</h2>
+            <p class="rep-hint" style="margin-bottom:.8rem">Par défaut, nous renvoyons le boîtier à votre adresse de facturation.</p>
+            <div class="rep-seg" role="radiogroup" aria-label="Adresse de retour">
+              <label><input type="radio" name="retour" value="meme" checked/><span>Cette adresse</span></label>
+              <label><input type="radio" name="retour" value="autre"/><span>Une autre adresse</span></label>
+            </div>
+            <div id="retour-fields" hidden style="margin-top:1rem">
+              <div class="rep-fg"><label class="rep-label-f" for="f-r-nom">Destinataire <i>*</i></label><input class="rep-input" id="f-r-nom" maxlength="120" placeholder="Nom ou garage"/><span class="rep-err-msg"></span></div>
+              <div class="rep-fg"><label class="rep-label-f" for="f-r-adresse">Adresse <i>*</i></label><input class="rep-input" id="f-r-adresse" maxlength="160"/><span class="rep-err-msg"></span></div>
+              <div class="rep-row">
+                <div class="rep-fg"><label class="rep-label-f" for="f-r-cp">Code postal <i>*</i></label><input class="rep-input" id="f-r-cp" maxlength="10"/><span class="rep-err-msg"></span></div>
+                <div class="rep-fg"><label class="rep-label-f" for="f-r-ville">Ville <i>*</i></label><input class="rep-input" id="f-r-ville" maxlength="80"/><span class="rep-err-msg"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="rep-instr" id="instr-box" hidden>
+            <div class="rep-instr-ico" aria-hidden="true">📦</div>
+            <div><b>Instruction d'envoi</b><p id="instr-txt"></p></div>
+          </div>
+          <div class="rep-panel" style="margin-top:1rem">
+            <h2>Paiement</h2>
+            <p class="rep-hint" id="paiement-txt" style="font-size:.9rem"></p>
+          </div>
+        </div>
+
+        <!-- 5. Vérification -->
+        <div class="rep-step-pane" data-step="4" hidden>
+          <div class="rep-panel">
+            <h2>Récapitulatif de votre demande</h2>
+            <div class="rep-recap" id="recap"></div>
+            <div class="rep-total"><span id="total-label">Total</span><b id="total-val"></b></div>
+            <p class="rep-hint" style="margin-top:.6rem" id="total-note"></p>
+          </div>
+          <details class="rep-panel" style="font-size:.88rem;line-height:1.6;color:var(--text2)">
+            <summary style="cursor:pointer;font-weight:600;color:var(--text)">Conditions de prise en charge</summary>
+            <ul style="margin:.8rem 0 0 1.1rem;display:grid;gap:.4rem">
+              <li>Le forfait couvre le diagnostic, la réparation du boîtier décrit et ses essais. Si la panne constatée dépasse le forfait ou si la pièce ne correspond pas à la demande, un devis vous est soumis : rien n'est fait sans votre accord.</li>
+              <li>Le boîtier voyage à l'aller sous votre responsabilité : emballez-le soigneusement et utilisez un envoi suivi. Ne l'ouvrez pas avant l'envoi.</li>
+              <li>Le boîtier est renvoyé après règlement de la facture.</li>
+              <li>Vos données servent uniquement au traitement de votre demande et à son suivi (voir notre <a href="/politique-confidentialite">politique de confidentialité</a>).</li>
+            </ul>
+          </details>
+          <label class="rep-check"><input type="checkbox" id="f-cgv"/><span>J'ai lu et j'accepte les conditions de prise en charge, et je confirme l'exactitude des informations.</span></label>
+          <span class="rep-err-msg" id="cgv-err"></span>
+          <div class="rep-hp" aria-hidden="true"><label for="f-website">Site web</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"/></div>
+        </div>
+
+        <div class="rep-form-error" id="form-error" role="alert"></div>
+        <div class="rep-actions" id="actions">
+          <button type="submit" class="btn btn-primary" id="btn-next">Continuer</button>
+        </div>
+      </form>
+
+      <!-- Succès -->
+      <div class="rep-success" id="success" hidden>
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="#eef7f2"/><path d="M28 58 92 32 76 92 60 70z" fill="#0b7a52"/><path d="M60 70 92 32 52 64z" fill="#085c3e"/><path d="M52 64v20l8-14z" fill="#0b4a90"/></svg>
+        <h2>Demande enregistrée</h2>
+        <p>Votre numéro de dossier :<br><span class="rep-dossier" id="ok-dossier">—</span></p>
+        <p id="ok-msg"></p>
+        <button type="button" class="btn btn-primary" id="btn-pdf">Télécharger la fiche de prise en charge</button>
+        <a class="btn btn-blue-outline" id="ok-suivi" href="/reparation/suivi">Suivre mon dossier</a>
+        <a class="btn btn-outline" href="/reparation">Retour aux réparations</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer-container"></div>
+  <script src="/nav.js?v=20261204"></script>
+  <script src="/whatsapp-widget.js?v=20261015"></script>
+  <script src="/reparation-data.js?v=20261204"></script>
+  <script>
+  (function () {
+    var R = window.REPARATION;
+    var $ = function (id) { return document.getElementById(id); };
+    var form = $('rep-form');
+    var panes = Array.prototype.slice.call(document.querySelectorAll('.rep-step-pane'));
+    var TITRES = [
+      ['Choisissez votre profil', 'Pour afficher le bon tarif et préparer votre fiche.'],
+      ['Votre boîtier et le véhicule', 'Plus vous êtes précis, plus le diagnostic est rapide.'],
+      ['Vos coordonnées', 'Pour vous envoyer votre fiche et vous tenir informé.'],
+      ['Envoi et retour', 'Choisissez comment nous confier le boîtier.'],
+      ['Vérification', 'Confirmez les informations avant validation.'],
+    ];
+    var step = 0, pdfB64 = null, dossier = null;
+    var params = new URLSearchParams(location.search);
+
+    var val = function (id) { return ($(id).value || '').trim(); };
+    var radio = function (name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; };
+    var euro = function (n) { return n.toFixed(2).replace('.', ',') + ' €'; };
+    var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+    // ── Liste des boîtiers ──
+    var sel = $('f-boitier');
+    sel.innerHTML = '<option value="">— Choisir —</option>' + R.BOITIERS.map(function (b) {
+      return '<option value="' + b.slug + '">' + esc(b.nom) + '</option>';
+    }).join('') + '<option value="autre">Autre boîtier / je ne sais pas</option>';
+    if (params.get('b') && R.trouver(params.get('b'))) sel.value = params.get('b');
+    if (params.get('ref')) { $('f-ref').value = params.get('ref').slice(0, 80); if (!sel.value) sel.value = 'autre'; }
+
+    function boitier() { return R.trouver(sel.value); }
+    function tarif() { return R.tarif(boitier(), radio('profil')); }
+    function prixTexte() {
+      var t = tarif(); if (!t) return 'Sur devis';
+      return t.affiche === 'ht' ? euro(t.ht) + ' HT' : euro(t.ttc) + ' TTC';
+    }
+    function majBoitier() {
+      var b = boitier();
+      $('boitier-mini').hidden = !b;
+      $('ref-req').innerHTML = sel.value === 'autre' ? '<i style="color:var(--red);font-style:normal">*</i>' : '';
+      if (b) { $('bm-nom').textContent = b.nom; $('bm-refs').textContent = b.refs.slice(0, 5).join(' · '); $('bm-prix').textContent = prixTexte(); }
+    }
+    sel.addEventListener('change', majBoitier);
+
+    // ── Affichages conditionnels ──
+    function majProfil() { $('pro-fields').hidden = radio('profil') !== 'pro'; majBoitier(); }
+    function majEnvoi() {
+      var postal = radio('envoi') === 'postal';
+      $('retour-panel').hidden = !postal;
+      $('retour-fields').hidden = !(postal && radio('retour') === 'autre');
+      var b = boitier();
+      $('instr-box').hidden = !b;
+      if (b) $('instr-txt').textContent = b.envoi;
+      $('paiement-txt').textContent = postal
+        ? 'Paiement après la réparation : vous recevez la facture par e-mail et réglez par virement ou par carte bancaire via un lien de paiement. Le boîtier repart dès réception du règlement.'
+        : 'Paiement sur place à l\'atelier, au retrait de la pièce ou du véhicule.';
+    }
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'profil') majProfil();
+      if (e.target.name === 'envoi' || e.target.name === 'retour') majEnvoi();
+    });
+
+    // ── Validation ──
+    function erreur(id, msg) {
+      var el = $(id); el.classList.add('err');
+      var m = el.parentNode.querySelector('.rep-err-msg'); if (m) m.textContent = msg;
+      return false;
+    }
+    function nettoyer(pane) {
+      pane.querySelectorAll('.err').forEach(function (e) { e.classList.remove('err'); });
+      pane.querySelectorAll('.rep-err-msg').forEach(function (e) { e.textContent = ''; });
+      $('form-error').textContent = '';
+    }
+    function requis(ids) {
+      var ok = true;
+      ids.forEach(function (id) { if (!val(id)) ok = erreur(id, 'Champ obligatoire') && ok; });
+      return ok;
+    }
+    function valider(s) {
+      var pane = panes[s]; nettoyer(pane); var ok = true;
+      if (s === 0 && radio('profil') === 'pro') {
+        ok = requis(['f-societe', 'f-siret']);
+        if (val('f-siret') && val('f-siret').replace(/\s/g, '').length !== 14) ok = erreur('f-siret', 'Le SIRET compte 14 chiffres');
+      }
+      if (s === 1) {
+        if (!sel.value) ok = erreur('f-boitier', 'Choisissez un boîtier');
+        if (sel.value === 'autre' && !val('f-ref')) ok = erreur('f-ref', 'Indiquez la référence ou le nom du boîtier');
+        ok = requis(['f-marque', 'f-modele']) && ok;
+      }
+      if (s === 2) {
+        ok = requis(['f-prenom', 'f-nom', 'f-email', 'f-tel', 'f-adresse', 'f-cp', 'f-ville']);
+        if (val('f-email') && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(val('f-email'))) ok = erreur('f-email', 'Adresse e-mail invalide');
+        if (val('f-tel') && val('f-tel').replace(/\D/g, '').length < 9) ok = erreur('f-tel', 'Numéro incomplet');
+      }
+      if (s === 3 && radio('envoi') === 'postal' && radio('retour') === 'autre') {
+        ok = requis(['f-r-nom', 'f-r-adresse', 'f-r-cp', 'f-r-ville']);
+      }
+      if (s === 4 && !$('f-cgv').checked) { $('cgv-err').textContent = 'Merci d\'accepter les conditions pour valider.'; ok = false; }
+      if (!ok) { var first = pane.querySelector('.err'); if (first) first.focus(); }
+      return ok;
+    }
+
+    // ── Récapitulatif ──
+    function recap() {
+      var b = boitier(), pro = radio('profil') === 'pro', postal = radio('envoi') === 'postal';
+      var lignes = [
+        ['Profil', pro ? 'Professionnel — ' + val('f-societe') : 'Particulier'],
+        ['Nom', val('f-prenom') + ' ' + val('f-nom')],
+        ['Adresse', val('f-adresse') + ', ' + val('f-cp') + ' ' + val('f-ville') + ', ' + $('f-pays').value],
+        ['Téléphone', val('f-tel')], ['E-mail', val('f-email')],
+        ['Boîtier', b ? b.nom : 'Autre boîtier'], ['Référence', val('f-ref')],
+        ['Véhicule', [val('f-marque'), val('f-modele'), val('f-annee')].filter(Boolean).join(' ')],
+        ['Panne permanente', radio('permanente') === 'oui' ? 'Oui' : radio('permanente') === 'non' ? 'Non' : ''],
+        ['Codes défaut', val('f-codes')],
+        ['Envoi', postal ? 'J\'envoie le colis (envoi suivi)' : 'Dépôt à l\'atelier de Biarritz'],
+      ];
+      if (postal) lignes.push(['Retour', radio('retour') === 'autre'
+        ? val('f-r-nom') + ', ' + val('f-r-adresse') + ', ' + val('f-r-cp') + ' ' + val('f-r-ville') : 'À l\'adresse ci-dessus']);
+      $('recap').innerHTML = lignes.filter(function (l) { return l[1]; }).map(function (l) {
+        return '<div class="rep-recap-row"><span>' + esc(l[0]) + '</span><b>' + esc(l[1]) + '</b></div>';
+      }).join('');
+      var t = tarif();
+      $('total-label').textContent = t ? (pro ? 'Forfait réparation (HT)' : 'Forfait réparation (TTC)') : 'Tarif';
+      $('total-val').textContent = t ? (pro ? euro(t.ht) : euro(t.ttc)) : 'Sur devis';
+      $('total-note').textContent = t
+        ? (R.CONFIG.RETOUR_INCLUS && postal ? 'Retour en envoi suivi compris. ' : '') + 'Si la panne dépasse le forfait, vous recevez un devis avant toute intervention.'
+        : 'Diagnostic à réception puis devis détaillé : rien n\'est réparé sans votre accord.';
+    }
+
+    // ── Navigation ──
+    function aller(s) {
+      step = s;
+      panes.forEach(function (p, i) { p.hidden = i !== s; });
+      $('step-title').textContent = TITRES[s][0];
+      $('step-sub').textContent = TITRES[s][1];
+      $('btn-back').hidden = s === 0;
+      document.querySelectorAll('#progress span').forEach(function (sp, i) { sp.classList.toggle('on', i <= s); });
+      $('btn-next').textContent = s === panes.length - 1 ? 'Valider la prise en charge' : 'Continuer';
+      if (s === 3) majEnvoi();
+      if (s === 4) recap();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    $('btn-back').addEventListener('click', function () { if (step > 0) aller(step - 1); });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!valider(step)) return;
+      if (step < panes.length - 1) { aller(step + 1); return; }
+      envoyer();
+    });
+
+    function envoyer() {
+      var btn = $('btn-next'); btn.disabled = true; btn.textContent = 'Envoi en cours…';
+      var postal = radio('envoi') === 'postal', autre = postal && radio('retour') === 'autre';
+      var payload = {
+        action: 'demande', website: val('f-website'),
+        profil: radio('profil'),
+        societe: val('f-societe'), siret: val('f-siret'), tva: val('f-tva'),
+        boitier: sel.value, ref: val('f-ref'),
+        vehicule: { marque: val('f-marque'), modele: val('f-modele'), annee: val('f-annee'), vin: val('f-vin') },
+        symptomes: val('f-symptomes'), codes: val('f-codes'), permanente: radio('permanente'),
+        contact: { prenom: val('f-prenom'), nom: val('f-nom'), email: val('f-email'), tel: val('f-tel'),
+          adresse: val('f-adresse'), cp: val('f-cp'), ville: val('f-ville'), pays: $('f-pays').value },
+        envoi: radio('envoi'),
+        retour: autre ? { nom: val('f-r-nom'), adresse: val('f-r-adresse'), cp: val('f-r-cp'), ville: val('f-r-ville') } : null,
+        cgv: $('f-cgv').checked, page: location.pathname + location.search,
+      };
+      fetch('/.netlify/functions/reparation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.j.ok) throw new Error(res.j.error || 'Erreur');
+          dossier = res.j.dossier; pdfB64 = res.j.pdf || null;
+          form.hidden = true; $('progress').hidden = true; $('btn-back').hidden = true;
+          $('step-title').textContent = 'Demande envoyée'; $('step-sub').textContent = '';
+          $('ok-dossier').textContent = dossier;
+          $('ok-msg').textContent = postal
+            ? (res.j.clientNotified ? 'Vous allez recevoir par e-mail votre fiche de prise en charge et l\'adresse d\'expédition. ' : '')
+              + 'Imprimez la fiche, glissez-la dans le colis avec le boîtier, puis expédiez-le en envoi suivi.'
+            : 'Nous vous appelons très vite pour fixer votre rendez-vous de dépôt à l\'atelier de Biarritz.';
+          $('btn-pdf').hidden = !pdfB64;
+          $('ok-suivi').href = '/reparation/suivi?dossier=' + encodeURIComponent(dossier);
+          $('success').hidden = false;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        })
+        .catch(function (err) {
+          $('form-error').textContent = (err && err.message && err.message !== 'Erreur' && err.message !== 'Failed to fetch')
+            ? err.message : 'L\'envoi a échoué. Réessayez ou appelez-nous au 06 67 92 46 30.';
+          btn.disabled = false; btn.textContent = 'Valider la prise en charge';
+        });
+    }
+
+    $('btn-pdf').addEventListener('click', function () {
+      if (!pdfB64) return;
+      var bin = atob(pdfB64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      var a = document.createElement('a'); a.href = url; a.download = 'prise-en-charge-' + dossier + '.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    });
+
+    if (params.get('profil') === 'pro') { form.querySelector('input[name="profil"][value="pro"]').checked = true; }
+    majProfil(); aller(0);
+  })();
+  </script>
+</body>
+</html>

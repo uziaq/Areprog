@@ -1244,7 +1244,7 @@ const TOOLS = [
   },
   {
     name: 'lister_demandes',
-    description: 'Demandes reçues via le formulaire de contact / simulateur / déblocage calculateur du site (leads), les plus récentes d\'abord.',
+    description: 'Demandes reçues via le formulaire de contact / simulateur / déblocage calculateur / réparation de boîtier (/reparation/demande, source "reparation", avec dossier REP-… et étape de suivi) / ouverture de compte pro (source "compte-pro") du site (leads), les plus récentes d\'abord.',
     inputSchema: { type: 'object', properties: { statut: { type: 'string', description: 'ex. nouveau' }, limite: { type: 'number' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
@@ -1260,6 +1260,11 @@ const TOOLS = [
           prestations: Array.isArray(d.prestations) ? d.prestations : Array.isArray(d.options) ? d.options.map((o) => (o && o.name) || String(o)) : [],
           message: d.message || '', devisId: d.devisId || null,
           ...(d.ecu ? { dossier: d.dossier || '', calculateur: d.ecu, mailClientEnvoye: d.clientNotified } : {}),
+          ...(d.reparation ? {
+            dossier: d.dossier || '', mailClientEnvoye: d.clientNotified,
+            reparation: (({ contact, instructions, ...r }) => ({ ...r, adresse: contact ? [contact.adresse, contact.cp, contact.ville, contact.pays].filter(Boolean).join(', ') : '' }))(d.reparation),
+          } : {}),
+          ...(d.pro ? { comptePro: d.pro } : {}),
         };
       }).filter((r) => !a.statut || r.statut === a.statut);
       return { nombre: rows.length, demandes: rows.slice(0, lim) };
@@ -1486,14 +1491,29 @@ const TOOLS = [
   // ── Demandes du site ──────────────────────────────────────
   {
     name: 'modifier_statut_demande',
-    description: 'Marque une demande du site (lead) comme traitée ou la rouvre.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, statut: { type: 'string', enum: ['traite', 'nouveau'] } }, required: ['id', 'statut'] },
+    description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation"), "etapeReparation" fait avancer le suivi public vu par le client sur /reparation/suivi (et "suiviColis" note le n° de suivi du retour).',
+    inputSchema: { type: 'object', properties: {
+      id: { type: 'string' }, statut: { type: 'string', enum: ['traite', 'nouveau'] },
+      etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'prete', 'expediee', 'annulee'] },
+      suiviColis: { type: 'string' },
+    }, required: ['id'] },
     async run(a) {
       const ref = db().collection('leads').doc(String(a.id));
       const snap = await ref.get();
       if (!snap.exists) throw new Error('demande introuvable : ' + a.id);
-      await ref.update({ status: a.statut });
-      return { ok: true, id: a.id, statut: a.statut };
+      const maj = {};
+      if (a.statut) maj.status = a.statut;
+      if (a.etapeReparation || a.suiviColis) {
+        if (!snap.data().reparation) throw new Error('cette demande n\'est pas une réparation de boîtier');
+        if (a.etapeReparation) {
+          maj['reparation.etape'] = a.etapeReparation;
+          maj.etapes = admin.firestore.FieldValue.arrayUnion({ etape: a.etapeReparation, at: new Date().toISOString() });
+        }
+        if (a.suiviColis) maj['reparation.suiviColis'] = String(a.suiviColis).slice(0, 60);
+      }
+      if (!Object.keys(maj).length) throw new Error('rien à modifier : statut ou etapeReparation attendu');
+      await ref.update(maj);
+      return { ok: true, id: a.id, statut: a.statut, etapeReparation: a.etapeReparation };
     },
   },
   {

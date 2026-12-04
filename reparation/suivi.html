@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Suivre mon dossier de réparation | AREPROG</title>
+  <meta name="description" content="Suivez l'avancement de la réparation de votre calculateur avec votre n° de dossier et votre code postal."/>
+  <link rel="canonical" href="https://areprog.fr/reparation/suivi"/>
+  <meta name="robots" content="noindex, follow"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=20261023"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261204"/>
+</head>
+<body data-page="reparation">
+  <div id="nav-container"></div>
+  <div class="page-wrap" id="contenu">
+    <div class="rep-form-page">
+      <nav class="rep-crumbs" aria-label="Fil d'Ariane"><a href="/">Accueil</a> / <a href="/reparation">Réparations</a> / <span aria-current="page">Suivi de dossier</span></nav>
+      <div class="rep-form-head"><div><h1>Suivre mon dossier</h1><p>Où en est votre boîtier, sans avoir à nous appeler.</p></div></div>
+
+      <form class="rep-panel" id="suivi-form" novalidate>
+        <div class="rep-row">
+          <div class="rep-fg"><label class="rep-label-f" for="s-dossier">N° de dossier</label><input class="rep-input" id="s-dossier" placeholder="REP-261204-XXXX" style="text-transform:uppercase" maxlength="20" required/></div>
+          <div class="rep-fg"><label class="rep-label-f" for="s-cp">Code postal</label><input class="rep-input" id="s-cp" maxlength="10" autocomplete="postal-code" required/></div>
+        </div>
+        <p class="rep-hint">Le n° de dossier figure sur votre fiche de prise en charge et dans l'e-mail de confirmation. Le code postal est celui de votre adresse de facturation.</p>
+        <div class="rep-form-error" id="s-error" role="alert"></div>
+        <div class="rep-actions"><button type="submit" class="btn btn-primary" id="s-btn">Voir l'avancement</button></div>
+      </form>
+
+      <div class="rep-panel" id="s-result" hidden>
+        <h2 id="s-titre"></h2>
+        <p class="rep-hint" id="s-sub"></p>
+        <ol class="rep-timeline" id="s-timeline"></ol>
+        <p class="rep-hint">Une question sur votre dossier ? Appelez-nous au <a href="tel:+33667924630">06 67 92 46 30</a> en indiquant votre n° de dossier.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer-container"></div>
+  <script src="/nav.js?v=20261204"></script>
+  <script src="/whatsapp-widget.js?v=20261015"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var params = new URLSearchParams(location.search);
+    if (params.get('dossier')) $('s-dossier').value = params.get('dossier').slice(0, 20);
+    var fmt = function (iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
+
+    $('suivi-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var d = $('s-dossier').value.trim().toUpperCase(), cp = $('s-cp').value.trim();
+      $('s-error').textContent = '';
+      if (!d || !cp) { $('s-error').textContent = 'Indiquez votre n° de dossier et votre code postal.'; return; }
+      var btn = $('s-btn'); btn.disabled = true; btn.textContent = 'Recherche…';
+      fetch('/.netlify/functions/reparation?dossier=' + encodeURIComponent(d) + '&cp=' + encodeURIComponent(cp))
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j.ok) throw new Error(j.error || 'Dossier introuvable');
+          $('s-titre').textContent = 'Dossier ' + j.dossier;
+          $('s-sub').textContent = (j.boitier || '') + (j.creeLe ? ' · demande du ' + fmt(j.creeLe) : '');
+          var courant = j.etapes.findIndex(function (x) { return x.k === j.etape; });
+          $('s-timeline').innerHTML = j.etapes.map(function (x, i) {
+            var cls = i < courant ? 'done' : i === courant ? 'done current' : '';
+            var extra = x.k === 'expediee' && j.suiviColis && i <= courant ? ' — n° de suivi : ' + esc(j.suiviColis) : '';
+            return '<li class="' + cls + '"><b>' + esc(x.titre) + '</b><small>' + (i <= courant ? esc(x.desc) + extra + (x.at ? ' · ' + fmt(x.at) : '') : '') + '</small></li>';
+          }).join('');
+          $('s-result').hidden = false;
+        })
+        .catch(function (err) { $('s-result').hidden = true; $('s-error').textContent = err.message === 'Failed to fetch' ? 'Connexion impossible, réessayez.' : err.message; })
+        .then(function () { btn.disabled = false; btn.textContent = 'Voir l\'avancement'; });
+    });
+    if (params.get('dossier') && params.get('cp')) { $('s-cp').value = params.get('cp'); $('suivi-form').requestSubmit(); }
+  })();
+  </script>
+</body>
+</html>

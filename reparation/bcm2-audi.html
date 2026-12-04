@@ -49,7 +49,8 @@
   "@type": "BreadcrumbList",
   "itemListElement": [
     {"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://areprog.fr/"},
-    {"@type": "ListItem", "position": 2, "name": "Réparation BCM2 Audi", "item": "https://areprog.fr/reparation/bcm2-audi"}
+    {"@type": "ListItem", "position": 2, "name": "Réparation de calculateurs", "item": "https://areprog.fr/reparation"},
+    {"@type": "ListItem", "position": 3, "name": "Réparation BCM2 Audi", "item": "https://areprog.fr/reparation/bcm2-audi"}
   ]
 }
   </script>
@@ -77,7 +78,7 @@
     {
       "@type": "Question",
       "name": "Combien coûte la réparation d'un BCM2 Audi ?",
-      "acceptedAnswer": {"@type": "Answer", "text": "Le prix dépend de la panne trouvée sur la carte. AREPROG réalise d'abord un diagnostic ODIS et une inspection du module, puis remet un devis avant toute réparation."}
+      "acceptedAnswer": {"@type": "Answer", "text": "La réparation du module J393 est proposée au forfait de 264,00 € TTC (198,00 € HT pour les professionnels), retour en envoi suivi compris. Si la panne trouvée sur la carte dépasse le forfait, AREPROG vous remet un devis avant toute intervention."}
     }
   ]
 }
@@ -90,7 +91,7 @@
     <!-- HERO -->
     <div class="odis-hero">
       <div>
-        <a href="/diagnostic" class="odis-back-link">← Diagnostic multimarque</a>
+        <a href="/reparation" class="odis-back-link">← Toutes les réparations de calculateurs</a>
         <div class="odis-official-badge">
           <div class="dot"></div>
           <span>Électronique embarquée Audi</span>
@@ -100,9 +101,11 @@
           Votre Audi ne s'ouvre plus, ne reconnaît plus ses clés ou affiche l'antidémarrage ? Le coupable est souvent le <strong>BCM2</strong>, le calculateur confort <strong>J393</strong>. À l'atelier de Biarritz, nous le diagnostiquons avec l'outil officiel <strong>ODIS</strong>, puis nous <strong>réparons la carte électronique</strong> plutôt que de remplacer le module.
         </p>
         <div style="display:flex;gap:1rem;margin-top:2rem;flex-wrap:wrap;">
-          <a href="/contact" class="btn btn-primary">Demander un devis</a>
+          <a href="/reparation/demande?b=bcm2-audi" class="btn btn-primary">Demander une prise en charge</a>
           <a href="tel:+33667924630" class="btn btn-blue-outline">06 67 92 46 30</a>
         </div>
+        <p style="margin-top:1rem;font-size:.9rem;color:var(--muted)"><strong style="color:var(--green);font-family:'Barlow Condensed',sans-serif;font-size:1.15rem">Forfait réparation 264,00 € TTC</strong> · professionnels 198,00 € HT · envoi postal partout en France ou dépôt à l'atelier de Biarritz</p>
+
       </div>
       <div class="odis-visual">
         <figure class="odis-real-fig bcm-hero-fig">
@@ -295,7 +298,7 @@
         </details>
         <details>
           <summary>Combien coûte la réparation d'un BCM2 Audi ?</summary>
-          <p>Le prix dépend de la panne trouvée sur la carte. AREPROG réalise d'abord un diagnostic ODIS et une inspection du module, puis remet un devis avant toute réparation.</p>
+          <p>La réparation du module J393 est proposée au forfait de 264,00 € TTC (198,00 € HT pour les professionnels), retour en envoi suivi compris. Si la panne trouvée sur la carte dépasse le forfait, AREPROG vous remet un devis avant toute intervention.</p>
         </details>
       </div>
     </section>
@@ -306,7 +309,7 @@
       <h2 class="section-title">Votre Audi<br><em>ne s'ouvre plus ?</em></h2>
       <p>Diagnostic ODIS, réparation de la carte BCM2 et contrôle complet. En atelier, à Biarritz — Pays Basque.</p>
       <div class="cta-row">
-        <a href="/contact" class="btn btn-primary">Demander un devis</a>
+        <a href="/reparation/demande?b=bcm2-audi" class="btn btn-primary">Demander une prise en charge</a>
         <a href="/rdv" class="btn btn-outline">Prendre rendez-vous</a>
       </div>
     </div>
@@ -326,7 +329,7 @@
   </div>
 
   <div id="footer-container"></div>
-  <script src="/nav.js?v=20261203"></script>
+  <script src="/nav.js?v=20261204"></script>
   <script src="/whatsapp-widget.js?v=20261015"></script>
   <!-- Barre appel mobile -->
   <a href="tel:+33667924630" class="mobile-call-bar" aria-label="Appeler AREPROG">
