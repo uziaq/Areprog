@@ -14,7 +14,34 @@
 //                        ne fonctionne pas sans elle. Clé gratuite, 25 000
 //                        requêtes/jour : https://developers.google.com/speed/docs/insights/v5/get-started
 
+const admin = require('firebase-admin');
+const { checkRateLimit } = require('../_lib/rate-limit');
+
 const SITE_ORIGIN = 'https://areprog.fr';
+
+// Limite par IP : chaque appel consomme le quota PageSpeed (clé partagée) et
+// une invocation Netlify. Un scan complet de /perf = une requête par page de
+// ALLOWED_PATHS : 60/h laisse 2 scans complets par heure à un humain, mais
+// coupe une boucle de script.
+const RATE_LIMIT = { max: 60, windowMs: 60 * 60 * 1000 };
+
+// Firestore n'est utilisé que pour le limiteur. Sans FIREBASE_SERVICE_ACCOUNT
+// (ex. dev local), on renvoie null et le limiteur est sauté — même logique
+// « laisser passer en cas de panne » que _lib/rate-limit.js.
+function getDb() {
+  try {
+    if (!admin.apps.length) {
+      const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+      if (!raw) return null;
+      const creds = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      admin.initializeApp({ credential: admin.credential.cert(creds) });
+    }
+    return admin.firestore();
+  } catch (e) {
+    console.warn('perf-check : Firestore indisponible, limiteur sauté —', e.message);
+    return null;
+  }
+}
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 
@@ -79,6 +106,20 @@ exports.handler = async (event) => {
 
   if (!ALLOWED_PATHS.includes(path)) {
     return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'Page inconnue — cet outil ne peut analyser que les pages publiques du site AREPROG.' }) };
+  }
+
+  // Après la validation (une requête invalide ne coûte rien à Google), avant
+  // l'appel PageSpeed (le seul coûteux).
+  const db = getDb();
+  if (db) {
+    const rl = await checkRateLimit(db, event, 'perf-check', RATE_LIMIT);
+    if (rl.limited) {
+      return {
+        statusCode: 429,
+        headers: Object.assign({}, cors, { 'Retry-After': '3600' }),
+        body: JSON.stringify({ error: 'Trop d\'analyses depuis cette connexion. Réessayez dans une heure.' }),
+      };
+    }
   }
 
   const targetUrl = SITE_ORIGIN + (path === '/' ? '/' : path);
