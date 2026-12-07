@@ -2341,7 +2341,9 @@ function buildTable(docs, withDelete) {
     var statBadge = d.statut === 'payé' ? '<span class="badge b-paye">Payé ✓</span>'
       : d.statut === 'annulé' ? '<span class="badge b-annule">Annulé</span>'
       : d.statut === 'créé' ? '<span class="badge b-cree">📝 Créé</span>'
-      : '<span style="color:var(--text-dim);font-size:12px">'+escHtml(d.statut)+'</span>';
+      : d.statut === 'envoyé' ? '<span class="badge b-envoye">Envoyé</span>'
+      : d.statut === 'accepté' ? '<span class="badge b-accepte">Accepté</span>'
+      : '<span class="badge b-cree">'+escHtml(d.statut)+'</span>';
     var veh = escHtml([d.vm, d.vmo].filter(Boolean).join(' '));
     var declBadge = d.declare === false
       ? '<span class="badge-non-decl" style="font-size:10px">⚠ Non déclaré</span>'
@@ -5476,7 +5478,15 @@ var TABS = ['dash','demandes','form','liste','carnet','template','services','age
 
 function showTab(t) {
   TABS.forEach(function(x){ var el=$('t-'+x); if(el) el.classList.toggle('on',x===t); });
-  document.querySelectorAll('.nb').forEach(function(b,i){ b.classList.toggle('on',TABS[i]===t); });
+  document.querySelectorAll('.nb').forEach(function(b,i){
+    var on = TABS[i]===t;
+    b.classList.toggle('on',on);
+    if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    // Barre d'onglets défilante (mobile) : garder l'onglet actif visible.
+    if (on && b.parentNode && b.parentNode.scrollWidth > b.parentNode.clientWidth) {
+      try { b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch(e) {}
+    }
+  });
   if(t==='demandes') renderDemandes();
   if(t==='dash')     renderDash();
   if(t==='liste')    renderListe();
@@ -7618,3 +7628,19 @@ function seedVehiculesOnce() {
     })
     .catch(function(e){ console.warn('Seed véhicules:', e); });
 }
+
+// ── UI : hauteur réelle de la barre du haut (en-têtes de tableaux collants) ──
+// Purement visuel : expose --tb-h pour que les en-têtes sticky se calent sous
+// la barre, même quand les onglets passent sur deux lignes.
+(function(){
+  function majHauteurTopbar() {
+    var tb = document.querySelector('#app .topbar');
+    if (tb && tb.offsetHeight) document.documentElement.style.setProperty('--tb-h', tb.offsetHeight + 'px');
+  }
+  window.addEventListener('resize', majHauteurTopbar);
+  document.addEventListener('DOMContentLoaded', function(){
+    var tb = document.querySelector('#app .topbar');
+    if (tb && window.ResizeObserver) new ResizeObserver(majHauteurTopbar).observe(tb);
+    majHauteurTopbar();
+  });
+})();
