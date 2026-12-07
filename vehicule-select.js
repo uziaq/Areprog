@@ -406,6 +406,7 @@
     'boite-vitesse': { label: 'Reprogrammation boîte de vitesse', texte: 'Prestation : reprogrammation boîte de vitesse (TCU)' },
     'carplay': { label: 'Activation CarPlay', texte: 'Prestation : activation CarPlay / Android Auto' },
     'bcm2': { label: 'Réparation BCM2 Audi', texte: 'Prestation : réparation BCM2 Audi (J393)' },
+    'cas3': { label: 'Réparation CAS3 BMW / MINI', texte: 'Prestation : réparation module CAS3 BMW / MINI' },
     'vidange-bva': { label: 'Vidange boîte automatique', texte: 'Prestation : vidange boîte automatique' },
     'deblocage': { label: 'Déblocage calculateur', texte: 'Prestation : déblocage calculateur' }
   };

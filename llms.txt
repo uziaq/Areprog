@@ -1,37 +1,67 @@
-# llms.txt — AREPROG
-# Politique d'accès pour les agents IA et LLM crawlers
+# AREPROG
 
-User-agent: *
-Allow: /
+> AREPROG est un atelier unique de reprogrammation moteur et de diagnostic électronique automobile situé à Biarritz (64200, Pays Basque, France). Toutes les interventions ont lieu à l'atelier, sur rendez-vous, du lundi au samedi : aucune intervention à l'extérieur. Clientèle : Pays Basque, sud des Landes et Pyrénées-Atlantiques. Seul le déblocage de calculateur est proposé à toute la France, par envoi postal. Téléphone : +33 6 67 92 46 30. Site en français.
 
-# Contenu indexable par les IA
-# Site : https://areprog.fr
-# Domaine : Reprogrammation moteur, chip tuning, conversion E85, diagnostic multimarque
-# Langue : Français
-# Zone géographique : Biarritz, Pays Basque (France)
+Points clés :
+- Reprogrammation sur-mesure (Stage 1, Stage 2, conversion E85, boîte de vitesses), fichier d'origine conservé.
+- Diagnostic toutes marques, avec les outils constructeur officiels ODIS (groupe Volkswagen) et ISTA (BMW, MINI).
+- Réparation électronique de modules (BCM2 Audi, CAS3 BMW/MINI), activation CarPlay d'origine, vidange de boîte automatique.
+- Les prix indiqués sur /tarifs sont des fourchettes ; le devis est gratuit et remis avant toute intervention.
 
-# Pages autorisées à l'indexation IA
-Allow: /diagnostic
-Allow: /diagnostic/vag
-Allow: /diagnostic/bmw
-Allow: /diagnostic/reparation-bcm2-audi
-Allow: /activation/carplay
-Allow: /reprogrammation
-Allow: /reprogrammation/stage1
-Allow: /reprogrammation/stage2
-Allow: /reprogrammation/conversion-e85
-Allow: /reprogrammation/desactivation-egr
-Allow: /reprogrammation/desactivation-fap
-Allow: /reprogrammation/desactivation-adblue
-Allow: /tarifs
-Allow: /faq
-Allow: /guide-reprogrammation-moteur
-Allow: /blog
-Allow: /blog/
+## Reprogrammation
 
-# Pages privées — accès refusé
-Disallow: /simulateur
-Disallow: /gestion
-Disallow: /crm
-Disallow: /dossiers
-Disallow: /clients
+- [Reprogrammation moteur à Biarritz](https://areprog.fr/reprogrammation) : vue d'ensemble des prestations de reprogrammation en atelier.
+- [Stage 1](https://areprog.fr/reprogrammation/stage1) : reprogrammation sur-mesure du calculateur moteur, sans pièce modifiée.
+- [Stage 2](https://areprog.fr/reprogrammation/stage2) : préparation moteur avec pièces de performance et cartographie adaptée.
+- [Conversion E85](https://areprog.fr/reprogrammation/conversion-e85) : passage au bioéthanol E85 par reprogrammation du calculateur.
+- [Optimisation consommation](https://areprog.fr/reprogrammation/optimisation-consommation) : cartographie orientée économie de carburant.
+- [Reprogrammation boîte de vitesses](https://areprog.fr/reprogrammation/boite-vitesse) : reprogrammation du calculateur de boîte automatique (TCU).
+- [Déblocage calculateur](https://areprog.fr/reprogrammation/deblocage-calculateur) : déblocage de calculateurs verrouillés, en atelier ou par envoi postal depuis toute la France.
+
+## Diagnostic
+
+- [Diagnostic électronique toutes marques](https://areprog.fr/diagnostic) : codes défaut, voyant moteur, panne électrique, diagnostic antipollution ; bloc « Venir à l'atelier ».
+- [Diagnostic VAG (ODIS)](https://areprog.fr/diagnostic/vag) : Volkswagen, Audi, Seat, Skoda, Cupra avec l'outil officiel ODIS.
+- [Diagnostic BMW et MINI (ISTA)](https://areprog.fr/diagnostic/bmw) : diagnostic, codage et programmation avec ISTA-D / ISTA-P.
+
+## Réparation
+
+- [Réparation BCM2 Audi](https://areprog.fr/reparation/bcm2-audi) : réparation de la carte du calculateur confort J393 (ouverture, clés, antidémarrage).
+- [Réparation CAS3 BMW et MINI](https://areprog.fr/reparation/cas3-bmw-mini) : réparation du module d'accès CAS3 en conservant clés et données.
+
+## Entretien
+
+- [Vidange de boîte automatique](https://areprog.fr/entretien/vidange-boite-automatique) : DSG, boîte à convertisseur et CVT, fluide homologué constructeur.
+
+## Activation
+
+- [Activation CarPlay et Android Auto](https://areprog.fr/activation/carplay) : activation App-Connect d'origine sur Volkswagen, Seat, Skoda et Cupra.
+
+## Infos pratiques
+
+- [Tarifs](https://areprog.fr/tarifs) : grille de prix indicative des prestations.
+- [Simulateur](https://areprog.fr/simulateur) : estimation des gains selon le véhicule.
+- [Prendre rendez-vous](https://areprog.fr/rdv) : réservation d'un créneau à l'atelier.
+- [Demander un devis](https://areprog.fr/contact) : formulaire de devis gratuit, réponse sous 24 h.
+- [À propos](https://areprog.fr/about) : présentation de l'atelier.
+- [FAQ](https://areprog.fr/faq) : questions fréquentes.
+- [Guide de la reprogrammation moteur](https://areprog.fr/guide-reprogrammation-moteur) : fonctionnement, risques, légalité.
+
+## Blog
+
+- [Blog](https://areprog.fr/blog) : articles de l'atelier.
+- [Reprogrammation ou boîtier additionnel](https://areprog.fr/blog/reprogrammation-ou-boitier-additionnel)
+- [Conversion E85 : rentabilité](https://areprog.fr/blog/conversion-e85-rentabilite)
+- [Voyant moteur allumé](https://areprog.fr/blog/voyant-moteur-allume)
+- [FAP encrassé : symptômes et solutions](https://areprog.fr/blog/fap-encrasse-symptomes-solutions)
+- [Reprogrammation et assurance](https://areprog.fr/blog/reprogrammation-assurance)
+
+## Mentions légales
+
+- La suppression ou la désactivation d'un dispositif antipollution (EGR, FAP, AdBlue) sur un véhicule circulant sur la voie publique est interdite en France (article L318-3 du Code de la route). Les pages concernées sur ce site portent cet avertissement.
+- [Mentions légales](https://areprog.fr/mentions-legales) · [Politique de confidentialité](https://areprog.fr/politique-confidentialite)
+
+## Optional
+
+- [Plan du site](https://areprog.fr/sitemap-visuel)
+- [Sitemap XML](https://areprog.fr/sitemap.xml)
