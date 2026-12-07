@@ -12,7 +12,7 @@ Service pages are filed by "universe", one folder per universe, and the URL mirr
 - **Réparation** (`reparation/`) — `bcm2-audi` (Audi J393 comfort module board repair; shares `diagnostic-vag.css`; the Diagnostic hub keeps a cross-link card to it).
 - **Entretien** (`entretien/`) — `vidange-boite-automatique`. **Activation** (`activation/`) — `carplay`. None of Réparation/Entretien/Activation has a hub page yet: `/reparation`, `/entretien` and `/activation` 302 to their only page (replace by a real hub once a second page exists).
 
-General pages (tarifs, simulateur, guide, faq, about, contact, rdv, legal) stay at the root. The old flat URLs (`/stage1`, `/diagnostic-vag`, `/activation-carplay`, `/diagnostic/reparation-bcm2-audi`…) 301 to the new ones (block at the end of `_redirects`). Adding a page to a universe means: the file in its folder, a `200` rewrite in the "Univers" block of `_redirects`, a `sitemap.xml` entry, and — like the blog — **absolute** paths for every asset (`/shared.css?v=…`, `/nav.js?v=…`, images). Page CSS files stay at the root under their old names (`/diagnostic-vag.css`, `/deblocage-calculateur.css`).
+General pages (tarifs, simulateur, guide, faq, about, contact, rdv, legal) stay at the root. The old flat URLs (`/stage1`, `/diagnostic-vag`, `/activation-carplay`, `/diagnostic/reparation-bcm2-audi`…) 301 to the new ones (block at the end of `_redirects`). Adding a page to a universe means: the file in its folder, a `200` rewrite in the "Univers" block of `_redirects`, a `sitemap.xml` entry, and — like the blog — **absolute** paths for every asset (`/shared.css?v=…`, `/nav.js?v=…`, images). Page CSS files stay at the root under their old names (`/diagnostic-vag.css` — also used by `/diagnostic/bmw`, `diagnostic-bmw.css` was merged into it —, `/deblocage-calculateur.css`). Service pages declare `<body data-universe=… data-service=…>`: `data-universe` sets the AA-safe `--accent-text` (services.css), `data-service` is the slug used by the mobile Devis button and `/contact?service=`.
 
 `index.html` remains the main SEO-loaded homepage and funnels visitors into these two hubs via a two-card split (`.universe-grid`/`.universe-card` in `home.css`).
 
@@ -29,8 +29,9 @@ The EGR/FAP/AdBlue pages carry a `.legal-notice` block (styled in `services.css`
 ```
 netlify.toml        → build config (publish=".", functions dir)
 *.html              → one file per page/route (no SPA, ~40 pages)
-nav.js              → shared navigation (Diagnostic ▾ / Reprogrammation ▾ dropdowns), footer, WhatsApp widget (injected on all pages)
-shared.css          → design system (CSS custom properties, light theme, utility classes)
+nav.js              → shared navigation built from one SITE_MAP (desktop menu, mobile burger <1024px, footer), mobile action bar (Appeler / WhatsApp / Devis → /contact?service=<body data-service>), shared behaviours (.c-faq accordion, .reveal with `js` class guard)
+shared.css          → design system V2: tokens (blue/graphite/paper/signal, fluid type), old names kept as aliases, "V2 components" section (l-container, l-section--graphite/--paper, c-btn, c-hero, c-card, c-steps, c-faq, c-breadcrumb, c-price, c-gauge…)
+vehicules-data.js   → brand → model list (window.AREPROG_VEHICULES) used by vehicule-select.js/.css: cascading native selects on contact, rdv and simulateur (progressive enhancement over the text fields; reads ?service=&marque=&modele=…; vehicle kept in sessionStorage)
 gestion.html        → admin back-office markup; its styles live in gestion.css and its logic in gestion.js (one classic script, global scope — inline onclick handlers rely on that)
 blog/               → blog hub + articles
 netlify/function/   → Netlify serverless functions (Node.js/CommonJS)
@@ -51,7 +52,7 @@ Functions with their own subdirectory:
 - `netlify/function/_lib/rate-limit.js` — shared Firestore-backed per-IP rate limiter (`rateLimits` collection), not a standalone function; required by `lead-capture`, `rdv-booking`, `devis-ia` and `mcp` (login attempts)
 
 Functions at the root of `netlify/function/`:
-- `olsx-token.js` — token endpoint
+- `olsx-token.js` — token endpoint for the /simulateur iframe (Origin/Referer check + rate limit; env `OLSX_TOKEN`)
 
 All functions use `exports.handler` (CommonJS) and include CORS headers for `https://areprog.fr`.
 
@@ -83,7 +84,7 @@ Fonts: `Barlow Condensed` (headings, nav) and `Barlow` (body) via Google Fonts.
 python3 - <<'EOF'
 import re, glob
 VERSION = "YYYYMMDD"  # today
-ASSETS = ["shared.css", "nav.js", "contact.css", "diagnostic-bmw.css", "diagnostic-vag.css",
+ASSETS = ["shared.css", "nav.js", "contact.css", "diagnostic-vag.css", "vehicules-data.js", "vehicule-select.js", "vehicule-select.css",
           "diagnostic.css", "home.css", "rdv.css", "reprogrammation.css",
           "services.css", "tarifs.css", "whatsapp-widget.js", "about.css", "faq.css",
           "simulateur.css", "guide-reprogrammation-moteur.css", "blog.css", "deblocage-calculateur.css",
