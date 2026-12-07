@@ -16,6 +16,8 @@
   <meta property="og:description" content="Guide complet reprogrammation moteur 2026 : gains réels, légalité, prix, Stage 1 vs Stage 2, E85. Tout savoir avant de se lancer."/>
   <meta property="og:type" content="article"/>
   <meta property="og:url" content="https://areprog.fr/guide-reprogrammation-moteur"/>
+  <meta property="og:site_name" content="AREPROG"/>
+  <meta property="og:locale" content="fr_FR"/>
   <meta property="og:image" content="https://areprog.fr/og-image.jpg"/>
   <meta property="og:image:width" content="1200"/>
   <meta property="og:image:height" content="630"/>
@@ -24,16 +26,7 @@
   <meta name="twitter:description" content="Guide complet reprogrammation moteur 2026 : gains réels, légalité, prix, Stage 1 vs Stage 2, E85. Tout savoir avant de se lancer."/>
   <meta name="twitter:image" content="https://areprog.fr/og-image.jpg"/>
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    "headline": "Guide Complet Reprogrammation Moteur 2026",
-    "description": "Tout ce que vous devez savoir sur la reprogrammation moteur : définition, fonctionnement, gains, légalité, prix, Stage 1 vs Stage 2, E85.",
-    "author": {"@type": "Organization", "name": "AREPROG"},
-    "publisher": {"@type": "Organization", "name": "AREPROG", "url": "https://areprog.fr"},
-    "datePublished": "2026-03-19",
-    "dateModified": "2026-03-19"
-  }
+  {"@context": "https://schema.org", "@type": "Article", "headline": "Guide Complet Reprogrammation Moteur 2026", "description": "Tout ce que vous devez savoir sur la reprogrammation moteur : définition, fonctionnement, gains, légalité, prix, Stage 1 vs Stage 2, E85.", "author": {"@type": "Organization", "@id": "https://areprog.fr/#organisation", "name": "AREPROG", "url": "https://areprog.fr/", "logo": {"@type": "ImageObject", "url": "https://areprog.fr/favicon-512.png", "width": 512, "height": 512}}, "publisher": {"@type": "Organization", "@id": "https://areprog.fr/#organisation", "name": "AREPROG", "url": "https://areprog.fr/", "logo": {"@type": "ImageObject", "url": "https://areprog.fr/favicon-512.png", "width": 512, "height": 512}}, "datePublished": "2026-03-19", "dateModified": "2026-12-06", "image": "https://areprog.fr/og-image.jpg", "inLanguage": "fr-FR", "mainEntityOfPage": "https://areprog.fr/guide-reprogrammation-moteur"}
   </script>
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"https://areprog.fr/"},{"@type":"ListItem","position":2,"name":"Guide reprogrammation moteur","item":"https://areprog.fr/guide-reprogrammation-moteur"}]}
@@ -44,11 +37,11 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="shared.css?v=20261023"/>
-  <link rel="stylesheet" href="guide-reprogrammation-moteur.css?v=20261023"/>
+  <link rel="stylesheet" href="guide-reprogrammation-moteur.css?v=20261206"/>
 </head>
 <body data-page="guide">
   <div id="nav-container"></div>
-  <div class="page-wrap">
+  <main class="page-wrap" id="contenu" tabindex="-1">
 
     <div class="guide-header">
       <div class="section-tag">Guide expert 2026</div>
@@ -243,19 +236,19 @@
     </div>
 
     <!-- MAILLAGE BAS DE PAGE -->
-    <div style="padding:1.5rem 5rem;border-top:1px solid var(--border);background:var(--surface);">
-      <p style="font-family:var(--font-mono,'Barlow Condensed'),sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--muted2);margin-bottom:.8rem;">Pour aller plus loin</p>
-      <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
-        <a href="/reprogrammation/stage1" style="font-size:.78rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border:1px solid var(--border);border-radius:4px;">Stage 1</a>
-        <a href="/reprogrammation/stage2" style="font-size:.78rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border:1px solid var(--border);border-radius:4px;">Stage 2</a>
-        <a href="/reprogrammation/conversion-e85" style="font-size:.78rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border:1px solid var(--border);border-radius:4px;">Conversion E85</a>
-        <a href="/faq" style="font-size:.78rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border:1px solid var(--border);border-radius:4px;">FAQ complète</a>
-        <a href="/tarifs" style="font-size:.78rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border:1px solid var(--border);border-radius:4px;">Tarifs 2026</a>
-        <a href="/contact" style="font-size:.78rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border:1px solid var(--border);border-radius:4px;">Devis gratuit</a>
+    <nav class="see-also" aria-label="Pour aller plus loin">
+    <p class="see-also-title">Pour aller plus loin</p>
+    <div class="see-also-links">
+        <a href="/reprogrammation/stage1">Stage 1</a>
+        <a href="/reprogrammation/stage2">Stage 2</a>
+        <a href="/reprogrammation/conversion-e85">Conversion E85</a>
+        <a href="/faq">FAQ complète</a>
+        <a href="/tarifs">Tarifs 2026</a>
+        <a href="/contact">Devis gratuit</a>
       </div>
-    </div>
+  </nav>
 
-  </div>
+  </main>
   <div id="footer-container"></div>
   <script src="nav.js?v=20261203"></script>
   <script src="whatsapp-widget.js?v=20261015"></script>
