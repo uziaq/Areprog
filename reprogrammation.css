@@ -105,7 +105,7 @@
 .process-step:hover { background: var(--surface2); }
 .process-step::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--blue), var(--blue-light)); transform: scaleX(0); transform-origin: left; transition: transform .3s; pointer-events: none; }
 .process-step:hover::before { transform: scaleX(1); }
-.process-num { font-family: var(--font-display); font-weight: 800; font-size: 3rem; line-height: 1; color: var(--border2); margin-bottom: 1.2rem; letter-spacing: -.03em; }
+.process-num { font-family: var(--font-display); font-weight: 800; font-size: 3rem; line-height: 1; color: var(--blue); margin-bottom: 1.2rem; letter-spacing: -.03em; }
 
 .process-title { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; text-transform: uppercase; color: var(--text); margin-bottom: .6rem; }
 .process-desc { font-size: .8rem; color: var(--muted); line-height: 1.6; }

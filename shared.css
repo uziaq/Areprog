@@ -791,6 +791,7 @@ footer { display: block; border-top: 1px solid var(--line); }
   text-transform: uppercase; color: var(--text);
 }
 .c-title em { font-style: italic; font-weight: 300; color: var(--accent-text); }
+.l-section--graphite .c-title em, .c-cta-band .c-title em { color: var(--blue-300); } /* --accent-text (bleu foncé) illisible sur graphite */
 .c-lead { font-size: var(--fs-lead); line-height: 1.6; color: var(--text2); max-width: var(--measure); margin-top: 1rem; }
 
 /* ── Eyebrow numéroté « 01 / 04 — Libellé » ── */

@@ -27,8 +27,8 @@
 .contact-tel-icon { font-size: 1.2rem; }
 .contact-tel-btn strong { display: block; font-family: var(--font-display); font-weight: 700; font-size: 1rem; color: var(--text); }
 .contact-tel-btn small { display: block; font-size: .72rem; color: var(--muted); margin-top: .1rem; }
-.contact-wa-btn { display: flex; align-items: center; justify-content: center; gap: .7rem; background: #25D366; border-radius: var(--radius); padding: .85rem 1.2rem; text-decoration: none; font-family: var(--font-display); font-weight: 700; font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; color: #fff; transition: background .2s; }
-.contact-wa-btn:hover { background: #1ebe5a; }
+.contact-wa-btn { display: flex; align-items: center; justify-content: center; gap: .7rem; background: #075e54; border-radius: var(--radius); padding: .85rem 1.2rem; text-decoration: none; font-family: var(--font-display); font-weight: 700; font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; color: #fff; transition: background .2s; }
+.contact-wa-btn:hover { background: #054a42; }
 
 /* ══ BODY ════════════════════════════════════════════════ */
 .contact-body { display: grid; grid-template-columns: 1fr 360px; }
@@ -96,7 +96,7 @@
 
 /* RGPD */
 .form-rgpd { font-size: .75rem; color: var(--muted2); line-height: 1.6; padding: .9rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; margin: .5rem 0 1.4rem; }
-.form-rgpd a { color: var(--blue); text-decoration: none; }
+.form-rgpd a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
 .form-rgpd a:hover { text-decoration: underline; }
 
 /* Actions */
@@ -108,8 +108,8 @@
 .dot-sep { color: var(--border2); }
 .or-divider { display: flex; align-items: center; gap: 1rem; color: var(--muted2); font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; }
 .or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-.btn-whatsapp { width: 100%; padding: 1rem; font-family: var(--font-display); font-weight: 700; font-size: .9rem; letter-spacing: .1em; text-transform: uppercase; background: #25D366; color: #fff; border: none; border-radius: 4px; cursor: pointer; transition: background .2s; display: flex; align-items: center; justify-content: center; gap: .6rem; text-decoration: none; }
-.btn-whatsapp:hover { background: #1ebe5a; }
+.btn-whatsapp { width: 100%; padding: 1rem; font-family: var(--font-display); font-weight: 700; font-size: .9rem; letter-spacing: .1em; text-transform: uppercase; background: #075e54; color: #fff; border: none; border-radius: 4px; cursor: pointer; transition: background .2s; display: flex; align-items: center; justify-content: center; gap: .6rem; text-decoration: none; }
+.btn-whatsapp:hover { background: #054a42; }
 
 /* Success */
 .form-success { display: none; text-align: center; padding: 4rem 2rem; }
