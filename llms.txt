@@ -16,7 +16,7 @@ Points clés :
 - [Conversion E85](https://areprog.fr/reprogrammation/conversion-e85) : passage au bioéthanol E85 par reprogrammation du calculateur.
 - [Optimisation consommation](https://areprog.fr/reprogrammation/optimisation-consommation) : cartographie orientée économie de carburant.
 - [Reprogrammation boîte de vitesses](https://areprog.fr/reprogrammation/boite-vitesse) : reprogrammation du calculateur de boîte automatique (TCU).
-- [Déblocage calculateur](https://areprog.fr/reprogrammation/deblocage-calculateur) : déblocage de calculateurs Bosch MG1, MD1 et MDG1 verrouillés (Korhex + Flex Magic Motorsport), par envoi postal depuis toute la France ou en dépôt à l'atelier. Compatibilité confirmée sous 24 h ouvrées avant envoi ; calculateur réexpédié en Chronopost dans les 2 h suivant sa réception à l'atelier (aux jours et heures d'ouverture, acheminement postal en sus). Dès 249 € TTC, retour offert.
+- [Déblocage calculateur](https://areprog.fr/reprogrammation/deblocage-calculateur) : déblocage de calculateurs Bosch MG1, MD1 et MDG1 verrouillés (Korhex + Flex Magic Motorsport), par envoi postal depuis toute la France ou en dépôt à l'atelier. Compatibilité confirmée sous 24 h ouvrées avant envoi ; calculateur réexpédié en Chronopost dans les 2 h suivant sa réception à l'atelier (aux jours et heures d'ouverture, acheminement postal en sus). Prix fixe : 249 € ou 299 € TTC selon le travail, retour offert.
 
 ## Diagnostic
 
