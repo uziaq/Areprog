@@ -47,7 +47,7 @@ function doLogout() {
 function applyThemeIcon() {
   var dark = document.documentElement.getAttribute('data-theme') === 'dark';
   var btn = $('theme-toggle-btn');
-  if (btn) btn.textContent = dark ? '☀️' : '🌙';
+  if (btn) btn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-' + (dark ? 'sun' : 'moon') + '"/></svg>';
   var meta = $('theme-color-meta');
   if (meta) meta.setAttribute('content', dark ? '#14161a' : '#f4f5f7');
 }
@@ -863,6 +863,7 @@ function initApp() {
   fillTplForm(loadTemplate());
   renderDash();
   renderCarnet();
+  syncNav();
   initKeyboardShortcuts();
   // Firebase
   initFirebase();
@@ -2303,12 +2304,15 @@ function renderDash() {
   var recent = filtered.slice(0, 15);
   $('dash-list').innerHTML = recent.length ? buildTable(recent, false)
     : '<div class="empty"><div class="empty-icon">📄</div><div>Aucun document trouvé.</div></div>';
+  // Les données ont changé : écrans de lecture (Aujourd'hui, Envois) et pastilles
+  refreshVuesLecture();
 }
 
 // ============================================================
 //  LISTE
 // ============================================================
 function renderListe() {
+  if (ongletCourant() === 'liste') syncNav('liste'); // vue Impayés / Encaissements / Documents
   if (_listeVue === 'paiements') { renderJournalPaiements(); return; }
   var all = loadDocs();
   var flt        = $('flt') ? $('flt').value : '';
@@ -4311,6 +4315,7 @@ function ouvrirEnvoiDepuisUrl() {
   var m = /[?&]envoi=(\d+)/.exec(location.search);
   if (!m) return;
   history.replaceState(null, '', location.pathname);
+  showTab('envois');
   ouvrirEnvoiPropose(Number(m[1]));
 }
 
@@ -5027,15 +5032,13 @@ function devisToFacture(docId) {
 // ============================================================
 //  RECHERCHE GLOBALE
 // ============================================================
-function globalSearch(q) {
-  var el = $('search-results');
-  if (!el) return;
+// Résultats de la recherche globale (documents, clients, parc, RDV). Chaque
+// résultat porte `action` (code onclick, pour l'onglet Recherche) et `run`
+// (même action en fonction, pour la recherche rapide Ctrl/⌘+K).
+function globalSearchResults(q) {
   q = (q || '').toLowerCase().trim();
-  if (!q || q.length < 2) {
-    el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;text-align:center;padding:30px">Tape au moins 2 caractères…</div>';
-    return;
-  }
   var results = [];
+  if (!q || q.length < 2) return results;
   // Recherche dans les documents
   loadDocs().forEach(function(d) {
     var haystack = [d.num,d.cn,d.vm,d.vmo,d.vmot,d.vim,d.cv,d.type,d.statut].join(' ').toLowerCase();
@@ -5052,7 +5055,8 @@ function globalSearch(q) {
       results.push({ type:'doc', icon: d.type==='devis'?'📄':'🧾',
         title: d.num + ' — ' + (d.cn||'—'),
         sub: [d.type, fmtDate(d.date), fmt(d.ttc||0), d.statut].join(' · '),
-        action: 'loadDoc(' + d.id + ')' });
+        action: 'loadDoc(' + d.id + ')',
+        run: function(){ loadDoc(d.id); showTab('form'); } });
     }
   });
   // Recherche dans les clients
@@ -5065,7 +5069,8 @@ function globalSearch(q) {
       results.push({ type:'client', icon:'👤',
         title: cl.nom,
         sub: (vLabel||'') + (cl.tel?' · '+cl.tel:''),
-        action: 'showClientHistory(' + cl.id + ')' });
+        action: 'showClientHistory(' + cl.id + ')',
+        run: function(){ showClientHistory(cl.id); } });
     }
   });
   // Recherche dans le parc véhicules (achat / revente)
@@ -5077,7 +5082,8 @@ function globalSearch(q) {
       results.push({ type:'vehicule', icon:'🚗',
         title: vehLabel(v) + (v.plate ? ' — ' + String(v.plate).toUpperCase() : ''),
         sub: [(VEH_ST[v.status]||VEH_ST.en_stock).l, 'revient ' + fmt(vehRevient(v)), marge !== null ? 'marge ' + fmt(marge) : null].filter(Boolean).join(' · '),
-        action: 'showTab(\'parc\');openVehModal(\'' + String(v.id).replace(/'/g, '') + '\')' });
+        action: 'showTab(\'parc\');openVehModal(\'' + String(v.id).replace(/'/g, '') + '\')',
+        run: function(){ showTab('parc'); openVehModal(String(v.id).replace(/'/g, '')); } });
     }
   });
   // Recherche dans les RDVs
@@ -5087,10 +5093,23 @@ function globalSearch(q) {
       results.push({ type:'rdv', icon:'📅',
         title: r.title,
         sub: fmtDate(r.date) + (r.heure?' à '+r.heure:'') + (r.lieu?' · '+r.lieu:''),
-        action: 'showTab(\'agenda\')' });
+        action: 'showTab(\'agenda\')',
+        run: function(){ showTab('agenda'); } });
     }
   });
 
+  return results;
+}
+
+function globalSearch(q) {
+  var el = $('search-results');
+  if (!el) return;
+  q = (q || '').toLowerCase().trim();
+  if (!q || q.length < 2) {
+    el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;text-align:center;padding:30px">Tape au moins 2 caractères…</div>';
+    return;
+  }
+  var results = globalSearchResults(q);
   if (!results.length) {
     el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;text-align:center;padding:30px">Aucun résultat pour "' + escHtml(q) + '"</div>';
     return;
@@ -5470,23 +5489,21 @@ function exportCSV() {
 // ============================================================
 //  TABS (complet)
 // ============================================================
-// ⚠ Les deux tableaux ci-dessous sont POSITIONNELS : le i-ème nom correspond
-// au i-ème bouton .nb de la barre. L'index 2 ('form') est le bouton
-// « + Nouveau », qui n'ouvre pas d'onglet mais partage la position.
-// Ajouter un onglet impose de le déclarer ici ET au bon rang dans .tb-nav.
-var TABS = ['dash','demandes','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes'];
+// Chaque onglet est un <div class="tc" id="t-<nom>">. La navigation est
+// regroupée en 5 rubriques (À traiter, Atelier, Ventes, Communication,
+// Réglages) : chaque sous-onglet de .tb-nav porte data-tab="<nom>" (et
+// data-view pour les vues filtrées de la Liste : impayes, encaissements).
+// syncNav() déduit la rubrique et le sous-onglet actifs de l'onglet affiché,
+// quel que soit le chemin (clic, showTab() appelé par le code, newDoc, lien
+// /gestion?envoi=, raccourcis). Ajouter un onglet : son id ici + un bouton
+// data-tab dans la bonne rubrique de gestion.html.
+var TABS = ['today','envois','dash','demandes','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes'];
 
 function showTab(t) {
   TABS.forEach(function(x){ var el=$('t-'+x); if(el) el.classList.toggle('on',x===t); });
-  document.querySelectorAll('.nb').forEach(function(b,i){
-    var on = TABS[i]===t;
-    b.classList.toggle('on',on);
-    if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
-    // Barre d'onglets défilante (mobile) : garder l'onglet actif visible.
-    if (on && b.parentNode && b.parentNode.scrollWidth > b.parentNode.clientWidth) {
-      try { b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch(e) {}
-    }
-  });
+  syncNav(t);
+  if(t==='today')    renderToday();
+  if(t==='envois')   renderEnvois();
   if(t==='demandes') renderDemandes();
   if(t==='dash')     renderDash();
   if(t==='liste')    renderListe();
@@ -5501,6 +5518,427 @@ function showTab(t) {
   if(t==='mail')     initMailTab();
   if(t==='envoyes')  loadSentMails(false);
 }
+
+// ── Navigation par rubriques ──────────────────────────────────
+var _navRubrique = 'traiter';   // rubrique affichée dans .tb-nav
+var _navDernier = {};           // rubrique → dernier sous-onglet ouvert (bouton)
+
+function ongletCourant() {
+  var on = document.querySelector('.main > .tc.on');
+  return on ? on.id.replace(/^t-/, '') : '';
+}
+
+// Vue de la Liste : journal des encaissements, filtre impayés, ou documents
+function vueListeCourante() {
+  if (typeof _listeVue !== 'undefined' && _listeVue === 'paiements') return 'encaissements';
+  if ($('flt-statut') && $('flt-statut').value === 'impayé') return 'impayes';
+  return '';
+}
+
+function syncNav(t) {
+  t = t || ongletCourant();
+  var vue = t === 'liste' ? vueListeCourante() : '';
+  var boutons = Array.prototype.slice.call(document.querySelectorAll('.tb-sub .nb[data-tab]'));
+  var actif = boutons.filter(function(b){ return b.dataset.tab === t && (b.dataset.view || '') === vue; })[0]
+           || boutons.filter(function(b){ return b.dataset.tab === t && !b.dataset.view; })[0]
+           || null;
+  var rub = actif ? actif.closest('.tb-sub').dataset.rubric : null;
+  if (rub) { _navRubrique = rub; _navDernier[rub] = actif; }
+  boutons.forEach(function(b) {
+    var on = b === actif;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  // Sous-onglet du formulaire : « Nouveau », ou « Document ouvert » en édition
+  var nbForm = document.querySelector('.tb-sub .nb[data-tab="form"]');
+  if (nbForm) nbForm.textContent = (t === 'form' && editId) ? 'Document ouvert' : 'Nouveau';
+  document.querySelectorAll('.tb-sub').forEach(function(g) { g.classList.toggle('on', g.dataset.rubric === _navRubrique); });
+  document.querySelectorAll('.nr[data-rubric]').forEach(function(b) {
+    var on = b.dataset.rubric === rub;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+  var rubBas = (rub === 'comm' || rub === 'reglages') ? 'plus' : rub;
+  document.querySelectorAll('.bn-item[data-rubric]').forEach(function(b) {
+    var on = b.dataset.rubric === rubBas;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.ms-item[data-tab]').forEach(function(b) {
+    var on = b.dataset.tab === t;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  // Barre de sous-onglets défilante (mobile) : garder le sous-onglet actif visible.
+  var defil = actif && actif.closest('.tb-nav');
+  if (defil && defil.scrollWidth > defil.clientWidth) {
+    try { actif.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch(e) {}
+  }
+  majBadgesNav();
+}
+
+// Clic sur un sous-onglet (bouton portant data-tab / data-view)
+function navGo(btn) {
+  var t = btn.dataset.tab, vue = btn.dataset.view || '';
+  if (t === 'form') {
+    if (ongletCourant() === 'form' && editId) return; // « Document ouvert » : ne pas réinitialiser
+    newDoc(); return;
+  }
+  if (t === 'liste') {
+    showTab('liste');
+    if (vue === 'impayes') { _currentStatutFilter = ''; setStatutFilter('impayé', $('fchip-impaye')); }
+    else if (vue === 'encaissements') { if (_listeVue !== 'paiements') toggleJournalPaiements(); }
+    else if (vueListeCourante()) setListeFilter('', $('fchip-all'));
+    return;
+  }
+  showTab(t);
+}
+
+// Clic sur une rubrique : rouvre son dernier sous-onglet (ou le premier)
+function showRubrique(r) {
+  var btn = _navDernier[r];
+  if (!btn || btn.dataset.tab === 'form') btn = document.querySelector('.tb-sub[data-rubric="' + r + '"] .nb[data-tab]:not([data-tab="form"])');
+  if (btn) navGo(btn);
+}
+
+function openMoreSheet() {
+  var s = $('more-sheet');
+  s._retour = document.activeElement;
+  s.hidden = false;
+  var first = s.querySelector('.ms-item.on') || s.querySelector('.ms-item');
+  if (first) first.focus();
+}
+function closeMoreSheet() {
+  var s = $('more-sheet');
+  if (s.hidden) return;
+  s.hidden = true;
+  if (s._retour && s._retour.focus) try { s._retour.focus(); } catch(e) {}
+}
+
+// Pastilles de la navigation (lecture seule)
+function majBadgesNav() {
+  var d = donneesAujourdhui();
+  var setB = function(nom, n) {
+    document.querySelectorAll('[data-badge="' + nom + '"]').forEach(function(b) { b.textContent = n; b.hidden = !n; });
+  };
+  setB('envois', d.envois.length);
+  setB('impayes', d.impayesTous);
+  setB('traiter', d.demandes.length + d.envois.length + d.impayes.length);
+}
+
+// ── Écran « Aujourd'hui » (lecture seule) ──────────────────────
+var IMPAYE_JOURS = 15;
+// État du chargement des demandes web (lu par l'écran Aujourd'hui)
+var _demandesEtat = 'attente'; // attente | ok | erreur
+
+function donneesAujourdhui() {
+  var docs = loadDocs();
+  var jour = toDateStr(new Date());
+  var minuit = new Date(); minuit.setHours(0,0,0,0);
+  var rdvs = loadRdvs().filter(function(r){ return r.date === jour; })
+    .sort(function(a,b){ return (a.heure||'99:99').localeCompare(b.heure||'99:99'); });
+  var impayesTous = 0;
+  var impayes = docs.filter(function(d) {
+    if (d.type !== 'facture' || d.statut === 'payé' || d.statut === 'annulé') return false;
+    if (docResteDu(d) <= 0.005) return false;
+    impayesTous++;
+    return Math.floor((minuit - new Date(d.date)) / 86400000) > IMPAYE_JOURS;
+  }).sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')); });
+  return {
+    rdvs: rdvs,
+    demandes: (_demandes || []).filter(function(d){ return d.statut === 'nouveau'; }),
+    impayes: impayes,
+    impayesTous: impayesTous,
+    envois: docs.filter(function(d){ return d.envoiPropose; })
+  };
+}
+
+function icone(nom) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + nom + '"/></svg>'; }
+
+function carteAujourdhui(id, titre, ico, n, corps, lien) {
+  return '<section class="td-card" id="td-' + id + '" aria-labelledby="td-' + id + '-h">'
+    + '<header class="td-head"><span class="td-ic">' + icone(ico) + '</span>'
+      + '<h2 class="td-title" id="td-' + id + '-h">' + titre + '</h2>'
+      + '<span class="td-count' + (n ? ' has' : '') + '">' + n + '</span></header>'
+    + '<div class="td-body">' + corps + '</div>'
+    + (lien ? '<footer class="td-foot">' + lien + '</footer>' : '')
+    + '</section>';
+}
+
+function videAujourdhui(txt, action) {
+  return '<div class="td-empty">' + icone('check') + '<span>' + txt + '</span>' + (action || '') + '</div>';
+}
+
+function renderToday() {
+  var el = $('today-body');
+  if (!el) return;
+  var maintenant = new Date();
+  if ($('today-date')) $('today-date').textContent = maintenant.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  var d = donneesAujourdhui();
+  var clients = loadClients();
+  var q = function(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); };
+
+  // RDV du jour
+  var hm = String(maintenant.getHours()).padStart(2,'0') + ':' + String(maintenant.getMinutes()).padStart(2,'0');
+  var rdvHtml = d.rdvs.length ? '<ul class="td-list">' + d.rdvs.map(function(r) {
+    var cl = r.clientId ? clients.find(function(c){ return c.id === r.clientId; }) : null;
+    var sub = [cl ? cl.nom : '', r.lieu && r.lieu !== ADRESSE_GARAGE ? r.lieu : ''].filter(Boolean).join(' · ');
+    var passe = r.heure && r.heure < hm;
+    return '<li class="td-item' + (passe ? ' is-past' : '') + '">'
+      + '<span class="td-time">' + escHtml(r.heure || '—') + '</span>'
+      + '<div class="td-main"><div class="td-line1">' + escHtml(r.title || 'Rendez-vous') + '</div>'
+        + (sub ? '<div class="td-line2">' + escHtml(sub) + '</div>' : '') + '</div>'
+      + '<button class="btn-s btn-sm" onclick="todayOuvrirRdv(\'' + escHtml(q(r.id)) + '\')">Ouvrir</button>'
+      + '</li>';
+  }).join('') + '</ul>'
+    : videAujourdhui('Aucun rendez-vous aujourd\'hui.', '<button class="btn-s btn-sm" onclick="showTab(\'agenda\');openRdvModal(null)">Planifier un RDV</button>');
+
+  // Demandes web non traitées
+  var demHtml;
+  if (!d.demandes.length && _demandesEtat === 'attente') demHtml = '<div class="td-loading">Chargement des demandes…</div>';
+  else if (!d.demandes.length && _demandesEtat === 'erreur') demHtml = '<div class="td-loading">Demandes indisponibles pour l\'instant (connexion ?).</div>';
+  else demHtml = d.demandes.length ? '<ul class="td-list">' + d.demandes.slice(0, 8).map(function(x) {
+    var src = SOURCE_LABEL[x.source] || SOURCE_LABEL.contact;
+    var veh = [x.marque, x.modele].filter(Boolean).join(' ');
+    var ref = escHtml(x.collection) + ':' + escHtml(x.id);
+    return '<li class="td-item">'
+      + '<div class="td-main"><div class="td-line1">' + (escHtml(x.nom) || 'Sans nom') + '</div>'
+        + '<div class="td-line2">' + escHtml([src.txt.replace(/^\S+\s/, ''), veh, x.prestations.slice(0,2).join(', ')].filter(Boolean).join(' · ')) + '</div></div>'
+      + '<span class="td-meta">' + (x.quand ? escHtml(x.quand.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'})) : '') + '</span>'
+      + '<button class="btn-s btn-sm" onclick="todayOuvrirDemande(\'' + q(ref) + '\')">Ouvrir</button>'
+      + '</li>';
+  }).join('') + '</ul>' + (d.demandes.length > 8 ? '<div class="td-more">+ ' + (d.demandes.length - 8) + ' autre' + (d.demandes.length - 8 > 1 ? 's' : '') + '</div>' : '')
+    : videAujourdhui('Aucune demande web en attente.');
+
+  // Factures impayées depuis plus de 15 jours
+  var impHtml = d.impayes.length ? '<ul class="td-list">' + d.impayes.slice(0, 8).map(function(x) {
+    var jours = Math.floor((new Date().setHours(0,0,0,0) - new Date(x.date)) / 86400000);
+    return '<li class="td-item">'
+      + '<div class="td-main"><div class="td-line1"><span class="doc-num">' + escHtml(x.num || '—') + '</span> ' + escHtml(x.cn || '—') + '</div>'
+        + '<div class="td-line2">Émise le ' + fmtDate(x.date) + ' · <span class="td-late">' + jours + ' j</span></div></div>'
+      + '<span class="td-amount">' + fmt(docResteDu(x)) + '</span>'
+      + '<button class="btn-s btn-sm" onclick="openPaiementModal(' + Number(x.id) + ')" title="Enregistrer un paiement">' + icone('card') + 'Paiement</button>'
+      + '</li>';
+  }).join('') + '</ul>' + (d.impayes.length > 8 ? '<div class="td-more">+ ' + (d.impayes.length - 8) + ' autre' + (d.impayes.length - 8 > 1 ? 's' : '') + '</div>' : '')
+    : videAujourdhui('Aucune facture impayée depuis plus de ' + IMPAYE_JOURS + ' jours.');
+
+  // Envois préparés par Claude, à valider
+  var envHtml = d.envois.length ? '<ul class="td-list">' + d.envois.map(function(x) {
+    var p = x.envoiPropose || {};
+    return '<li class="td-item">'
+      + '<div class="td-main"><div class="td-line1"><span class="doc-num">' + escHtml(x.num || '—') + '</span> ' + escHtml(x.cn || '—') + '</div>'
+        + '<div class="td-line2">' + escHtml([p.to, p.at ? 'préparé le ' + new Date(p.at).toLocaleDateString('fr-FR') : ''].filter(Boolean).join(' · ')) + '</div></div>'
+      + '<span class="td-amount">' + fmt(x.ttc || 0) + '</span>'
+      + '<button class="btn-p btn-sm" onclick="ouvrirEnvoiPropose(' + Number(x.id) + ')">' + icone('send') + 'Ouvrir l\'envoi</button>'
+      + '</li>';
+  }).join('') + '</ul>'
+    : videAujourdhui('Aucun envoi en attente de validation.');
+
+  el.innerHTML = '<div class="td-grid">'
+    + carteAujourdhui('rdv', 'RDV du jour', 'calendar', d.rdvs.length, rdvHtml, '<button class="td-link" onclick="showTab(\'agenda\')">Agenda ' + icone('arrow') + '</button>')
+    + carteAujourdhui('demandes', 'Demandes web à traiter', 'inbox', d.demandes.length, demHtml, '<button class="td-link" onclick="showTab(\'demandes\')">Toutes les demandes ' + icone('arrow') + '</button>')
+    + carteAujourdhui('impayes', 'Impayés &gt; ' + IMPAYE_JOURS + ' jours', 'card', d.impayes.length, impHtml, '<button class="td-link" onclick="navGo(document.querySelector(\'.nb[data-view=impayes]\'))">Tous les impayés ' + icone('arrow') + '</button>')
+    + carteAujourdhui('envois', 'Envois à valider', 'send', d.envois.length, envHtml, d.envois.length ? '<button class="td-link" onclick="showTab(\'envois\')">Vue détaillée ' + icone('arrow') + '</button>' : '')
+    + '</div>';
+}
+
+function todayOuvrirRdv(id) {
+  calDate = new Date(); calSelected = new Date();
+  showTab('agenda');
+  openRdvModal(id, null);
+}
+
+var _demandeFocus = null;
+function todayOuvrirDemande(ref) {
+  _demandeFocus = ref;
+  if (_demFilter === 'traite') setDemFilter('nouveau', $('dchip-nouveau'));
+  showTab('demandes');
+}
+
+// Onglet « Envois à valider » : documents ayant un envoiPropose
+function renderEnvois() {
+  var el = $('envois-body');
+  if (!el) return;
+  var docs = loadDocs().filter(function(d){ return d.envoiPropose; });
+  el.innerHTML = docs.length ? buildTable(docs, false)
+    : '<div class="empty"><div class="empty-icon">' + icone('check') + '</div><div>Aucun envoi en attente de validation.</div></div>';
+}
+
+// Rafraîchit les vues de lecture quand les données changent (sync temps réel)
+function refreshVuesLecture() {
+  var t = ongletCourant();
+  if (t === 'today') renderToday();
+  if (t === 'envois') renderEnvois();
+  majBadgesNav();
+}
+
+// ── Recherche rapide Ctrl/⌘+K (réutilise la recherche globale) ──
+var _qsItems = [];
+var _qsSel = 0;
+var _qsRetour = null;
+
+var QS_NAV = [
+  { t:'Nouveau document', s:'Ventes', run:function(){ newDoc(); } },
+  { t:'Aujourd\'hui', s:'À traiter', tab:'today' },
+  { t:'Tableau de bord', s:'À traiter', tab:'dash' },
+  { t:'Demandes web', s:'À traiter', tab:'demandes' },
+  { t:'Envois à valider', s:'À traiter', tab:'envois' },
+  { t:'Impayés', s:'À traiter', tab:'liste', view:'impayes' },
+  { t:'Agenda', s:'Atelier', tab:'agenda' },
+  { t:'Clients', s:'Atelier', tab:'carnet' },
+  { t:'Parc auto', s:'Atelier', tab:'parc' },
+  { t:'Documents', s:'Ventes', tab:'liste' },
+  { t:'Encaissements', s:'Ventes', tab:'liste', view:'encaissements' },
+  { t:'Mail', s:'Communication', tab:'mail' },
+  { t:'Envoyés', s:'Communication', tab:'envoyes' },
+  { t:'Catalogue', s:'Réglages', tab:'services' },
+  { t:'Template', s:'Réglages', tab:'template' },
+  { t:'Options codage', s:'Réglages', tab:'codage' },
+  { t:'Stats', s:'Réglages', tab:'stats' }
+];
+
+function qsNavRun(n) {
+  if (n.run) { n.run(); return; }
+  var sel = '.tb-sub .nb[data-tab="' + n.tab + '"]' + (n.view ? '[data-view="' + n.view + '"]' : ':not([data-view])');
+  var b = document.querySelector(sel);
+  if (b) navGo(b); else showTab(n.tab);
+}
+
+function openQuickSearch() {
+  var m = $('qs-modal');
+  if (!m) return;
+  if (!m.hidden) { $('qs-input').focus(); $('qs-input').select(); return; }
+  closeMoreSheet();
+  _qsRetour = document.activeElement;
+  m.hidden = false;
+  document.body.classList.add('qs-open');
+  $('qs-input').value = '';
+  qsRender();
+  $('qs-input').focus();
+}
+
+function closeQuickSearch() {
+  var m = $('qs-modal');
+  if (!m || m.hidden) return;
+  m.hidden = true;
+  document.body.classList.remove('qs-open');
+  if (_qsRetour && document.contains(_qsRetour) && _qsRetour.focus) try { _qsRetour.focus(); } catch(e) {}
+  _qsRetour = null;
+}
+
+function normQs(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+function qsRender() {
+  var q = $('qs-input').value.trim();
+  var nq = normQs(q);
+  var nav = QS_NAV.filter(function(n){ return !nq || normQs(n.t + ' ' + n.s).indexOf(nq) >= 0; })
+    .map(function(n){ return { groupe:'Aller à', icon:'arrow', title:n.t, sub:n.s, run:function(){ qsNavRun(n); } }; });
+  var res = [];
+  if (q.length >= 2) {
+    res = globalSearchResults(q).slice(0, 40).map(function(r) {
+      return { groupe:'Résultats', emoji:r.icon, title:r.title, sub:r.sub, run:r.run };
+    });
+    nav = nav.slice(0, 3);
+  }
+  _qsItems = res.concat(nav);
+  _qsSel = 0;
+  var html = '', groupe = '';
+  _qsItems.forEach(function(it, i) {
+    if (it.groupe !== groupe) { groupe = it.groupe; html += '<div class="qs-group" role="presentation">' + groupe + '</div>'; }
+    html += '<div class="qs-item" role="option" id="qs-opt-' + i + '" data-i="' + i + '" aria-selected="false">'
+      + '<span class="qs-ic">' + (it.emoji ? '<span aria-hidden="true">' + it.emoji + '</span>' : icone(it.icon)) + '</span>'
+      + '<span class="qs-txt"><span class="qs-t">' + escHtml(it.title) + '</span>' + (it.sub ? '<span class="qs-s">' + escHtml(it.sub) + '</span>' : '') + '</span>'
+      + '</div>';
+  });
+  if (q.length >= 2 && !res.length) html = '<div class="qs-empty">Aucun résultat pour « ' + escHtml(q) + ' »</div>' + html;
+  if (q.length === 1) html = '<div class="qs-empty qs-empty-sm">Tapez au moins 2 caractères pour chercher dans les documents, clients, véhicules et RDV.</div>' + html;
+  $('qs-list').innerHTML = html;
+  $('qs-all').hidden = q.length < 2;
+  qsSelect(0);
+}
+
+function qsSelect(i) {
+  if (!_qsItems.length) { $('qs-input').removeAttribute('aria-activedescendant'); return; }
+  _qsSel = (i + _qsItems.length) % _qsItems.length;
+  document.querySelectorAll('#qs-list .qs-item').forEach(function(el) {
+    var on = Number(el.dataset.i) === _qsSel;
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-selected', on ? 'true' : 'false');
+    if (on) { try { el.scrollIntoView({ block: 'nearest' }); } catch(e) {} }
+  });
+  $('qs-input').setAttribute('aria-activedescendant', 'qs-opt-' + _qsSel);
+}
+
+function qsOuvrir(i) {
+  var it = _qsItems[i];
+  if (!it) return;
+  _qsRetour = null; // le focus suit la nouvelle vue
+  closeQuickSearch();
+  it.run();
+}
+
+function qsVoirTout() {
+  var q = $('qs-input').value;
+  _qsRetour = null;
+  closeQuickSearch();
+  showTab('search');
+  setTimeout(function(){ $('global-search').value = q; globalSearch(q); $('global-search').focus(); }, 120);
+}
+
+(function initQuickSearch() {
+  var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+  document.addEventListener('DOMContentLoaded', function() {
+    if (mac && $('tb-search-kbd')) $('tb-search-kbd').textContent = '⌘K';
+    var list = $('qs-list');
+    if (list) {
+      list.addEventListener('mousemove', function(e) {
+        var it = e.target.closest('.qs-item');
+        if (it && Number(it.dataset.i) !== _qsSel) qsSelect(Number(it.dataset.i));
+      });
+      list.addEventListener('click', function(e) {
+        var it = e.target.closest('.qs-item');
+        if (it) qsOuvrir(Number(it.dataset.i));
+      });
+    }
+    var m = $('qs-modal');
+    if (m) m.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeQuickSearch(); return; }
+      if (e.target.id === 'qs-input') {
+        if (e.key === 'ArrowDown') { e.preventDefault(); qsSelect(_qsSel + 1); return; }
+        if (e.key === 'ArrowUp')   { e.preventDefault(); qsSelect(_qsSel - 1); return; }
+        if (e.key === 'Enter')     { e.preventDefault(); qsOuvrir(_qsSel); return; }
+      }
+      if (e.key === 'Tab') { // focus piégé dans la fenêtre
+        var f = Array.prototype.filter.call(m.querySelectorAll('input,button'), function(x){ return !x.hidden && x.offsetParent !== null; });
+        if (!f.length) return;
+        var i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+    var ms = $('more-sheet');
+    if (ms) ms.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMoreSheet(); return; }
+      if (e.key === 'Tab') {
+        var f = Array.prototype.slice.call(ms.querySelectorAll('button'));
+        var i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+  });
+  // Ctrl/⌘+K partout, y compris depuis un champ de saisie
+  window.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && $('more-sheet') && !$('more-sheet').hidden) { e.stopPropagation(); closeMoreSheet(); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+      if (!$('app') || getComputedStyle($('app')).display === 'none') return;
+      e.preventDefault();
+      e.stopPropagation();
+      var m = $('qs-modal');
+      if (m && !m.hidden) closeQuickSearch(); else openQuickSearch();
+    }
+  }, true);
+})();
 
 // ══════════════════════════════════════════════════════════════
 //  OPTIONS CODAGE — sélection client/véhicule + envoi email du
@@ -6541,6 +6979,7 @@ function startRdvsRealtimeSync() {
       renderCalendar();
       renderSideEvents(calSelected);
     }
+    refreshVuesLecture();
     // Reprogrammer les rappels
     cancelAllRdvTimers();
     rdvs.forEach(function(r){ scheduleRdvNotif(r); });
@@ -6604,8 +7043,7 @@ function initKeyboardShortcuts() {
     // Ctrl+K — Recherche globale
     if (ctrl && key === 'k') {
       e.preventDefault();
-      showTab('search');
-      setTimeout(function(){ $('global-search') && $('global-search').focus(); }, 100);
+      openQuickSearch();
       return;
     }
     // Ctrl++ — Ajouter une ligne prestation
@@ -6746,9 +7184,12 @@ function renderDemandes() {
       _demandes = out.sort(function(a, b) {
         return (b.quand ? b.quand.getTime() : 0) - (a.quand ? a.quand.getTime() : 0);
       });
+      _demandesEtat = 'ok';
       paintDemandes();
     })
     .catch(function(e) {
+      _demandesEtat = 'erreur';
+      refreshVuesLecture();
       el.innerHTML = '<div style="color:#ef4444;font-size:13px;padding:16px">Erreur : ' + escHtml(e.message) + '</div>';
     });
 }
@@ -6765,6 +7206,7 @@ function paintDemandes() {
 
   var badge = $('dem-badge');
   if (badge) { badge.textContent = nouveaux; badge.hidden = nouveaux === 0; }
+  refreshVuesLecture();
 
   var liste = _demFilter === ''
     ? _demandes
@@ -6778,6 +7220,16 @@ function paintDemandes() {
     return;
   }
   el.innerHTML = liste.map(carteDemande).join('');
+  // Ouverture depuis l'écran Aujourd'hui : amener la demande à l'écran
+  if (_demandeFocus) {
+    var carte = el.querySelector('[data-ref="' + _demandeFocus.replace(/"/g, '') + '"]');
+    _demandeFocus = null;
+    if (carte) {
+      carte.classList.add('dem-focus');
+      try { carte.scrollIntoView({ block: 'center' }); } catch(e) {}
+      setTimeout(function(){ carte.classList.remove('dem-focus'); }, 2400);
+    }
+  }
 }
 
 var SOURCE_LABEL = {
@@ -6848,7 +7300,7 @@ function carteDemande(d) {
     : confirmBtn + '<button class="btn-s btn-sm" onclick="demandeVersDevis(\'' + ref + '\')">' + creerLabel + '</button>'
       + '<button class="btn-s btn-sm" onclick="marquerDemande(\'' + ref + '\',\'nouveau\')">↩ Rouvrir</button>';
 
-  return '<div style="background:var(--bg2);border:1px solid ' + (d.statut === 'nouveau' ? 'var(--border-blue)' : 'var(--border)') + ';border-radius:10px;padding:14px 16px;margin-bottom:10px">'
+  return '<div class="dem-card" data-ref="' + ref + '" style="background:var(--bg2);border:1px solid ' + (d.statut === 'nouveau' ? 'var(--border-blue)' : 'var(--border)') + ';border-radius:10px;padding:14px 16px;margin-bottom:10px">'
     + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">'
       + '<div>'
         + '<span style="font-size:11px;font-weight:700;color:' + src.col + '">' + src.txt + '</span>'
