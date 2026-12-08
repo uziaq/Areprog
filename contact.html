@@ -35,8 +35,9 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
-  <link rel="stylesheet" href="shared.css?v=20261023"/>
-  <link rel="stylesheet" href="contact.css?v=20261015"/>
+  <link rel="stylesheet" href="shared.css?v=202612071"/>
+  <link rel="stylesheet" href="contact.css?v=20261207"/>
+  <link rel="stylesheet" href="/vehicule-select.css?v=20261206"/>
 </head>
 <body data-page="contact">
   <div id="nav-container"></div>
@@ -51,7 +52,7 @@
           <span>Devis gratuit · Sans engagement · Réponse 24h</span>
         </div>
         <h1 class="contact-hero-title">Demandez votre<br><em>devis gratuit</em></h1>
-        <p class="contact-hero-desc">Décrivez votre véhicule en 2 minutes. On vous rappelle avec un tarif fixe, sans surprise.</p>
+        <p class="contact-hero-desc">Décrivez votre véhicule en 2 minutes. Le technicien étudie votre demande et vous recontacte sous 24h avec un tarif fixe.</p>
         <div class="contact-reassurance">
           <div class="reassurance-item"><div class="reassurance-icon">✓</div><span>100% gratuit &amp; sans engagement</span></div>
           <div class="reassurance-item"><div class="reassurance-icon">✓</div><span>Réponse sous 24h garantie</span></div>
@@ -113,88 +114,83 @@
             <div class="form-progress-bar" id="form-progress-bar" style="width:0%"></div>
           </div>
           <div class="form-progress-steps">
-            <span class="form-progress-step active" id="pstep-1">① Coordonnées</span>
-            <span class="form-progress-step" id="pstep-2">② Véhicule</span>
-            <span class="form-progress-step" id="pstep-3">③ Prestation</span>
+            <span class="form-progress-step" id="pstep-1">① Véhicule</span>
+            <span class="form-progress-step" id="pstep-2">② Prestation</span>
+            <span class="form-progress-step" id="pstep-3">③ Coordonnées</span>
           </div>
         </div>
 
         <form id="form-wrap" novalidate>
 
-          <!-- ÉTAPE 1 — Coordonnées -->
-          <div class="form-section-header">
-            <span class="form-section-num">1</span>
-            <span class="form-section-label">Vos coordonnées</span>
+          <!-- Rempli par ?service= (lien depuis une page prestation ou les tarifs) -->
+          <div class="vp-service-banner" id="service-banner" role="status" hidden>
+            <span>Votre demande : <strong data-vp-service></strong></span>
+            <span class="form-label-opt">— modifiable ci-dessous</span>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="f-prenom">Prénom <span class="required">*</span></label>
-              <input type="text" class="form-input" id="f-prenom" required aria-describedby="err-prenom" placeholder="Votre prénom" autocomplete="given-name"/>
-              <div class="form-error-msg" id="err-prenom" role="alert" aria-live="polite">Champ requis</div>
+          <!-- ÉTAPE 1 — Véhicule : questions faciles d'abord.
+               vehicule-select.js remplace marque/modèle/année par des listes ;
+               sans JS, les champs texte restent utilisables tels quels. -->
+          <div data-vehicule-picker data-marque="f-marque" data-modele="f-modele" data-annee="f-annee"
+               data-moteur="f-moteur" data-carburant="carburant" data-required="true">
+            <div class="form-section-header">
+              <span class="form-section-num">1</span>
+              <span class="form-section-label">Votre véhicule</span>
             </div>
+
+            <div class="form-row form-row-3">
+              <div class="form-group">
+                <label class="form-label" for="f-marque">Marque <span class="required">*</span></label>
+                <input type="text" class="form-input" id="f-marque" required aria-describedby="err-marque" placeholder="Volkswagen, BMW, Peugeot…" autocomplete="off"/>
+                <div class="form-error-msg" id="err-marque" role="alert" aria-live="polite">Indiquez la marque (ou « Autre » si elle n'est pas dans la liste).</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-modele">Modèle <span class="required">*</span></label>
+                <input type="text" class="form-input" id="f-modele" required aria-describedby="err-modele" placeholder="Golf 7, Série 3, 308…" autocomplete="off"/>
+                <div class="form-error-msg" id="err-modele" role="alert" aria-live="polite">Indiquez le modèle (ou « Autre modèle »).</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-annee">Année <span class="form-label-opt">— facultatif</span></label>
+                <input type="text" class="form-input" id="f-annee" placeholder="ex. 2019" maxlength="10" inputmode="numeric"/>
+              </div>
+            </div>
+
+            <fieldset class="fuel-chips">
+              <legend class="form-label">Carburant <span class="form-label-opt">— facultatif</span></legend>
+              <div class="fuel-chips-list">
+                <label class="fuel-chip"><input type="radio" name="carburant" value="Diesel"/><span>Diesel</span></label>
+                <label class="fuel-chip"><input type="radio" name="carburant" value="Essence"/><span>Essence</span></label>
+                <label class="fuel-chip"><input type="radio" name="carburant" value="Hybride"/><span>Hybride</span></label>
+                <label class="fuel-chip"><input type="radio" name="carburant" value="Électrique"/><span>Électrique</span></label>
+                <label class="fuel-chip"><input type="radio" name="carburant" value="GPL / E85"/><span>GPL / E85</span></label>
+              </div>
+            </fieldset>
+            <p class="vp-note" data-vp-note-elec hidden>La reprogrammation moteur ne concerne pas les véhicules 100 % électriques ; le diagnostic et les activations restent possibles.</p>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="f-moteur">Motorisation <span class="form-label-opt">— facultatif</span></label>
+                <input type="text" class="form-input" id="f-moteur" placeholder="ex. 2.0 TDI 150 ch" aria-describedby="help-moteur"/>
+                <div class="form-help" id="help-moteur">Visible sur la carte grise. Si vous ne savez pas, pas de souci : l'immatriculation suffit.</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-km">Kilométrage <span class="form-label-opt">— facultatif</span></label>
+                <input type="text" class="form-input" id="f-km" placeholder="ex. 85 000" inputmode="numeric" autocomplete="off"/>
+              </div>
+            </div>
+
             <div class="form-group">
-              <label class="form-label" for="f-nom">Nom</label>
-              <input type="text" class="form-input" id="f-nom" placeholder="Votre nom" autocomplete="family-name"/>
+              <label class="form-label" for="f-immat">Immatriculation <span class="form-label-opt">— facultatif, accélère le devis</span></label>
+              <input type="text" class="form-input" id="f-immat" placeholder="AB-123-CD" style="text-transform:uppercase" maxlength="10" autocomplete="off" autocapitalize="characters"/>
             </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="f-tel">Téléphone <span class="required">*</span></label>
-              <input type="tel" class="form-input" id="f-tel" required aria-describedby="err-tel" placeholder="06 XX XX XX XX" autocomplete="tel"/>
-              <div class="form-error-msg" id="err-tel" role="alert" aria-live="polite">Champ requis</div>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="f-email">Email</label>
-              <input type="email" class="form-input" id="f-email" placeholder="votre@email.fr" autocomplete="email"/>
-            </div>
-          </div>
-
-          <!-- ÉTAPE 2 — Véhicule -->
+          <!-- ÉTAPE 2 — Prestation -->
           <div class="form-section-header">
             <span class="form-section-num">2</span>
-            <span class="form-section-label">Votre véhicule</span>
+            <span class="form-section-label">Ce qui vous intéresse <span class="form-label-opt">— plusieurs choix possibles</span></span>
           </div>
-
-          <div class="form-row form-row-3">
-            <div class="form-group">
-              <label class="form-label" for="f-marque">Marque <span class="required">*</span></label>
-              <input type="text" class="form-input" id="f-marque" required aria-describedby="err-marque" placeholder="VW, BMW, Audi…"/>
-              <div class="form-error-msg" id="err-marque" role="alert" aria-live="polite">Champ requis</div>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="f-modele">Modèle <span class="required">*</span></label>
-              <input type="text" class="form-input" id="f-modele" required aria-describedby="err-modele" placeholder="Golf, Série 3…"/>
-              <div class="form-error-msg" id="err-modele" role="alert" aria-live="polite">Champ requis</div>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="f-annee">Année</label>
-              <input type="text" class="form-input" id="f-annee" placeholder="ex: 2019" maxlength="4"/>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="f-moteur">Motorisation</label>
-              <input type="text" class="form-input" id="f-moteur" placeholder="2.0 TDI 150ch, 1.6 HDi…"/>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="f-km">Kilométrage</label>
-              <input type="number" class="form-input" id="f-km" placeholder="ex: 85000" min="0"/>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="f-immat">Immatriculation <span class="form-label-opt">— facultatif, accélère le devis</span></label>
-            <input type="text" class="form-input" id="f-immat" placeholder="AB-123-CD" style="text-transform:uppercase" maxlength="10"/>
-          </div>
-
-          <!-- ÉTAPE 3 — Prestation -->
-          <div class="form-section-header">
-            <span class="form-section-num">3</span>
-            <span class="form-section-label">La prestation souhaitée <span class="form-label-opt">— plusieurs choix possibles</span></span>
-          </div>
+          <p class="form-help form-help-block">Vous hésitez ? Ne cochez rien et décrivez votre besoin dans le message, on vous conseille.</p>
 
           <div class="prestation-grid">
             <label class="prestation-check">
@@ -202,7 +198,7 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Stage 1</span>
-                <span class="prestation-check-sub">Reprogrammation sur-mesure</span>
+                <span class="prestation-check-sub">Plus de couple et de reprise</span>
               </div>
             </label>
             <label class="prestation-check">
@@ -210,7 +206,7 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Stage 2</span>
-                <span class="prestation-check-sub">Haute performance sur-mesure</span>
+                <span class="prestation-check-sub">Avec modifications mécaniques</span>
               </div>
             </label>
             <label class="prestation-check">
@@ -218,7 +214,7 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Conversion E85</span>
-                <span class="prestation-check-sub">−40% carburant</span>
+                <span class="prestation-check-sub">Rouler au bioéthanol</span>
               </div>
             </label>
             <label class="prestation-check">
@@ -226,7 +222,7 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Optim. conso</span>
-                <span class="prestation-check-sub">−15% à la pompe</span>
+                <span class="prestation-check-sub">Pour les grands rouleurs</span>
               </div>
             </label>
             <label class="prestation-check">
@@ -234,7 +230,7 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Désactivation EGR</span>
-                <span class="prestation-check-sub">Admission protégée</span>
+                <span class="prestation-check-sub">Hors voie publique uniquement</span>
               </div>
             </label>
             <label class="prestation-check">
@@ -242,7 +238,7 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Désactivation FAP</span>
-                <span class="prestation-check-sub">Fin des pannes FAP</span>
+                <span class="prestation-check-sub">Hors voie publique uniquement</span>
               </div>
             </label>
             <label class="prestation-check">
@@ -250,7 +246,7 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Désactivation AdBlue</span>
-                <span class="prestation-check-sub">Éviter le blocage</span>
+                <span class="prestation-check-sub">Hors voie publique uniquement</span>
               </div>
             </label>
             <label class="prestation-check">
@@ -258,7 +254,7 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Diagnostic électronique</span>
-                <span class="prestation-check-sub">Toutes marques</span>
+                <span class="prestation-check-sub">Voyant allumé, panne, toutes marques</span>
               </div>
             </label>
             <label class="prestation-check">
@@ -266,14 +262,48 @@
               <div class="prestation-check-box">✓</div>
               <div class="prestation-check-content">
                 <span class="prestation-check-label">Diagnostic ODIS</span>
-                <span class="prestation-check-sub">VW · Audi · Seat · Skoda</span>
+                <span class="prestation-check-sub">VW · Audi · Seat · Skoda, outil officiel</span>
               </div>
             </label>
           </div>
+          <p class="form-help form-help-block">EGR, FAP, AdBlue : prestations réservées aux véhicules de compétition ou utilisés exclusivement hors voie publique (art. L318-3 du Code de la route) — <a href="/reprogrammation/desactivation-fap">voir le rappel légal</a>.</p>
 
           <div class="form-group" style="margin-top:1.2rem">
-            <label class="form-label" for="f-message">Message / précisions <span class="form-label-opt">— facultatif</span></label>
-            <textarea class="form-textarea" id="f-message" placeholder="État du véhicule, modifications existantes, questions…"></textarea>
+            <label class="form-label" for="f-message">Votre message <span class="form-label-opt">— facultatif</span></label>
+            <textarea class="form-textarea" id="f-message" placeholder="Un voyant allumé, une modification déjà faite, une question… dites-nous tout."></textarea>
+          </div>
+
+          <!-- ÉTAPE 3 — Coordonnées -->
+          <div class="form-section-header">
+            <span class="form-section-num">3</span>
+            <span class="form-section-label">Vos coordonnées</span>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="f-prenom">Prénom <span class="required">*</span></label>
+              <input type="text" class="form-input" id="f-prenom" required aria-describedby="err-prenom" placeholder="Votre prénom" autocomplete="given-name"/>
+              <div class="form-error-msg" id="err-prenom" role="alert" aria-live="polite">Indiquez votre prénom pour qu'on sache qui rappeler.</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="f-nom">Nom <span class="form-label-opt">— facultatif</span></label>
+              <input type="text" class="form-input" id="f-nom" placeholder="Votre nom" autocomplete="family-name"/>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="f-tel">Téléphone <span class="required">*</span></label>
+              <input type="tel" class="form-input" id="f-tel" required aria-describedby="help-tel err-tel" placeholder="06 12 34 56 78" autocomplete="tel" inputmode="tel"/>
+              <div class="form-help" id="help-tel">Pour vous rappeler ou vous écrire sur WhatsApp.</div>
+              <div class="form-error-msg" id="err-tel" role="alert" aria-live="polite">Il nous faut un numéro complet pour vous répondre.</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="f-email">E-mail <span class="form-label-opt">— facultatif</span></label>
+              <input type="email" class="form-input" id="f-email" placeholder="votre@email.fr" autocomplete="email" aria-describedby="help-email err-email"/>
+              <div class="form-help" id="help-email">Pour recevoir le devis par écrit, en PDF.</div>
+              <div class="form-error-msg" id="err-email" role="alert" aria-live="polite">Cette adresse ne semble pas complète.</div>
+            </div>
           </div>
 
           <!-- Champ leurre anti-robots : invisible et hors du flux de tabulation.
@@ -315,16 +345,19 @@
         <!-- SUCCESS ========================================= -->
         <div class="form-success" id="form-success">
           <div class="form-success-check">✓</div>
-          <div class="form-success-title">Demande <em>envoyée !</em></div>
+          <div class="form-success-title" id="success-title">C'est bien <em>reçu !</em></div>
           <!-- N'apparaît qu'une fois l'enregistrement confirmé : ce message
                est donc toujours vrai. -->
-          <p role="status" aria-live="polite">Votre demande est bien enregistrée.<br>On revient vers vous sous 24h avec un tarif précis.</p>
+          <p role="status" aria-live="polite">Votre demande est enregistrée. Le technicien regarde votre véhicule et vous recontacte sous 24h (du lundi au samedi, 8h–19h) avec un tarif fixe, par téléphone ou WhatsApp.</p>
           <div class="form-success-steps">
             <div class="form-success-step done">✓ Demande transmise</div>
             <div class="form-success-step active">⏳ Analyse de votre véhicule en cours</div>
             <div class="form-success-step pending">📋 Devis personnalisé sous 24h</div>
           </div>
-          <a href="/" class="btn btn-outline" style="margin-top:2rem;display:inline-block;">Retour à l'accueil</a>
+          <div class="form-success-next">
+            <a href="/rdv" class="btn btn-primary" id="success-rdv">Choisir un créneau à l'atelier →</a>
+            <a href="/faq" class="btn btn-outline">Lire les questions fréquentes</a>
+          </div>
         </div>
       </div>
 
@@ -406,23 +439,45 @@
     <span>06 67 92 46 30<span class="mobile-call-bar-sub">Devis gratuit · Réponse sous 24h</span></span>
   </a>
 
-  <script src="nav.js?v=20261203"></script>
-  <script src="whatsapp-widget.js?v=20261015"></script>
+  <script src="nav.js?v=20261207"></script>
+  <script src="whatsapp-widget.js?v=20261207"></script>
+  <script src="/vehicules-data.js?v=20261206"></script>
+  <script src="/vehicule-select.js?v=20261207"></script>
   <script>
-    const progressFields = ['f-prenom','f-tel','f-marque','f-modele'];
+    // Champ visible à marquer en erreur : le <select> créé par
+    // vehicule-select.js quand l'input d'origine est masqué.
+    const cible = id => (window.AreprogVehicule ? AreprogVehicule.cible(id) : document.getElementById(id));
+
+    // Pré-remplissage depuis les liens ?service=… (pages prestation, tarifs).
+    // Le véhicule (?marque=&modele=…) est géré par vehicule-select.js.
+    if (window.AreprogVehicule) {
+      AreprogVehicule.appliquerServices({
+        form: document.getElementById('form-wrap'),
+        message: document.getElementById('f-message'),
+        banner: document.getElementById('service-banner'),
+        picker: document.querySelector('[data-vehicule-picker]'),
+      });
+    }
+
+    const progressFields = ['f-marque','f-modele','f-prenom','f-tel'];
 
     function updateProgress() {
       const filled = progressFields.filter(id => {
         const el = document.getElementById(id);
         return el && el.value.trim() !== '';
       }).length;
-      const pct = Math.round((filled / progressFields.length) * 100);
+      const prestation = !!document.querySelector('.prestation-check input:checked');
+      const total = progressFields.length + 1;
+      const pct = Math.round(((filled + (prestation ? 1 : 0)) / total) * 100);
       document.getElementById('form-progress-bar').style.width = pct + '%';
       document.getElementById('progress-pct').textContent = pct + '%';
+      const etapes = [
+        !!(document.getElementById('f-marque').value.trim() && document.getElementById('f-modele').value.trim()),
+        prestation,
+        !!(document.getElementById('f-prenom').value.trim() && document.getElementById('f-tel').value.trim()),
+      ];
       ['pstep-1','pstep-2','pstep-3'].forEach((id, i) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.classList.toggle('active', filled > i * 1.5);
+        document.getElementById(id)?.classList.toggle('active', etapes[i]);
       });
     }
 
@@ -433,40 +488,50 @@
     // La classe .checked porte le style ; l'état réel vit sur la case à cocher,
     // ce qui garde la sélection accessible au clavier et aux lecteurs d'écran.
     document.querySelectorAll('.prestation-check input[type="checkbox"]').forEach(function(cb) {
+      cb.closest('.prestation-check').classList.toggle('checked', cb.checked);
       cb.addEventListener('change', function() {
         cb.closest('.prestation-check').classList.toggle('checked', cb.checked);
+        updateProgress();
       });
     });
+    updateProgress();
+
+    // Validation : champs requis + format téléphone (≥ 9 chiffres, numéros
+    // étrangers acceptés) + e-mail s'il est rempli.
+    const telOk = s => s.replace(/\D/g, '').length >= 9;
+    const emailOk = s => !s || /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(s);
+
+    function marquer(id, err, ok) {
+      const el = document.getElementById(id);
+      const vis = cible(id);
+      const errEl = document.getElementById(err);
+      [el, vis].forEach(x => {
+        if (!x) return;
+        x.classList.toggle('error', !ok);
+        if (ok) x.removeAttribute('aria-invalid'); else x.setAttribute('aria-invalid', 'true');
+      });
+      errEl?.classList.toggle('visible', !ok);
+      return ok;
+    }
 
     function envoyerDemande() {
-      const required = [
-        {id:'f-prenom', err:'err-prenom'},
-        {id:'f-tel',    err:'err-tel'},
-        {id:'f-marque', err:'err-marque'},
-        {id:'f-modele', err:'err-modele'},
+      const v = id => document.getElementById(id)?.value.trim() || '';
+      const checks = [
+        {id:'f-marque', err:'err-marque', ok: !!v('f-marque')},
+        {id:'f-modele', err:'err-modele', ok: !!v('f-modele')},
+        {id:'f-prenom', err:'err-prenom', ok: !!v('f-prenom')},
+        {id:'f-tel',    err:'err-tel',    ok: telOk(v('f-tel'))},
+        {id:'f-email',  err:'err-email',  ok: emailOk(v('f-email'))},
       ];
-      let valid = true;
       let firstInvalid = null;
-      required.forEach(({id, err}) => {
-        const el = document.getElementById(id);
-        const errEl = document.getElementById(err);
-        if (!el || !el.value.trim()) {
-          el?.classList.add('error');
-          el?.setAttribute('aria-invalid', 'true');
-          errEl?.classList.add('visible');
-          valid = false;
-          if (!firstInvalid) firstInvalid = el;
-        } else {
-          el.classList.remove('error');
-          el.removeAttribute('aria-invalid');
-          errEl?.classList.remove('visible');
-        }
+      checks.forEach(c => {
+        if (!marquer(c.id, c.err, c.ok) && !firstInvalid) firstInvalid = cible(c.id);
       });
-      if (!valid) {
+      if (firstInvalid) {
         // Déplacer le focus, pas seulement la vue : sinon un utilisateur au
         // clavier ou en lecture d'écran ne sait pas quel champ pose problème.
-        firstInvalid?.scrollIntoView({behavior:'smooth', block:'center'});
-        firstInvalid?.focus({preventScroll:true});
+        firstInvalid.scrollIntoView({behavior:'smooth', block:'center'});
+        firstInvalid.focus({preventScroll:true});
         return;
       }
 
@@ -477,13 +542,14 @@
       btnText.textContent = 'Envoi en cours…';
       if (erreur) erreur.hidden = true;
 
-      const v = id => document.getElementById(id)?.value.trim() || '';
       const prenom = v('f-prenom'), nom = v('f-nom'), tel = v('f-tel');
       const email = v('f-email');
       const marque = v('f-marque'), modele = v('f-modele');
       const annee = v('f-annee'), moteur = v('f-moteur'), km = v('f-km');
+      const carburant = document.querySelector('input[name="carburant"]:checked')?.value || '';
       const immat = (v('f-immat')).toUpperCase();
       const message = v('f-message');
+      const prestations = [...document.querySelectorAll('.prestation-check input:checked')].map(el => el.value);
 
       // L'enregistrement est désormais le seul canal : on attend sa réponse
       // avant d'annoncer quoi que ce soit, et on garde le formulaire rempli
@@ -497,14 +563,25 @@
           phone: tel,
           email: email,
           message: message,
-          vehicle: { brand: marque, model: modele, year: annee, engine: moteur, km: km, plate: immat },
-          prestations: [...document.querySelectorAll('.prestation-check input:checked')].map(el => el.value),
+          vehicle: { brand: marque, model: modele, year: annee, engine: moteur, km: km, plate: immat, fuel: carburant },
+          prestations: prestations,
           website: document.getElementById('f-website')?.value || '',
           page: location.pathname,
         }),
       })
         .then(r => {
           if (!r.ok) throw new Error('http ' + r.status);
+          const titre = document.getElementById('success-title');
+          if (titre && prenom) {
+            titre.textContent = 'Merci ' + prenom.split(' ')[0] + ', c\'est ';
+            const em = document.createElement('em');
+            em.textContent = 'bien reçu !';
+            titre.appendChild(em);
+          }
+          // Le véhicule suit via sessionStorage ; on passe la prestation à /rdv.
+          const service = new URLSearchParams(location.search).get('service');
+          const lienRdv = document.getElementById('success-rdv');
+          if (lienRdv && service) lienRdv.href = '/rdv?service=' + encodeURIComponent(service);
           document.getElementById('form-wrap').style.display = 'none';
           document.getElementById('form-success').classList.add('visible');
           document.getElementById('form-success').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -519,12 +596,11 @@
         });
     }
 
-    ['f-prenom','f-tel','f-marque','f-modele'].forEach(id => {
+    // Effacer l'erreur dès que le champ est corrigé (les selects du sélecteur
+    // véhicule renvoient un évènement input sur le champ d'origine).
+    [['f-prenom','err-prenom'],['f-tel','err-tel'],['f-marque','err-marque'],['f-modele','err-modele'],['f-email','err-email']].forEach(([id, err]) => {
       document.getElementById(id)?.addEventListener('input', function() {
-        this.classList.remove('error');
-        this.removeAttribute('aria-invalid');
-        const key = id.replace('f-','');
-        document.getElementById('err-' + key)?.classList.remove('visible');
+        if (this.value.trim()) marquer(id, err, true);
       });
     });
 

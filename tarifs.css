@@ -10,7 +10,7 @@
     .tarifs-header::before {
       content: '';
       position: absolute; inset: 0;
-      background: radial-gradient(ellipse 55% 60% at 75% 50%, rgba(33,150,243,.07), transparent);
+      background: radial-gradient(ellipse 55% 60% at 75% 50%, rgba(13,91,175,.07), transparent);
   pointer-events: none;
 }
     .tarifs-header::after {
@@ -18,15 +18,15 @@
       position: absolute; right: 3rem; bottom: -2rem;
       font-family: var(--font-display,'Barlow Condensed'),sans-serif;
       font-weight: 800; font-size: 13rem; line-height: 1;
-      color: transparent; -webkit-text-stroke: 1px rgba(33,150,243,.07);
+      color: transparent; -webkit-text-stroke: 1px rgba(13,91,175,.07);
       pointer-events: none; letter-spacing: -.04em;
     }
     .tarifs-header p { max-width: 520px; color: var(--muted); margin-top: 1rem; line-height: 1.7; }
 
     /* ── NOTICE ─────────────────────────── */
     .tarifs-notice {
-      background: rgba(33,150,243,.06);
-      border-bottom: 1px solid rgba(33,150,243,.15);
+      background: rgba(13,91,175,.06);
+      border-bottom: 1px solid rgba(13,91,175,.15);
       padding: 1rem 5rem;
       display: flex; align-items: center; gap: 1rem;
     }
@@ -36,8 +36,8 @@
     .tarifs-notice strong { color: var(--text); font-weight: 500; }
     .notice-icon {
       width: 1.6rem; height: 1.6rem; min-width: 1.6rem;
-      border: 1px solid rgba(33,150,243,.3);
-      border-radius: 50%; background: rgba(33,150,243,.1);
+      border: 1px solid rgba(13,91,175,.3);
+      border-radius: 50%; background: rgba(13,91,175,.1);
       display: flex; align-items: center; justify-content: center;
       font-family: var(--font-mono,'Barlow Condensed'),sans-serif;
       font-weight: 800; font-size: .8rem; color: var(--blue);
@@ -59,7 +59,7 @@
     /* ── SECTION TITLE ───────────────────── */
     .tarifs-section-title {
       font-family: var(--font-mono,'Barlow Condensed'),sans-serif;
-      font-size: .68rem; font-weight: 700;
+      font-size: .75rem; font-weight: 700;
       letter-spacing: .25em; text-transform: uppercase;
       color: var(--blue); margin-bottom: 1.5rem;
       display: flex; align-items: center; gap: .7rem;
@@ -85,7 +85,7 @@
     }
     .stc-label {
       font-family: var(--font-mono,'Barlow Condensed'),sans-serif;
-      font-size: .6rem; font-weight: 700;
+      font-size: .75rem; font-weight: 700;
       letter-spacing: .2em; text-transform: uppercase;
       color: var(--blue); margin-bottom: .6rem;
     }
@@ -113,7 +113,7 @@
     .stc-badge {
       position: absolute; top: 1rem; right: 1rem;
       font-family: var(--font-mono,'Barlow Condensed'),sans-serif;
-      font-size: .58rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+      font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
       padding: .2rem .6rem; border-radius: 3px;
       background: var(--blue); color: #fff;
     }
@@ -137,9 +137,9 @@
     .tarifs-table th {
       padding: .9rem 1.2rem; text-align: left;
       font-family: var(--font-mono,'Barlow Condensed'),sans-serif;
-      font-size: .62rem; font-weight: 700;
+      font-size: .75rem; font-weight: 700;
       letter-spacing: .2em; text-transform: uppercase;
-      color: var(--muted2); border-bottom: 1px solid var(--border);
+      color: var(--muted); border-bottom: 1px solid var(--border);
     }
     .tarifs-table td {
       padding: .9rem 1.2rem;
@@ -156,7 +156,7 @@
     }
     .tarifs-table .td-price {
       font-family: var(--font-display,'Barlow Condensed'),sans-serif;
-      font-weight: 800; font-size: 1.1rem; color: var(--blue-light,#42A5F5);
+      font-weight: 800; font-size: 1.1rem; color: var(--blue);
       white-space: nowrap;
     }
     .tarifs-table .td-free { color: var(--green); font-weight: 600; font-size: .82rem; }
@@ -172,7 +172,7 @@
       display: flex; align-items: center; justify-content: space-between;
       gap: 1.5rem; transition: border-color .2s, background .2s;
     }
-    .pack-card:hover { border-color: rgba(33,150,243,.3); background: var(--surface2); }
+    .pack-card:hover { border-color: rgba(13,91,175,.3); background: var(--surface2); }
     .pack-left { flex: 1; }
     .pack-name {
       font-family: var(--font-mono,'Barlow Condensed'),sans-serif;
@@ -182,10 +182,10 @@
     .pack-content { font-size: .78rem; color: var(--muted); line-height: 1.5; }
     .pack-price {
       font-family: var(--font-display,'Barlow Condensed'),sans-serif;
-      font-weight: 800; font-size: 1.5rem; color: var(--blue-light,#42A5F5);
+      font-weight: 800; font-size: 1.5rem; color: var(--blue);
       white-space: nowrap; text-align: right;
     }
-    .pack-price small { display: block; font-size: .68rem; color: var(--muted); font-weight: 300; margin-top: .1rem; }
+    .pack-price small { display: block; font-size: .75rem; color: var(--muted); font-weight: 300; margin-top: .1rem; }
 
     /* ── OPTIONS LOGICIELLES ─────────────── */
     .options-grid {
@@ -206,10 +206,10 @@
     .option-desc { font-size: .75rem; color: var(--muted); line-height: 1.5; margin-bottom: .8rem; }
     .option-price {
       font-family: var(--font-display,'Barlow Condensed'),sans-serif;
-      font-weight: 800; font-size: 1.2rem; color: var(--blue-light,#42A5F5);
+      font-weight: 800; font-size: 1.2rem; color: var(--blue);
     }
     .option-price .option-alone {
-      font-size: .68rem; color: var(--muted2); font-weight: 300;
+      font-size: .75rem; color: var(--muted); font-weight: 300;
       display: block; margin-top: .1rem;
     }
 
@@ -249,20 +249,20 @@
     /* ── CTA ────────────────────────────── */
     .tarifs-cta {
       text-align: center; padding: 5rem;
-      background: var(--bg-warm,#111214);
+      background: var(--bg-warm,#eef0f2);
       border-top: 1px solid var(--border);
       position: relative; overflow: hidden;
     }
     .tarifs-cta::before {
       content: ''; position: absolute; inset: 0;
-      background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(33,150,243,.06), transparent);
+      background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(13,91,175,.06), transparent);
   pointer-events: none;
 }
     .tarifs-cta h2 {
       font-family: var(--font-display,'Barlow Condensed'),sans-serif;
       font-weight: 800; font-size: clamp(2rem,4vw,3.2rem); text-transform: uppercase;
     }
-    .tarifs-cta h2 em { font-style: italic; font-weight: 300; color: var(--blue-light,#42A5F5); }
+    .tarifs-cta h2 em { font-style: italic; font-weight: 300; color: var(--blue); }
     .tarifs-cta p { max-width: 440px; margin: 1rem auto; color: var(--muted); line-height: 1.7; }
     .tarifs-cta .cta-row { display: flex; gap: .8rem; justify-content: center; margin-top: 1.8rem; flex-wrap: wrap; }
 
@@ -303,13 +303,13 @@
     .th-cta   { width: 140px; }
 
     /* Ligne mise en avant */
-    .tr-featured td { background: rgba(33,150,243,.04); }
-    .tr-featured:hover td { background: rgba(33,150,243,.08) !important; }
+    .tr-featured td { background: rgba(13,91,175,.04); }
+    .tr-featured:hover td { background: rgba(13,91,175,.08) !important; }
     .tr-free td { background: rgba(52,211,153,.03); }
 
     /* Infos sous le nom */
     .td-sub {
-      font-size: .72rem; color: var(--muted2); margin-top: .2rem;
+      font-size: .72rem; color: var(--muted); margin-top: .2rem;
       font-family: var(--font-mono,'Barlow Condensed'),sans-serif;
       letter-spacing: .06em;
     }
@@ -318,7 +318,7 @@
     .td-badge {
       display: inline-block; margin-left: .6rem;
       font-family: var(--font-mono,'Barlow Condensed'),sans-serif;
-      font-size: .52rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+      font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
       padding: .15rem .5rem; border-radius: 3px;
       background: var(--blue); color: #fff;
       vertical-align: middle;
@@ -330,7 +330,7 @@
       font-family: var(--font-display,'Barlow Condensed'),sans-serif;
       font-weight: 700; font-size: .82rem; color: var(--green);
     }
-    .td-gain-sep { color: var(--muted2); font-size: .7rem; }
+    .td-gain-sep { color: var(--muted); font-size: .7rem; }
 
     /* Prix dans table */
     .tarifs-table .td-price {
@@ -363,9 +363,9 @@
       border-radius: 4px; text-decoration: none;
       white-space: nowrap; transition: background .15s;
     }
-    .btn-devis:hover { background: #1565C0; }
-    .btn-devis-green { background: var(--green); color: #0d1410; }
-    .btn-devis-green:hover { background: #6EE7B7; color: #0d1410; }
+    .btn-devis:hover { background: var(--blue-700,#0a4a8f); }
+    .btn-devis-green { background: var(--green); color: #fff; }
+    .btn-devis-green:hover { background: #096444; color: #fff; }
     .btn-devis-outline {
       background: transparent; color: var(--blue);
       border: 1px solid var(--blue);
@@ -392,21 +392,62 @@
     .options-cta-text strong { display: block; font-size: .88rem; color: var(--text); font-weight: 500; }
     .options-cta-text span { font-size: .78rem; color: var(--muted); }
 
+
+    .tarifs-zone-title { margin-top: 0; }
+    h3.tarifs-section-title { margin-top: 0; }
+    .td-sub a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+    .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .table-scroll { max-width: 100%; overflow-x: auto; }
+
+    /* Rappel légal antipollution (même rendu que .legal-notice des pages service) */
+    .tarifs-legal-notice {
+      display: flex; gap: 1rem; align-items: flex-start;
+      margin: 0 0 1.25rem; padding: 1.25rem 1.5rem;
+      background: #fff7ed; border: 1px solid #fdba74; border-left: 4px solid #c2410c;
+      border-radius: var(--radius-lg, 6px); color: var(--text);
+      font-size: .92rem; line-height: 1.6;
+    }
+    .tarifs-legal-notice p { margin: 0 0 .5rem; }
+    .tarifs-legal-notice p:last-child { margin-bottom: 0; }
+    .tarifs-legal-notice a { color: #9a3412; font-weight: 600; }
+    .tarifs-legal-notice-icon { line-height: 0; color: #9a3412; flex-shrink: 0; }
+    .tarifs-legal-notice-icon svg { width: 1.6rem; height: 1.6rem; }
+    .tarifs-legal-notice-title {
+      font-family: var(--font-display,'Barlow Condensed'), sans-serif; font-weight: 700;
+      font-size: 1.05rem; text-transform: uppercase; letter-spacing: .04em; color: #9a3412;
+    }
+    .tarifs-section--offroad .td-name { text-transform: none; letter-spacing: 0; }
+
     /* Responsive */
     @media (max-width: 900px) {
-      .th-price, .th-cta { display: none; }
-      .td-price, .td-action { display: none; }
-      /* Sur mobile on affiche le prix en td-name */
-      .tarifs-table tr { position: relative; }
-      .tarifs-table .td-name::after {
-        content: attr(data-price);
-        display: block; font-size: .8rem; color: var(--blue); margin-top: .2rem;
-      }
-      .btn-devis { font-size: .68rem; padding: .4rem .7rem; }
       .options-cta-bar { flex-direction: column; align-items: flex-start; }
+      .th-price { width: 120px; }
+      .th-cta { width: 110px; }
     }
-    @media (max-width: 768px) {
-      .th-price { display: table-cell; }
-      .td-price { display: table-cell; font-size: 1rem; }
-      .th-cta, .td-action { display: none; }
+
+    /* Mobile : chaque ligne devient une carte avec son bouton Devis (agent3 C13) */
+    @media (max-width: 760px) {
+      .table-scroll { overflow: visible; }
+      .tarifs-table, .tarifs-table tbody, .tarifs-table tr, .tarifs-table td { display: block; width: 100%; }
+      .tarifs-table { border: 0; border-radius: 0; overflow: visible; }
+      .tarifs-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .tarifs-table tbody { display: flex; flex-direction: column; gap: .75rem; }
+      .tarifs-table tr {
+        display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; align-items: center;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius-lg, 6px); padding: 1rem;
+      }
+      .tarifs-table tr.tr-featured { border-left: 3px solid var(--blue); }
+      .tarifs-table tr:hover td, .tr-featured td, .tr-featured:hover td, .tr-free td { background: transparent !important; }
+      .tarifs-table td { padding: 0; border: 0; font-size: .92rem; }
+      .tarifs-table td:nth-child(1), .tarifs-table td:nth-child(2) { grid-column: 1 / -1; }
+      .tarifs-table .td-price { display: block; text-align: left; font-size: 1.3rem; grid-column: 1; white-space: normal; }
+      .td-price-max { display: inline; }
+      .tarifs-table .td-action { display: block; grid-column: 2; text-align: right; }
+      .tarifs-table .td-action--empty { display: none; }
+      .btn-devis { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .5rem 1.1rem; font-size: .8rem; }
+    }
+    @media (max-width: 380px) {
+      .tarifs-table .td-price, .tarifs-table .td-action { grid-column: 1 / -1; }
+      .tarifs-table .td-action .btn-devis { width: 100%; }
     }

@@ -35,8 +35,9 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
-  <link rel="stylesheet" href="shared.css?v=20261023"/>
-  <link rel="stylesheet" href="contact.css?v=20261015"/>
+  <link rel="stylesheet" href="shared.css?v=202612071"/>
+  <link rel="stylesheet" href="contact.css?v=20261207"/>
+  <link rel="stylesheet" href="/vehicule-select.css?v=20261206"/>
   <link rel="stylesheet" href="rdv.css?v=20261023"/>
 </head>
 <body data-page="rdv">
@@ -121,6 +122,12 @@
 
         <form id="form-wrap" novalidate>
 
+          <!-- Rempli par ?service= (lien depuis une page prestation ou le devis) -->
+          <div class="vp-service-banner" id="service-banner" role="status" hidden>
+            <span>Prestation : <strong data-vp-service></strong></span>
+            <span class="form-label-opt">— modifiable plus bas</span>
+          </div>
+
           <!-- ÉTAPE 1 — Créneau -->
           <div class="form-section-header">
             <span class="form-section-num">1</span>
@@ -159,12 +166,12 @@
             <div class="form-group">
               <label class="form-label" for="f-nom">Nom et prénom <span class="required">*</span></label>
               <input type="text" class="form-input" id="f-nom" required aria-describedby="err-nom" placeholder="Votre nom et prénom" autocomplete="name"/>
-              <div class="form-error-msg" id="err-nom" role="alert" aria-live="polite">Champ requis</div>
+              <div class="form-error-msg" id="err-nom" role="alert" aria-live="polite">Indiquez votre nom pour qu'on sache qui attendre.</div>
             </div>
             <div class="form-group">
               <label class="form-label" for="f-tel">Téléphone <span class="required">*</span></label>
-              <input type="tel" class="form-input" id="f-tel" required aria-describedby="err-tel" placeholder="06 XX XX XX XX" autocomplete="tel"/>
-              <div class="form-error-msg" id="err-tel" role="alert" aria-live="polite">Champ requis</div>
+              <input type="tel" class="form-input" id="f-tel" required aria-describedby="err-tel" placeholder="06 12 34 56 78" autocomplete="tel" inputmode="tel"/>
+              <div class="form-error-msg" id="err-tel" role="alert" aria-live="polite">Il nous faut un numéro complet pour confirmer le rendez-vous.</div>
             </div>
           </div>
 
@@ -173,35 +180,51 @@
             <input type="email" class="form-input" id="f-email" placeholder="votre@email.fr" autocomplete="email"/>
           </div>
 
-          <!-- ÉTAPE 3 — Véhicule -->
-          <div class="form-section-header">
-            <span class="form-section-num">3</span>
-            <span class="form-section-label">Votre véhicule <span class="form-label-opt">— facultatif, accélère le RDV</span></span>
-          </div>
+          <!-- ÉTAPE 3 — Véhicule (facultatif). vehicule-select.js remplace
+               marque/modèle/année par des listes ; sans JS, champs texte. -->
+          <div data-vehicule-picker data-marque="f-marque" data-modele="f-modele" data-annee="f-annee"
+               data-moteur="f-moteur" data-carburant="carburant" data-required="false">
+            <div class="form-section-header">
+              <span class="form-section-num">3</span>
+              <span class="form-section-label">Votre véhicule <span class="form-label-opt">— facultatif, accélère le RDV</span></span>
+            </div>
 
-          <div class="form-row form-row-3">
-            <div class="form-group">
-              <label class="form-label" for="f-marque">Marque</label>
-              <input type="text" class="form-input" id="f-marque" placeholder="VW, BMW, Audi…"/>
+            <div class="form-row form-row-3">
+              <div class="form-group">
+                <label class="form-label" for="f-marque">Marque</label>
+                <input type="text" class="form-input" id="f-marque" placeholder="Volkswagen, BMW, Peugeot…" autocomplete="off"/>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-modele">Modèle</label>
+                <input type="text" class="form-input" id="f-modele" placeholder="Golf 7, Série 3, 308…" autocomplete="off"/>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-annee">Année</label>
+                <input type="text" class="form-input" id="f-annee" placeholder="ex. 2019" maxlength="10" inputmode="numeric"/>
+              </div>
             </div>
-            <div class="form-group">
-              <label class="form-label" for="f-modele">Modèle</label>
-              <input type="text" class="form-input" id="f-modele" placeholder="Golf, Série 3…"/>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="f-annee">Année</label>
-              <input type="text" class="form-input" id="f-annee" placeholder="ex: 2019" maxlength="4"/>
-            </div>
-          </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="f-moteur">Motorisation</label>
-              <input type="text" class="form-input" id="f-moteur" placeholder="2.0 TDI 150ch, 1.6 HDi…"/>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="f-immat">Immatriculation</label>
-              <input type="text" class="form-input" id="f-immat" placeholder="AB-123-CD" style="text-transform:uppercase" maxlength="10"/>
+            <fieldset class="fuel-chips">
+              <legend class="form-label">Carburant</legend>
+              <div class="fuel-chips-list">
+                <label class="fuel-chip"><input type="radio" name="carburant" value="Diesel"/><span>Diesel</span></label>
+                <label class="fuel-chip"><input type="radio" name="carburant" value="Essence"/><span>Essence</span></label>
+                <label class="fuel-chip"><input type="radio" name="carburant" value="Hybride"/><span>Hybride</span></label>
+                <label class="fuel-chip"><input type="radio" name="carburant" value="Électrique"/><span>Électrique</span></label>
+                <label class="fuel-chip"><input type="radio" name="carburant" value="GPL / E85"/><span>GPL / E85</span></label>
+              </div>
+            </fieldset>
+            <p class="vp-note" data-vp-note-elec hidden>La reprogrammation moteur ne concerne pas les véhicules 100 % électriques ; le diagnostic et les activations restent possibles.</p>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="f-moteur">Motorisation</label>
+                <input type="text" class="form-input" id="f-moteur" placeholder="ex. 2.0 TDI 150 ch"/>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-immat">Immatriculation</label>
+                <input type="text" class="form-input" id="f-immat" placeholder="AB-123-CD" style="text-transform:uppercase" maxlength="10" autocomplete="off" autocapitalize="characters"/>
+              </div>
             </div>
           </div>
 
@@ -387,9 +410,22 @@
     <span>06 67 92 46 30<span class="mobile-call-bar-sub">Prise de RDV rapide</span></span>
   </a>
 
-  <script src="nav.js?v=20261203"></script>
-  <script src="whatsapp-widget.js?v=20261015"></script>
+  <script src="nav.js?v=20261207"></script>
+  <script src="whatsapp-widget.js?v=20261207"></script>
+  <script src="/vehicules-data.js?v=20261206"></script>
+  <script src="/vehicule-select.js?v=20261207"></script>
   <script>
+    // Prestation demandée par ?service= (le véhicule est pré-rempli par
+    // vehicule-select.js depuis l'URL ou la saisie faite sur /contact).
+    if (window.AreprogVehicule) {
+      AreprogVehicule.appliquerServices({
+        form: document.getElementById('form-wrap'),
+        message: document.getElementById('f-message'),
+        banner: document.getElementById('service-banner'),
+        picker: document.querySelector('[data-vehicule-picker]'),
+      });
+    }
+
     var selectedHeure = null;
     var selectedDate = null; // 'YYYY-MM-DD'
     var currentDateClosed = true; // tant qu'aucune date n'est chargée, on bloque l'envoi
@@ -602,7 +638,8 @@
       [{id:'f-nom', err:'err-nom'}, {id:'f-tel', err:'err-tel'}].forEach(function(f) {
         var el = document.getElementById(f.id);
         var errEl = document.getElementById(f.err);
-        if (!el.value.trim()) {
+        var vide = !el.value.trim() || (f.id === 'f-tel' && el.value.replace(/\D/g, '').length < 9);
+        if (vide) {
           el.classList.add('error');
           el.setAttribute('aria-invalid', 'true');
           errEl?.classList.add('visible');
@@ -640,7 +677,7 @@
           email: v('f-email'),
           date: selectedDate,
           heure: selectedHeure,
-          vehicle: { brand: v('f-marque'), model: v('f-modele'), year: v('f-annee'), engine: v('f-moteur'), plate: v('f-immat').toUpperCase() },
+          vehicle: { brand: v('f-marque'), model: v('f-modele'), year: v('f-annee'), engine: v('f-moteur'), plate: v('f-immat').toUpperCase(), fuel: (document.querySelector('input[name="carburant"]:checked') || {}).value || '' },
           prestations: [...document.querySelectorAll('.prestation-check input:checked')].map(function(el) { return el.value; }),
           message: v('f-message'),
           website: document.getElementById('f-website')?.value || '',

@@ -23,7 +23,7 @@
 <script src="codages-data.js?v=20260824"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=20261202"/>
+<link rel="stylesheet" href="/gestion.css?v=20261206"/>
 </head>
 <body>
 
@@ -44,14 +44,14 @@
   <div class="topbar">
     <div class="topbar-row1">
       <div class="tb-brand">ARE<span>PROG</span></div>
-      <div class="tb-actions" style="display:flex;align-items:center;gap:6px">
+      <div class="tb-actions">
         <a href="/perf" target="_blank" rel="noopener" class="logout-btn tb-perf-link" title="Analyse de performance des pages publiques (PageSpeed Insights)">📈 Perf</a>
-        <button id="theme-toggle-btn" onclick="toggleTheme()" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px" title="Mode sombre / clair">🌙</button>
-        <button onclick="$('shortcuts-modal').classList.add('open')" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;font-weight:700" title="Raccourcis clavier (?)">?</button>
+        <button id="theme-toggle-btn" class="tb-icon-btn" onclick="toggleTheme()" title="Mode sombre / clair" aria-label="Basculer le mode sombre / clair">🌙</button>
+        <button class="tb-icon-btn tb-kbd-btn" onclick="$('shortcuts-modal').classList.add('open')" title="Raccourcis clavier (?)" aria-label="Raccourcis clavier">?</button>
         <button class="logout-btn" onclick="doLogout()">Déconnexion</button>
       </div>
     </div>
-    <div class="tb-nav">
+    <nav class="tb-nav" aria-label="Sections du back-office">
       <button class="nb on" onclick="showTab('dash')">Dashboard</button>
       <button class="nb" onclick="showTab('demandes')">📥 Demandes <span id="dem-badge" class="dem-badge" hidden></span></button>
       <button class="nb" onclick="newDoc()">+ Nouveau</button>
@@ -66,7 +66,7 @@
       <button class="nb" onclick="showTab('codage')">🔧 Options codage</button>
       <button class="nb" onclick="showTab('mail')">✉️ Mail</button>
       <button class="nb" onclick="showTab('envoyes')">📤 Envoyés</button>
-    </div>
+    </nav>
   </div>
   <!-- Barre statut sync Firebase -->
   <div class="sync-bar" id="sync-bar">
@@ -1428,7 +1428,7 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=20261202"></script>
+<script src="/gestion.js?v=20261206"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {

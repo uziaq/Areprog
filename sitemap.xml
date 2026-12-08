@@ -1,213 +1,56 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 
-  <!-- ════════════════════════════════════════════════════
-       AREPROG — sitemap.xml
-       Mis à jour : octobre 2026
-       URLs propres (sans .html) — servies par Netlify
-  ════════════════════════════════════════════════════ -->
+  <!-- AREPROG — sitemap.xml (mis à jour le 2026-12-06, refonte V2).
+       URLs propres (sans .html), servies par Netlify via _redirects.
+       Uniquement les pages indexables : mentions légales, confidentialité et plan du site (noindex) en sont exclus.
+       lastmod = date de la dernière modification réelle du contenu. -->
 
-  <!-- Page d'accueil -->
-  <url>
-    <loc>https://areprog.fr/</loc>
-    <lastmod>2026-10-15</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>1.0</priority>
-  </url>
+  <!-- Accueil -->
+  <url><loc>https://areprog.fr/</loc><lastmod>2026-12-06</lastmod></url>
 
-  <!-- ── Pages services principales ──────────────────── -->
-  <url>
-    <loc>https://areprog.fr/reprogrammation/stage1</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation/conversion-e85</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation/stage2</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation/desactivation-egr</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation/desactivation-fap</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation/desactivation-adblue</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation/optimisation-consommation</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/diagnostic</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/diagnostic/vag</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/activation/carplay</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/diagnostic/bmw</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reparation/bcm2-audi</loc>
-    <lastmod>2026-12-03</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reparation/cas3-bmw-mini</loc>
-    <lastmod>2026-12-03</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation</loc>
-    <lastmod>2026-10-23</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation/boite-vitesse</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/reprogrammation/deblocage-calculateur</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/entretien/vidange-boite-automatique</loc>
-    <lastmod>2026-11-04</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
+  <!-- Reprogrammation -->
+  <url><loc>https://areprog.fr/reprogrammation</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/stage1</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/stage2</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/conversion-e85</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/optimisation-consommation</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/boite-vitesse</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/deblocage-calculateur</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/desactivation-egr</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/desactivation-fap</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reprogrammation/desactivation-adblue</loc><lastmod>2026-12-06</lastmod></url>
 
-  <!-- ── Pages informatives et conversion ─────────────── -->
-  <url>
-    <loc>https://areprog.fr/tarifs</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/guide-reprogrammation-moteur</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/faq</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/contact</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.70</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/rdv</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.70</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/simulateur</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.70</priority>
-  </url>
+  <!-- Diagnostic -->
+  <url><loc>https://areprog.fr/diagnostic</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/diagnostic/vag</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/diagnostic/bmw</loc><lastmod>2026-12-06</lastmod></url>
 
-  <url>
-    <loc>https://areprog.fr/about</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.55</priority>
-  </url>
+  <!-- Réparation -->
+  <url><loc>https://areprog.fr/reparation/bcm2-audi</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/reparation/cas3-bmw-mini</loc><lastmod>2026-12-06</lastmod></url>
 
-  <!-- ── Exclus intentionnellement ───────────────────────
-       boutique     → supprimée
-       confirmation → noindex (robots.txt Disallow)
-       produit      → noindex
-       404          → noindex
-       mentions-legales         → noindex dans le HTML (donc hors sitemap)
-       politique-confidentialite → noindex dans le HTML (donc hors sitemap)
-       sitemap-visuel, gestion, perf → noindex
-  ─────────────────────────────────────────────────────── -->
+  <!-- Entretien -->
+  <url><loc>https://areprog.fr/entretien/vidange-boite-automatique</loc><lastmod>2026-12-06</lastmod></url>
 
-  <url>
-    <loc>https://areprog.fr/blog</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/blog/reprogrammation-ou-boitier-additionnel</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/blog/conversion-e85-rentabilite</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/blog/voyant-moteur-allume</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/blog/fap-encrasse-symptomes-solutions</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://areprog.fr/blog/reprogrammation-assurance</loc>
-    <lastmod>2026-10-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
+  <!-- Activation -->
+  <url><loc>https://areprog.fr/activation/carplay</loc><lastmod>2026-12-06</lastmod></url>
+
+  <!-- Pages générales -->
+  <url><loc>https://areprog.fr/tarifs</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/simulateur</loc><lastmod>2026-10-09</lastmod></url>
+  <url><loc>https://areprog.fr/guide-reprogrammation-moteur</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/faq</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/about</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/contact</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/rdv</loc><lastmod>2026-12-06</lastmod></url>
+
+  <!-- Blog -->
+  <url><loc>https://areprog.fr/blog</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/blog/reprogrammation-ou-boitier-additionnel</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/blog/conversion-e85-rentabilite</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/blog/voyant-moteur-allume</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/blog/fap-encrasse-symptomes-solutions</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://areprog.fr/blog/reprogrammation-assurance</loc><lastmod>2026-12-06</lastmod></url>
+
 </urlset>

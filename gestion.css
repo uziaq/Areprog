@@ -1098,6 +1098,246 @@ select option{background:var(--bg2);color:var(--text)}
   .veh-box{padding:18px 14px}
 }
 
+/* ══════════════════════════════════════════════════════════════════════
+   V2 « L'atelier, pas l'interface » — couche visuelle du back-office
+   (2026-12-06). Purement présentationnelle : surcharge les règles
+   ci-dessus sans toucher au document imprimé (.d-*, .modal-inner,
+   .preview-body, .tpl-preview-doc restent inchangés, et la police /
+   taille / couleur de <body> ne bougent pas, car le clone PDF hérite
+   de <body>). Tokens repris de la direction artistique V2.
+   ══════════════════════════════════════════════════════════════════════ */
+:root{
+  --blue-700:#0a4a8f;--blue-900:#08305c;--blue-100:#dbe8f7;--blue-50:#eef4fb;
+  --line:#d4d8df;--line-strong:#8a939f;--btn-line:#c3c9d2;
+  --text2:#3a404b;--muted:#5b6470;
+  --amber:#8a5200;
+  --shadow-1:0 1px 2px rgba(17,20,24,.06),0 1px 1px rgba(17,20,24,.04);
+  --shadow-2:0 8px 24px -8px rgba(17,20,24,.14),0 2px 4px rgba(17,20,24,.05);
+  --shadow-3:0 24px 48px -16px rgba(17,20,24,.22);
+  --ring:0 0 0 3px rgba(13,91,175,.28);
+  --overlay:rgba(17,20,24,.62);
+  /* Ancien thème : on resserre les neutres pour passer AA */
+  --bg3:#f1f3f6;--bg4:#e6e9ee;
+  --border:#d4d8df;--border-blue:#d4d8df;
+  --text-dim:#3a404b;--text-muted:#5b6470;
+  --blue-dim:#0a4a8f;
+  --radius:6px;
+}
+html[data-theme="dark"]{
+  --blue-700:#2f72c4;--blue-900:#cfe2fb;--blue-100:rgba(59,142,239,.18);--blue-50:rgba(59,142,239,.1);
+  --line:rgba(255,255,255,.12);--line-strong:#6f7886;--btn-line:rgba(255,255,255,.18);
+  --text2:#c4cad3;--muted:#9aa3af;--text-muted:#9aa3af;
+  --border:rgba(255,255,255,.12);--border-blue:rgba(255,255,255,.14);
+  --shadow-1:none;--shadow-2:0 8px 24px -8px rgba(0,0,0,.5);--shadow-3:0 24px 48px -16px rgba(0,0,0,.6);
+  --overlay:rgba(0,0,0,.72);--amber:#d68a2c;
+}
+
+/* ── Focus visibles (clavier) ── */
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.fr input:focus,.fr select:focus,.fr textarea:focus,.line-row input:focus,.tpl-row input:focus,.tpl-row textarea:focus,
+.tpl-row select:focus,.login-box .lf input:focus,.carnet-search input:focus,.exp-row input:focus,.exp-row select:focus,
+.line-desc:focus,.line-ref:focus,.lf-remise-controls select:focus,.remg-input:focus{border-color:var(--blue);box-shadow:var(--ring)}
+.search-bar:focus-within{border-color:var(--blue);box-shadow:var(--ring)}
+
+/* ── Champs : fond blanc, bordure ≥ 3:1, placeholder distinct d'une valeur ── */
+.fr input,.fr select,.fr textarea,.line-row input,.lf-remise-controls select,.line-desc,.line-ref,
+.tpl-row input,.tpl-row textarea,.tpl-row select,.login-box .lf input,.carnet-search input,.exp-row input,.exp-row select,.remg-input{
+  background:var(--bg2);border-color:var(--line-strong);border-radius:4px;transition:border-color .15s,box-shadow .15s}
+.line-desc,.line-ref{border-color:var(--line);border-top:none}
+::placeholder{color:#8a939f;opacity:1;font-style:italic}
+html[data-theme="dark"] ::placeholder{color:#6f7886}
+.fr label,.tpl-row label,.login-box .lf label{color:var(--text2);letter-spacing:.08em}
+input[type=checkbox],input[type=radio]{accent-color:var(--blue)}
+
+/* ── Login ── */
+#login-screen{background:var(--bg)}
+.login-box{border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:8px;box-shadow:var(--shadow-3);max-width:calc(100vw - 32px)}
+.login-sub{color:var(--muted);letter-spacing:.14em}
+.login-box .lf input{min-height:46px;font-size:16px}
+.login-btn{border-radius:4px;min-height:48px;font-family:var(--fh);font-size:17px;letter-spacing:.06em;text-transform:uppercase}
+.login-btn:disabled{opacity:.7;cursor:progress}
+
+/* ── Barre du haut : 2 rangées sur desktop, tous les onglets visibles ── */
+.topbar{box-shadow:var(--shadow-1)}
+.tb-actions{display:flex;align-items:center;gap:6px}
+.tb-icon-btn{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;padding:0;
+  background:var(--bg2);border:1px solid var(--btn-line);border-radius:4px;color:var(--text2);font-size:15px;line-height:1;transition:border-color .15s,color .15s}
+.tb-icon-btn:hover{border-color:var(--blue);color:var(--blue)}
+.tb-kbd-btn{font-weight:700;font-family:var(--fh);font-size:16px}
+.logout-btn{border-color:var(--btn-line);border-radius:4px;color:var(--text2);text-decoration:none;display:inline-flex;align-items:center;gap:4px;min-height:34px}
+.tb-brand{letter-spacing:.12em}
+@media(min-width:769px){
+  .topbar{display:block;height:auto}
+  .topbar-row1{height:52px;padding:0 24px;border-bottom:1px solid var(--line)}
+  .tb-nav{height:auto;min-height:46px;padding:0 16px;flex-wrap:wrap;overflow:visible;align-items:stretch;gap:0}
+  .nb{position:relative;border-radius:0;padding:0 13px;min-height:46px;display:inline-flex;align-items:center;gap:5px;background:transparent}
+  .nb:hover{background:transparent;color:var(--blue)}
+  .nb.on{background:transparent;color:var(--blue);font-weight:600}
+  .nb.on::after{content:'';position:absolute;left:10px;right:10px;bottom:0;height:2px;background:var(--blue)}
+  .topbar .logout-btn{margin:0}
+}
+.nb{color:var(--text2)}
+
+/* ── Barre de synchro ── */
+.sync-bar{background:var(--bg);border-bottom:1px solid var(--line);color:var(--muted)}
+.sync-bar [style*="font-size:10px"]{color:var(--muted)!important}
+
+/* ── Mise en page ── */
+.main{padding:28px 32px 64px}
+.sh-title{font-size:26px;letter-spacing:.01em;text-transform:uppercase;font-weight:800}
+.card,.lines-wrap,.totaux-card,.chart-card,.agenda-cal,.agenda-today-card,.alert-card,.sc{
+  border-color:var(--line);border-radius:6px;box-shadow:var(--shadow-1)}
+.card-title{color:var(--text);font-size:15px;letter-spacing:.06em;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:16px}
+
+/* ── Tuiles chiffres (dashboard) ── */
+.stats-row{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.sc{position:relative;padding:18px 20px}
+.sc-label{font-family:var(--fh);font-weight:600;font-size:12px;letter-spacing:.14em;color:var(--muted)}
+.sc-val{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
+.sc-sub{color:var(--muted);font-size:12px}
+.sc-val.orange{color:var(--amber)}
+
+/* Actions rapides : boutons horizontaux, icône + libellé */
+#quick-actions>button{flex-direction:row!important;justify-content:center;gap:10px!important;min-height:56px;font-size:14px!important;font-weight:600}
+#quick-actions>button>span{font-size:20px!important}
+
+/* ── Boutons : primaire / secondaire / succès / danger cohérents ── */
+.btn-p,.btn-s,.btn-g,.btn-d{border-radius:4px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:36px;line-height:1.2;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.btn-p{background:var(--blue);border:1px solid var(--blue);box-shadow:var(--shadow-1)}
+.btn-p:hover{background:var(--blue-700);border-color:var(--blue-700)}
+.btn-s{background:var(--bg2);border:1px solid var(--btn-line);color:var(--text);box-shadow:var(--shadow-1)}
+.btn-s:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-50)}
+.btn-g{background:var(--green);border:1px solid var(--green);box-shadow:var(--shadow-1)}
+.btn-g:hover{background:#08613f;border-color:#08613f}
+.btn-d{border-color:var(--btn-line);color:var(--text2)}
+.btn-d:hover{border-color:var(--red);color:var(--red);background:rgba(194,47,47,.06)}
+.btn-sm{min-height:30px}
+.btn-p:disabled,.btn-s:disabled,.btn-g:disabled,.btn-d:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.btn-p:active,.btn-s:active,.btn-g:active,.btn-d:active{transform:translateY(1px)}
+.add-line,.cat-add-item,.cat-add-group,.veh-add-btn,.veh-upload{border-color:var(--line-strong);border-radius:4px}
+
+/* ── Tableaux : en-têtes collants, zébrage léger, chiffres tabulaires ── */
+.dt{background:var(--bg2);border:1px solid var(--line);border-radius:6px;border-collapse:separate;border-spacing:0;box-shadow:var(--shadow-1)}
+.dt th{background:var(--bg2);color:var(--muted);font-family:var(--fh);font-weight:600;font-size:12px;letter-spacing:.12em;border-bottom:1px solid var(--line-strong)}
+/* En-têtes collants uniquement pour les listes de la page (pas dans les modales, qui ont leur propre défilement) */
+#dash-list .dt th,#liste-body .dt th{position:sticky;top:var(--tb-h,98px);z-index:5}
+.dt th:first-child{border-top-left-radius:6px}.dt th:last-child{border-top-right-radius:6px}
+.dt td{border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:var(--blue-50)}
+.doc-num{color:var(--text2)}
+
+/* ── Badges : couleurs du système, plus de bleus / violets hérités ── */
+.badge{border-radius:3px;padding:3px 8px;font-size:11px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.b-devis{background:#fbf0dc;color:#7a4800}
+.b-facture{background:var(--blue-100);color:var(--blue-900)}
+.b-ordre{background:#f6e5d8;color:#8a3a06}
+.b-paye{background:var(--green);color:#fff}
+.b-annule{background:#f7e1e1;color:#9a2222;text-decoration:line-through}
+.b-acompte{background:#e3f1ea;color:#09603f}
+.b-cree{background:var(--bg4);color:var(--text2)}
+.b-envoye{background:var(--blue-50);color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue-100)}
+.b-accepte{background:#e3f1ea;color:#09603f;box-shadow:inset 0 0 0 1px #bfe0cf}
+html[data-theme="dark"] .b-devis{background:rgba(214,138,44,.18);color:#f0b766}
+html[data-theme="dark"] .b-facture,html[data-theme="dark"] .b-envoye{background:rgba(59,142,239,.18);color:#9cc6f7;box-shadow:none}
+html[data-theme="dark"] .b-ordre{background:rgba(234,88,12,.18);color:#f5a36b}
+html[data-theme="dark"] .b-annule{background:rgba(229,84,79,.16);color:#f19a97}
+html[data-theme="dark"] .b-acompte,html[data-theme="dark"] .b-accepte{background:rgba(47,179,124,.16);color:#7fdcb2;box-shadow:none}
+.badge-decl,.badge-non-decl,.vst,.push-badge,.sync-badge{border-radius:3px}
+.vst-en_stock{background:var(--blue-100);color:var(--blue-900)}
+
+/* ── Filtres ── */
+.filter-chip{border-radius:3px;background:var(--bg2);border-color:var(--btn-line);color:var(--text2);min-height:30px;font-size:12px}
+.filter-chip.active{background:var(--blue-50);border-color:var(--blue);color:var(--blue)}
+
+/* ── États vides ── */
+.empty{border:1px dashed var(--line-strong);border-radius:6px;background:var(--bg2);color:var(--muted);padding:48px 20px}
+.empty-icon{opacity:.8}
+.carnet-empty,.parc-empty{color:var(--muted)}
+
+/* ── Recherche ── */
+.search-bar{background:var(--bg2);border-color:var(--line-strong);border-radius:6px;box-shadow:var(--shadow-1)}
+.search-result-item{border-color:var(--line);border-radius:6px}
+.search-result-item:hover{border-color:var(--blue);background:var(--blue-50)}
+
+/* ── Agenda : événements lisibles sur fond clair ── */
+html:not([data-theme="dark"]) .cal-event.rdv{background:var(--blue-100);color:var(--blue-900)}
+html:not([data-theme="dark"]) .cal-event.relance{background:#fbf0dc;color:#6b3f00}
+html:not([data-theme="dark"]) .cal-event.impaye{background:#f7e1e1;color:#8f1f1f}
+html:not([data-theme="dark"]) .cal-event.perso{background:#ece7f5;color:#4b2a7a}
+.cal-cell{border-color:var(--line)}
+.cal-cell.today{background:var(--blue-50)}
+.cal-cell.selected{background:var(--blue-50);outline:2px solid var(--blue);outline-offset:-2px}
+.cal-cell.other-month .cal-day-num{opacity:.6}
+.rdv-item{border-radius:4px}
+.rdv-item.perso{border-left-color:#6b45a8}
+html:not([data-theme="dark"]) .rdv-confirm-btn.copied{color:#09603f}
+.cal-nav-btn{background:var(--bg2);border-color:var(--btn-line);border-radius:4px}
+
+/* ── Carnet / catalogue / parc ── */
+.carnet-card{background:var(--bg2);border-color:var(--line);border-radius:6px;box-shadow:var(--shadow-1)}
+.carnet-card:hover{background:var(--blue-50);border-color:var(--blue)}
+.cat-group{background:var(--bg2);border-color:var(--line);border-radius:6px}
+.cat-group-head{background:var(--bg3)}
+.cat-item:hover{background:var(--blue-50)}
+.cat-group-head:focus-within .cat-group-actions,.cat-item:focus-within .cat-item-actions{opacity:1}
+.veh-card{border-color:var(--line);border-radius:6px;box-shadow:var(--shadow-1)}
+.veh-card:hover{box-shadow:var(--shadow-2)}
+
+/* ── Modales : voile plus doux, boîtes cohérentes ── */
+#modal,.shortcuts-modal,.client-history-modal,.rdv-modal,.cat-modal,.carnet-modal,.olsx-modal,.veh-modal,.tpl-modal{background:var(--overlay)}
+.shortcuts-box,.client-history-box,.rdv-box,.cat-box,.carnet-box,.olsx-box,.veh-box,.tpl-panel{border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow-3)}
+.modal-toolbar{border-color:var(--line);border-radius:8px;box-shadow:var(--shadow-2)}
+.rdv-box-title,.cat-box-title,.carnet-box-title,.veh-box-title{text-transform:uppercase;letter-spacing:.02em}
+.notif-banner{border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:6px;box-shadow:var(--shadow-3)}
+.status-dropdown,.ac-drop{box-shadow:var(--shadow-2);border-radius:4px}
+.ac-drop{background:var(--bg2)}
+.ac-item:hover,.ac-item.active{background:var(--blue-50)}
+
+/* ── Mobile : cibles ≥ 44 px, champs ≥ 16 px (pas de zoom iOS) ── */
+@media(max-width:768px){
+  .topbar-row1{padding:8px 12px}
+  .tb-actions{gap:6px}
+  .tb-icon-btn,.tb-actions .logout-btn{min-height:44px;height:44px}
+  .tb-icon-btn{width:44px}
+  .tb-perf-link{display:none}
+  .tb-nav{padding:0 6px;gap:0;
+    /* indice visuel : la barre d'onglets défile horizontalement */
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+  .nb{min-height:46px;padding:0 12px;font-size:14px;border-radius:0;position:relative;background:transparent}
+  .nb.on{background:transparent;color:var(--blue);font-weight:600}
+  .nb.on::after{content:'';position:absolute;left:8px;right:8px;bottom:0;height:2px;background:var(--blue)}
+  .main{padding:14px 12px 48px}
+  .sh-title{font-size:22px}
+  .sc-val{font-size:26px}
+  .stats-row{grid-template-columns:1fr 1fr}
+  .stats-row .sc:last-child:nth-child(odd){grid-column:1/-1}
+  #quick-actions>button{min-height:52px}
+  .btn-p,.btn-s,.btn-g,.btn-d,.btn-sm,.filter-chip,.cal-nav-btn,.logout-btn,.add-line,.cat-add-item,.cat-add-group,.veh-add-btn,.veh-upload,.dispo-day-btn,.dispo-hour-chip,.rdv-confirm-btn,.status-opt{min-height:44px}
+  .sh-actions button,.act-cell button{min-height:44px;font-size:13px!important}
+  .rm-line,.cat-icon-btn,.exp-del,.carnet-card-del,.notif-close,.rdv-del,.rdv-doc-x{min-width:44px;min-height:44px}
+  .cal-nav-btn{width:44px;height:44px}
+  .line-row{grid-template-columns:48px 1fr 44px 44px}
+  .rm-line{width:44px;height:44px}
+  input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea{font-size:16px!important}
+  .search-bar input{font-size:16px}
+  .dt{background:transparent;border:none;box-shadow:none}
+  .dt tbody tr{box-shadow:var(--shadow-1);border-color:var(--line)}
+  .dt tbody tr:hover td{background:transparent}
+  /* Formulaire devis/facture : Imprimer et Enregistrer restent à portée de pouce */
+  #t-form{padding-bottom:76px}
+  #t-form .sh-actions .btn-p,#t-form .sh-actions .btn-g{position:fixed;bottom:0;z-index:90;width:50%;min-height:60px;margin:0;
+    border-radius:0;font-size:15px!important;font-weight:700;padding:8px 10px calc(8px + env(safe-area-inset-bottom))!important;box-shadow:0 -6px 16px -8px rgba(17,20,24,.25)}
+  #t-form .sh-actions{flex-wrap:wrap;overflow:visible}
+  #t-form .sh-actions button{flex:1 1 auto}
+  #t-form .sh-actions .btn-p{left:0}
+  #t-form .sh-actions .btn-g{right:0}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+
 @media print{
   @page{margin:0}
   body,html{background:#fff!important}

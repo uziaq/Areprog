@@ -1,12 +1,16 @@
 /* ═══════════════════════════════════════════
- AREPROG — WhatsApp Floating Widget
- Injecter via <script src="whatsapp-widget.js"></script>
+ AREPROG — WhatsApp Floating Widget (desktop ≥ 1024 px)
+ En dessous, la barre d'action mobile de nav.js (Appeler / WhatsApp / Devis)
+ remplace la bulle. Message pré-rempli selon la page (window.AREPROG.waUrl).
  ═══════════════════════════════════════════ */
 
 (function() {
  const WA_NUMBER = '33667924630';
- const WA_MSG = encodeURIComponent('Bonjour AREPROG ! Je souhaite un devis pour la reprogrammation de mon véhicule. ');
- const WA_URL = `https://wa.me/${WA_NUMBER}?text=${WA_MSG}`;
+ const WA_MSG = encodeURIComponent('Bonjour AREPROG, je souhaite un renseignement / un devis pour mon véhicule : ');
+ // nav.js (chargé avant) fournit un message contextuel selon la page.
+ const WA_URL = (window.AREPROG && typeof window.AREPROG.waUrl === 'function')
+   ? window.AREPROG.waUrl()
+   : `https://wa.me/${WA_NUMBER}?text=${WA_MSG}`;
 
  // CSS
  const style = document.createElement('style');
@@ -24,8 +28,8 @@
 
  /* Bubble tooltip */
  #wa-bubble {
- background: #1c1e20;
- border: 1px solid #2f3336;
+ background: #111418;
+ border: 1px solid #262b33;
  padding: .9rem 1.2rem;
  max-width: 220px;
  font-family: 'Barlow', sans-serif;
@@ -38,21 +42,21 @@
  box-shadow: 0 8px 32px rgba(0,0,0,.4);
  }
  #wa-bubble.visible { display: block; }
- #wa-bubble strong { color: #25D366; font-weight: 600; }
+ #wa-bubble strong { color: #3ddc97; font-weight: 600; }
  #wa-bubble::after {
  content: '';
  position: absolute;
  bottom: -6px; right: 1.4rem;
  width: 10px; height: 10px;
- background: #1c1e20;
- border-right: 1px solid #2f3336;
- border-bottom: 1px solid #2f3336;
+ background: #111418;
+ border-right: 1px solid #262b33;
+ border-bottom: 1px solid #262b33;
  transform: rotate(45deg);
  }
  #wa-close {
  position: absolute; top: .4rem; right: .5rem;
- background: none; border: none; color: #565a60;
- cursor: pointer; font-size: .85rem; padding: .1rem .3rem;
+ background: none; border: none; color: #9aa3af;
+ cursor: pointer; font-size: 1rem; padding: .2rem .45rem;
  line-height: 1;
  }
  #wa-close:hover { color: #e8eaed; }
@@ -100,13 +104,9 @@
  /* Don't show on contact page (already has WA button) */
  body[data-page="contact"] #wa-widget { display: none; }
 
- @media (max-width: 768px) {
- /* Laisser la barre d'appel fixe libre en bas d'écran… */
- #wa-widget { bottom: 4.2rem; right: 1.2rem; transition: bottom .25s ease; }
- /* …et récupérer la place dès qu'elle se masque au défilement.
-    La classe est posée sur <html> par nav.js. */
- html.callbar-hidden #wa-widget { bottom: 1.2rem; }
- #wa-bubble { display: none !important; }
+ /* Sous 1024 px : la barre d'action mobile (nav.js) porte déjà WhatsApp. */
+ @media (max-width: 1023px) {
+ #wa-widget { display: none !important; }
  }
  `;
  document.head.appendChild(style);

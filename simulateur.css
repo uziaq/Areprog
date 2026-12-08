@@ -557,6 +557,25 @@
 }
 .sc-row input:focus { border-color: var(--blue); }
 .sc-row input.error { border-color: var(--red); }
+/* Champs étiquetés (véhicule + e-mail) — 20261206 */
+.sc-row + .sc-row { margin-top: .8rem; }
+.sc-field { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: .3rem; text-align: left; }
+.sc-field-annee { flex: 0 1 190px; }
+.sc-field label {
+  font-family: var(--font-display, 'Barlow Condensed'), sans-serif;
+  font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+}
+.sc-field label.vp-autre-label { text-transform: none; letter-spacing: 0; font-family: var(--font-body), sans-serif; font-weight: 400; }
+.sc-field input, .sc-field select {
+  flex: 0 0 auto; width: 100%; min-height: 48px;
+  background-color: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+  color: var(--text); font-family: var(--font-body), sans-serif;
+  font-size: .95rem; padding: .85rem 1rem; transition: border-color .2s;
+}
+.sc-field input:focus, .sc-field select:focus { border-color: var(--blue); outline: none; }
+.sc-row button { align-self: flex-end; min-height: 48px; }
+.sc-suite { margin-top: .8rem; font-size: .9rem; color: var(--text2); }
+.sc-suite a { color: var(--blue); font-weight: 600; }
 .sc-row button {
   flex: 0 0 auto; cursor: pointer; border: none; border-radius: 4px;
   background: var(--blue); color: #fff;
@@ -664,7 +683,11 @@
   /* En colonne, `flex: 1 1 220px` ferait grandir les champs en hauteur. */
   .sc-row { flex-direction: column; }
   .sc-row input,
+  .sc-row select,
+  .sc-row .sc-field,
   .sc-row button { flex: 0 0 auto; width: 100%; }
+  /* 16 px minimum : sinon Safari iOS zoome au focus. */
+  .sc-row input, .sc-row select { font-size: 16px; }
 
   .sim-header::after {
     display: none;
