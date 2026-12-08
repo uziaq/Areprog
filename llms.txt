@@ -16,7 +16,7 @@ Points clés :
 - [Conversion E85](https://areprog.fr/reprogrammation/conversion-e85) : passage au bioéthanol E85 par reprogrammation du calculateur.
 - [Optimisation consommation](https://areprog.fr/reprogrammation/optimisation-consommation) : cartographie orientée économie de carburant.
 - [Reprogrammation boîte de vitesses](https://areprog.fr/reprogrammation/boite-vitesse) : reprogrammation du calculateur de boîte automatique (TCU).
-- [Déblocage calculateur](https://areprog.fr/reprogrammation/deblocage-calculateur) : déblocage de calculateurs verrouillés, en atelier ou par envoi postal depuis toute la France.
+- [Déblocage calculateur](https://areprog.fr/reprogrammation/deblocage-calculateur) : déblocage de calculateurs Bosch MG1, MD1 et MDG1 verrouillés (Korhex + Flex Magic Motorsport), par envoi postal depuis toute la France ou en dépôt à l'atelier. Compatibilité confirmée sous 24 h ouvrées avant envoi ; calculateur réexpédié en Chronopost dans les 2 h suivant sa réception à l'atelier (aux jours et heures d'ouverture, acheminement postal en sus). Dès 249 € TTC, retour offert.
 
 ## Diagnostic
 
@@ -55,6 +55,9 @@ Points clés :
 - [Voyant moteur allumé](https://areprog.fr/blog/voyant-moteur-allume)
 - [FAP encrassé : symptômes et solutions](https://areprog.fr/blog/fap-encrasse-symptomes-solutions)
 - [Reprogrammation et assurance](https://areprog.fr/blog/reprogrammation-assurance)
+- [Calculateur verrouillé : pourquoi et comment le débloquer](https://areprog.fr/blog/calculateur-verrouille-debloquer)
+- [Envoyer son calculateur par la poste](https://areprog.fr/blog/envoyer-calculateur-par-la-poste)
+- [Bosch MG1 et MD1 : ce qu'il faut savoir](https://areprog.fr/blog/bosch-mg1-md1-deblocage)
 
 ## Mentions légales
 

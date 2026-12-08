@@ -35,6 +35,31 @@
 
 .deb-dossier { font-family: var(--font-mono); font-weight: 700; font-size: 1.3rem; color: var(--blue); letter-spacing: .05em; }
 
+/* Hero : précision sur le délai de 2 h (affichée une fois, discrète mais lisible) */
+.deb-delay-note { margin-top: 1rem; max-width: 620px; font-size: .8rem; line-height: 1.5; color: var(--muted2, #5f6873); }
+
+/* Encadrés « signes » / « gagner du temps » */
+.deb-signs { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 1.6rem 1.6rem 1.3rem; }
+.deb-signs__title { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; line-height: 1.2; color: var(--text); margin-bottom: .8rem; }
+.deb-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.deb-list li { position: relative; padding-left: 1.3rem; font-size: .92rem; line-height: 1.6; color: var(--text2); }
+.deb-list li::before { content: ''; position: absolute; left: 0; top: .6em; width: .5rem; height: .5rem; border-radius: 50%; background: var(--accent); }
+.deb-signs__foot { margin: 1rem 0 0 !important; font-size: .85rem !important; color: var(--muted) !important; }
+
+/* Tableau des délais */
+.deb-table { width: 100%; border-collapse: collapse; margin-top: .5rem; background: var(--surface); border: 1px solid var(--border); font-size: .9rem; }
+.deb-table th, .deb-table td { padding: .75rem 1rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; line-height: 1.5; }
+.deb-table thead th { background: var(--surface2); font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: .85rem; color: var(--text); }
+.deb-table tbody th { font-weight: 600; color: var(--text); width: 45%; }
+.deb-table td { color: var(--text2); }
+
+/* Après le déblocage */
+.deb-after { margin-top: 2rem; max-width: 860px; }
+.deb-after__title { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; color: var(--text); margin-bottom: .5rem; }
+.deb-after p { color: var(--text2); line-height: 1.7; }
+
+.deb-form-intro { margin-top: 1rem; max-width: 760px; color: var(--text2); line-height: 1.65; }
+
 @media (max-width: 1024px) {
   .ecu-groups { grid-template-columns: 1fr 1fr; }
   .deb-form-grid { grid-template-columns: 1fr; }
@@ -45,4 +70,6 @@
 }
 @media (max-width: 600px) {
   .ecu-groups, .mode-choice { grid-template-columns: 1fr; }
+  .deb-table tbody th { width: auto; }
+  .deb-signs { padding: 1.2rem 1.1rem 1rem; }
 }
