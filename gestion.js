@@ -1828,6 +1828,8 @@ function saveDoc() {
       if ($('t-carnet') && $('t-carnet').classList.contains('on')) renderCarnet();
     }
   }
+  // Libellé du sous-onglet (« Document ouvert » une fois le document enregistré) — affichage seulement.
+  try { if (typeof syncNav === 'function') syncNav(); } catch(e) {}
   alert('Document enregistré ✓');
 }
 
