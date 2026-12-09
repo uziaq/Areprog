@@ -102,6 +102,30 @@ function formatDateFr(d) {
   return `${day}/${m}/${y}`;
 }
 
+// Champs saisis par l'internaute et repris dans un mail envoyé à une adresse
+// qu'il a lui-même saisie : on retire URL, noms de domaine et caractères
+// inhabituels, et on borne la longueur, pour que ces mails ne puissent pas
+// servir de relais de spam (un « www.site.tld » deviendrait cliquable).
+const RE_URL = /(?:https?:\/\/|www\.)\S*|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:[a-z]{2,})(?![\p{L}\p{N}])/giu;
+function propre(s, maxLen) {
+  return String(s == null ? '' : s)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(RE_URL, '')
+    .replace(/[^\p{L}\p{N} .,'’()\/+\-−%#!&]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen || 60);
+}
+
+// Pas plus de MAIL_CLIENT_MAX mails client par adresse destinataire et par
+// 24 h (en plus de la limite par IP), via le même limiteur Firestore.
+const MAIL_CLIENT_MAX = 3;
+async function mailClientAutorise(db, email, bucket) {
+  const faux = { headers: { 'x-nf-client-connection-ip': 'mail:' + String(email || '').toLowerCase() } };
+  const rl = await checkRateLimit(db, faux, bucket, { max: MAIL_CLIENT_MAX, windowMs: 24 * 3600 * 1000 });
+  return !rl.limited;
+}
+
 async function envoyerEmail(to, subject, html) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -129,6 +153,7 @@ function recapHtml(rdv) {
     + l('Téléphone', rdv.clientTel)
     + l('E-mail', rdv.clientEmail)
     + l('Véhicule', vehicule)
+    + l('Carburant', rdv.vehicle?.fuel)
     + l('Motorisation', rdv.vehicle?.engine)
     + l('Immat.', rdv.vehicle?.plate)
     + l('Prestations', (rdv.prestations || []).join(', '))
@@ -236,6 +261,7 @@ exports.handler = async (event) => {
       engine: texte(v.engine, MAX.moyen),
       km:     texte(v.km, 15),
       plate:  texte(v.plate, 15),
+      fuel:   texte(v.fuel, 20),
     },
     prestations: Array.isArray(body.prestations)
       ? body.prestations.slice(0, 20).map(p => texte(p, MAX.court)).filter(Boolean)
@@ -292,6 +318,7 @@ exports.handler = async (event) => {
       lieu: 'Atelier AREPROG — Biarritz',
       notes: [
         vehicule && `Véhicule : ${vehicule}${rdv.vehicle.year ? ' (' + rdv.vehicle.year + ')' : ''}`,
+        rdv.vehicle.fuel && `Carburant : ${rdv.vehicle.fuel}`,
         rdv.vehicle.engine && `Motorisation : ${rdv.vehicle.engine}`,
         rdv.vehicle.km && `Kilométrage : ${rdv.vehicle.km}`,
         rdv.vehicle.plate && `Immat. : ${rdv.vehicle.plate.toUpperCase()}`,
@@ -317,12 +344,31 @@ exports.handler = async (event) => {
 
     if (rdv.clientEmail) {
       try {
+        if (!(await mailClientAutorise(admin.firestore(), rdv.clientEmail, 'rdv-mail'))) {
+          throw new Error('limite par destinataire atteinte');
+        }
+        // Copie filtrée pour le mail client : champs libres nettoyés (URL,
+        // domaines, caractères inhabituels), message libre non repris.
+        const vc = rdv.vehicle;
+        const rdvClient = {
+          date: rdv.date,
+          heure: rdv.heure,
+          clientNom: propre(rdv.clientNom, 60),
+          clientTel: propre(rdv.clientTel, 30),
+          clientEmail: rdv.clientEmail,
+          vehicle: {
+            brand: propre(vc.brand, 40), model: propre(vc.model, 60), year: propre(vc.year, 10),
+            engine: propre(vc.engine, 60), plate: propre(vc.plate, 15), fuel: propre(vc.fuel, 20),
+          },
+          prestations: rdv.prestations.map(p => propre(p, 80)).filter(Boolean).slice(0, 10),
+          message: '',
+        };
         await envoyerEmail(
           rdv.clientEmail,
           `Votre demande de RDV AREPROG — ${formatDateFr(rdv.date)} à ${rdv.heure}`,
-          '<p style="font-family:sans-serif;font-size:14px">Bonjour ' + escape(rdv.clientNom) + ',</p>'
+          '<p style="font-family:sans-serif;font-size:14px">Bonjour ' + escape(rdvClient.clientNom) + ',</p>'
           + '<p style="font-family:sans-serif;font-size:14px">Votre demande de rendez-vous a bien été reçue. Nous vous la confirmons rapidement par téléphone ou WhatsApp.</p>'
-          + recapHtml(rdv)
+          + recapHtml(rdvClient)
           + '<p style="font-family:sans-serif;font-size:13px;color:#666;margin-top:16px">Une question avant votre RDV ? Appelez le 06 67 92 46 30.</p>'
         );
       } catch (e) {

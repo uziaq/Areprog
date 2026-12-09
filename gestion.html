@@ -23,7 +23,7 @@
 <script src="codages-data.js?v=20260824"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=20261202"/>
+<link rel="stylesheet" href="/gestion.css?v=20261208"/>
 </head>
 <body>
 
@@ -41,33 +41,100 @@
 
 <!-- APP -->
 <div id="app">
+  <!-- Icônes de navigation (trait 1,5 px, currentColor) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.5 13.5h4.25l1.5 2.5h5.5l1.5-2.5h4.25"/><path d="M5.6 5.5h12.8l2.1 8v4.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5v-4.5z"/></symbol>
+      <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5.2 5.2l-8.6 8.6a2.1 2.1 0 0 1-3-3l8.6-8.6a4 4 0 0 1-2.2-2.2z"/><path d="M14.7 6.3 17.5 3.5a4 4 0 0 1 3 3l-2.8 2.8"/></symbol>
+      <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-2.5-1.5-2 1.5-1.5-1.5-1.5 1.5-2-1.5L6 20.5z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="m4 7 8 6 8-6"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="1.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h1.5M6 14h1.5M10 14h4.5M17 14h1"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9.5 20.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5h4.5"/><path d="M16 16.5 20.5 12 16 7.5M20.5 12h-11"/></symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.2 17.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13.5 4-4.5"/><circle cx="12" cy="13.5" r="1.2"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="1.5"/><path d="M2.5 10h19M6 15h4"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5l-4-6.5-6.5-4z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-4.9"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M13.5 3.5v5h5"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+      <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16.5V12l2-5h12l2 5v4.5"/><path d="M3.5 12h17v4.5h-17zM6.5 19v-2.5M17.5 19v-2.5"/><path d="M7 14.2h.01M17 14.2h.01"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    </defs>
+  </svg>
+
   <div class="topbar">
     <div class="topbar-row1">
       <div class="tb-brand">ARE<span>PROG</span></div>
-      <div class="tb-actions" style="display:flex;align-items:center;gap:6px">
-        <a href="/perf" target="_blank" rel="noopener" class="logout-btn tb-perf-link" title="Analyse de performance des pages publiques (PageSpeed Insights)">📈 Perf</a>
-        <button id="theme-toggle-btn" onclick="toggleTheme()" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px" title="Mode sombre / clair">🌙</button>
-        <button onclick="$('shortcuts-modal').classList.add('open')" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;font-weight:700" title="Raccourcis clavier (?)">?</button>
-        <button class="logout-btn" onclick="doLogout()">Déconnexion</button>
+      <!-- Rubriques (desktop) — sur mobile : barre d'onglets en bas (#bottom-nav) -->
+      <nav class="tb-rubs" aria-label="Rubriques du back-office">
+        <button class="nr" data-rubric="traiter" onclick="showRubrique('traiter')"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg><span>À traiter</span><span class="nav-badge" data-badge="traiter" hidden></span></button>
+        <button class="nr" data-rubric="atelier" onclick="showRubrique('atelier')"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg><span>Atelier</span></button>
+        <button class="nr" data-rubric="ventes" onclick="showRubrique('ventes')"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg><span>Ventes</span></button>
+        <button class="nr" data-rubric="comm" onclick="showRubrique('comm')"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>Communication</span></button>
+        <button class="nr" data-rubric="reglages" onclick="showRubrique('reglages')"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>Réglages</span></button>
+      </nav>
+      <div class="tb-right">
+        <button type="button" class="tb-search" onclick="openQuickSearch()" aria-label="Rechercher (Ctrl+K)" aria-haspopup="dialog" title="Recherche rapide (Ctrl+K)">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="tb-search-txt">Rechercher…</span><kbd class="tb-search-kbd" id="tb-search-kbd">Ctrl K</kbd>
+        </button>
+        <button type="button" class="btn-p tb-new" onclick="newDoc()" title="Nouveau document (N)"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Nouveau</span></button>
+        <div class="tb-actions">
+          <a href="/perf" target="_blank" rel="noopener" class="tb-icon-btn tb-perf-link" title="Analyse de performance des pages publiques (PageSpeed Insights)" aria-label="Analyse de performance (nouvel onglet)"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg></a>
+          <button id="theme-toggle-btn" class="tb-icon-btn" onclick="toggleTheme()" title="Mode sombre / clair" aria-label="Basculer le mode sombre / clair"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></button>
+          <button class="tb-icon-btn tb-kbd-btn" onclick="$('shortcuts-modal').classList.add('open')" title="Raccourcis clavier (?)" aria-label="Raccourcis clavier"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
+          <button class="tb-icon-btn tb-logout" onclick="doLogout()" title="Déconnexion" aria-label="Déconnexion"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg></button>
+        </div>
       </div>
     </div>
-    <div class="tb-nav">
-      <button class="nb on" onclick="showTab('dash')">Dashboard</button>
-      <button class="nb" onclick="showTab('demandes')">📥 Demandes <span id="dem-badge" class="dem-badge" hidden></span></button>
-      <button class="nb" onclick="newDoc()">+ Nouveau</button>
-      <button class="nb" onclick="showTab('liste')">Documents</button>
-      <button class="nb" onclick="showTab('carnet')">👥 Clients</button>
-      <button class="nb" onclick="showTab('template')">🎨 Template</button>
-      <button class="nb" onclick="showTab('services')">⚙️ Catalogue</button>
-      <button class="nb" onclick="showTab('agenda')">📅 Agenda</button>
-      <button class="nb" onclick="showTab('parc')">🚗 Parc auto</button>
-      <button class="nb" onclick="showTab('stats')">📊 Stats</button>
-      <button class="nb" onclick="showTab('search')">🔍 Recherche</button>
-      <button class="nb" onclick="showTab('codage')">🔧 Options codage</button>
-      <button class="nb" onclick="showTab('mail')">✉️ Mail</button>
-      <button class="nb" onclick="showTab('envoyes')">📤 Envoyés</button>
-    </div>
+    <!-- Sous-onglets : chaque bouton porte data-tab (id d'onglet de TABS) et,
+         pour les vues filtrées de la Liste, data-view. showTab() → syncNav()
+         en déduit la rubrique et le sous-onglet actifs. -->
+    <nav class="tb-nav" aria-label="Sous-rubriques">
+      <div class="tb-sub" data-rubric="traiter" role="group" aria-label="À traiter">
+        <button class="nb" data-tab="today" onclick="navGo(this)">Aujourd'hui</button>
+        <button class="nb" data-tab="dash" onclick="navGo(this)">Tableau de bord</button>
+        <button class="nb" data-tab="demandes" onclick="navGo(this)">Demandes web <span id="dem-badge" class="dem-badge" hidden></span></button>
+        <button class="nb" data-tab="envois" onclick="navGo(this)">Envois à valider <span class="dem-badge" data-badge="envois" hidden></span></button>
+        <button class="nb" data-tab="liste" data-view="impayes" onclick="navGo(this)">Impayés <span class="dem-badge dem-badge-warn" data-badge="impayes" hidden></span></button>
+      </div>
+      <div class="tb-sub" data-rubric="atelier" role="group" aria-label="Atelier">
+        <button class="nb" data-tab="agenda" onclick="navGo(this)">Agenda</button>
+        <button class="nb" data-tab="carnet" onclick="navGo(this)">Clients</button>
+        <button class="nb" data-tab="parc" onclick="navGo(this)">Parc auto</button>
+      </div>
+      <div class="tb-sub" data-rubric="ventes" role="group" aria-label="Ventes">
+        <button class="nb" data-tab="liste" onclick="navGo(this)">Documents</button>
+        <button class="nb" data-tab="form" onclick="navGo(this)">Nouveau</button>
+        <button class="nb" data-tab="liste" data-view="encaissements" onclick="navGo(this)">Encaissements</button>
+      </div>
+      <div class="tb-sub" data-rubric="comm" role="group" aria-label="Communication">
+        <button class="nb" data-tab="mail" onclick="navGo(this)">Mail</button>
+        <button class="nb" data-tab="envoyes" onclick="navGo(this)">Envoyés</button>
+      </div>
+      <div class="tb-sub" data-rubric="reglages" role="group" aria-label="Réglages">
+        <button class="nb" data-tab="services" onclick="navGo(this)">Catalogue</button>
+        <button class="nb" data-tab="template" onclick="navGo(this)">Template</button>
+        <button class="nb" data-tab="codage" onclick="navGo(this)">Options codage</button>
+        <button class="nb" data-tab="stats" onclick="navGo(this)">Stats</button>
+      </div>
+    </nav>
   </div>
+  <!-- Mobile (< 768 px) : barre d'onglets fixe en bas -->
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Rubriques">
+    <button class="bn-item" data-rubric="traiter" onclick="showRubrique('traiter')"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg><span class="nav-badge" data-badge="traiter" hidden></span></span><span>À traiter</span></button>
+    <button class="bn-item" data-rubric="atelier" onclick="showRubrique('atelier')"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg></span><span>Atelier</span></button>
+    <button class="bn-new" onclick="newDoc()" aria-label="Nouveau document"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button class="bn-item" data-rubric="ventes" onclick="showRubrique('ventes')"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg></span><span>Ventes</span></button>
+    <button class="bn-item" data-rubric="plus" onclick="openMoreSheet()" aria-haspopup="dialog"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></span><span>Plus</span></button>
+  </nav>
+
   <!-- Barre statut sync Firebase -->
   <div class="sync-bar" id="sync-bar">
     <div class="sync-dot" id="sync-dot"></div>
@@ -78,8 +145,28 @@
 
   <div class="main">
 
+    <!-- AUJOURD'HUI (lecture seule : RDV du jour, demandes, impayés, envois à valider) -->
+    <div class="tc on" id="t-today">
+      <div class="sh">
+        <div>
+          <div class="sh-title">Aujourd'hui</div>
+          <div class="today-date" id="today-date"></div>
+        </div>
+      </div>
+      <div id="today-body"></div>
+    </div>
+
+    <!-- ENVOIS À VALIDER (docs ayant envoiPropose, préparés par Claude) -->
+    <div class="tc" id="t-envois">
+      <div class="sh">
+        <div class="sh-title">Envois à valider</div>
+      </div>
+      <p class="tab-intro">Envois préparés par Claude (connecteur MCP). Rien n'est parti : vérifiez le PDF et le message, puis cliquez sur Envoyer.</p>
+      <div id="envois-body"></div>
+    </div>
+
     <!-- DASHBOARD -->
-    <div class="tc on" id="t-dash">
+    <div class="tc" id="t-dash">
       <!-- Recherche rapide -->
       <div class="search-bar">
         <span class="search-icon">🔍</span>
@@ -1298,7 +1385,7 @@ Cordialement, AREPROG"></textarea>
     <div class="shortcut-row"><span class="shortcut-desc">Dashboard</span><div class="shortcut-keys"><span class="kbd">G</span><span class="kbd">D</span></div></div>
     <div class="shortcut-row"><span class="shortcut-desc">Mes documents</span><div class="shortcut-keys"><span class="kbd">G</span><span class="kbd">L</span></div></div>
     <div class="shortcut-row"><span class="shortcut-desc">Agenda</span><div class="shortcut-keys"><span class="kbd">G</span><span class="kbd">A</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Recherche</span><div class="shortcut-keys"><span class="kbd">Ctrl</span>+<span class="kbd">K</span></div></div>
+    <div class="shortcut-row"><span class="shortcut-desc">Recherche rapide</span><div class="shortcut-keys"><span class="kbd">Ctrl/⌘</span>+<span class="kbd">K</span></div></div>
     <div class="shortcut-row"><span class="shortcut-desc">Fermer / Annuler</span><div class="shortcut-keys"><span class="kbd">Echap</span></div></div>
     <div class="shortcut-row"><span class="shortcut-desc">Ce panneau</span><div class="shortcut-keys"><span class="kbd">?</span></div></div>
   </div>
@@ -1428,7 +1515,46 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=20261204"></script>
+<!-- MOBILE : feuille « Plus » (Communication, Réglages) -->
+<div class="more-sheet" id="more-sheet" hidden onclick="if(event.target===this)closeMoreSheet()">
+  <div class="more-box" role="dialog" aria-modal="true" aria-labelledby="more-title">
+    <div class="more-head">
+      <div class="more-title" id="more-title">Plus</div>
+      <button class="tb-icon-btn" onclick="closeMoreSheet()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="more-group">
+      <div class="more-group-title"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Communication</div>
+      <button class="ms-item" data-tab="mail" onclick="closeMoreSheet();navGo(this)">Mail</button>
+      <button class="ms-item" data-tab="envoyes" onclick="closeMoreSheet();navGo(this)">Envoyés</button>
+    </div>
+    <div class="more-group">
+      <div class="more-group-title"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Réglages</div>
+      <button class="ms-item" data-tab="services" onclick="closeMoreSheet();navGo(this)">Catalogue</button>
+      <button class="ms-item" data-tab="template" onclick="closeMoreSheet();navGo(this)">Template</button>
+      <button class="ms-item" data-tab="codage" onclick="closeMoreSheet();navGo(this)">Options codage</button>
+      <button class="ms-item" data-tab="stats" onclick="closeMoreSheet();navGo(this)">Stats</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECHERCHE RAPIDE (Ctrl/⌘+K) — réutilise la recherche globale -->
+<div class="qs-modal" id="qs-modal" hidden onclick="if(event.target===this)closeQuickSearch()">
+  <div class="qs-box" role="dialog" aria-modal="true" aria-label="Recherche rapide">
+    <div class="qs-head">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="qs-input" type="text" role="combobox" aria-expanded="true" aria-controls="qs-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"
+        placeholder="Client, véhicule, n° de document, montant… ou une rubrique" oninput="qsRender()"/>
+      <button class="qs-esc" onclick="closeQuickSearch()" aria-label="Fermer la recherche">Échap</button>
+    </div>
+    <div class="qs-list" id="qs-list" role="listbox" aria-label="Résultats"></div>
+    <div class="qs-foot">
+      <span class="qs-hint"><kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Entrée</kbd> ouvrir · <kbd>Échap</kbd> fermer</span>
+      <button class="qs-all" id="qs-all" onclick="qsVoirTout()">Voir tous les résultats <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<script src="/gestion.js?v=20261209"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {

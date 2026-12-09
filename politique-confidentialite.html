@@ -16,7 +16,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
-  <link rel="stylesheet" href="shared.css?v=20261023"/>
+  <link rel="stylesheet" href="shared.css?v=202612071"/>
   <style>
     .page-wrap { padding-top: var(--nav-h, 64px); }
     .policy-body {
@@ -50,7 +50,7 @@
       margin-bottom: .6rem;
     }
     .policy-body ul { padding-left: 1.4rem; margin-bottom: .8rem; }
-    .policy-body a { color: var(--blue); text-decoration: none; }
+    .policy-body a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
     .policy-body a:hover { text-decoration: underline; }
     .policy-table {
       width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem;
@@ -70,8 +70,8 @@
     }
     .badge-legal {
       display: inline-block;
-      background: rgba(33,150,243,.1); border: 1px solid rgba(33,150,243,.25);
-      color: var(--blue-light); font-size: .65rem; font-weight: 700;
+      background: rgba(13,91,175,.1); border: 1px solid rgba(13,91,175,.25);
+      color: var(--blue); font-size: .65rem; font-weight: 700;
       letter-spacing: .12em; text-transform: uppercase;
       padding: .2rem .6rem; border-radius: 3px; margin-bottom: 1.5rem;
     }
@@ -80,6 +80,8 @@
   <meta property="og:description" content="Politique de confidentialité AREPROG — traitement des données personnelles, droits RGPD, cookies. Reprogrammation moteur en atelier."/>
   <meta property="og:type" content="website"/>
   <meta property="og:url" content="https://areprog.fr/politique-confidentialite"/>
+  <meta property="og:site_name" content="AREPROG"/>
+  <meta property="og:locale" content="fr_FR"/>
   <meta property="og:image" content="https://areprog.fr/og-image.jpg"/>
   <meta property="og:image:width" content="1200"/>
   <meta property="og:image:height" content="630"/>
@@ -91,7 +93,7 @@
 <body data-page="mentions">
   <div id="nav-container"></div>
 
-  <div class="page-wrap">
+  <main class="page-wrap" id="contenu" tabindex="-1">
     <div class="policy-body">
       <div class="badge-legal">RGPD — Règlement UE 2016/679</div>
       <h1>Politique de<br>confidentialité</h1>
@@ -165,7 +167,7 @@
       <h2>Modifications</h2>
       <p>Cette politique peut être mise à jour à tout moment. La date de dernière mise à jour est indiquée ci-dessous.</p>
 
-      <p style="margin-top:3rem;font-size:.8rem;color:var(--muted2);">
+      <p style="margin-top:3rem;font-size:.8rem;color:var(--muted);">
         Dernière mise à jour : mars 2026
       </p>
 
@@ -174,10 +176,10 @@
         <a href="/contact" class="btn btn-outline">Nous contacter</a>
       </div>
     </div>
-  </div>
+  </main>
 
   <div id="footer-container"></div>
-  <script src="nav.js?v=20261204"></script>
-  <script src="whatsapp-widget.js?v=20261015"></script>
+  <script src="nav.js?v=20261209"></script>
+  <script src="whatsapp-widget.js?v=20261207"></script>
 </body>
 </html>

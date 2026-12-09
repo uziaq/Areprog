@@ -115,6 +115,30 @@ function emailValide(e) {
 }
 
 // ── Déblocage calculateur (Korhex/Flex) : envoi postal ou dépôt atelier ──
+// Champs saisis par l'internaute et repris dans un mail envoyé à une adresse
+// qu'il a lui-même saisie : on retire URL, noms de domaine et caractères
+// inhabituels, et on borne la longueur, pour que ces mails ne puissent pas
+// servir de relais de spam (un « www.site.tld » deviendrait cliquable).
+const RE_URL = /(?:https?:\/\/|www\.)\S*|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:[a-z]{2,})(?![\p{L}\p{N}])/giu;
+function propre(s, maxLen) {
+  return String(s == null ? '' : s)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(RE_URL, '')
+    .replace(/[^\p{L}\p{N} .,'’()\/+\-−%#!&]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen || 60);
+}
+
+// Pas plus de MAIL_CLIENT_MAX mails client par adresse destinataire et par
+// 24 h (en plus de la limite par IP), via le même limiteur Firestore.
+const MAIL_CLIENT_MAX = 3;
+async function mailClientAutorise(db, email, bucket) {
+  const faux = { headers: { 'x-nf-client-connection-ip': 'mail:' + String(email || '').toLowerCase() } };
+  const rl = await checkRateLimit(db, faux, bucket, { max: MAIL_CLIENT_MAX, windowMs: 24 * 3600 * 1000 });
+  return !rl.limited;
+}
+
 const MODES_DEBLOCAGE = { postal: 'Envoi postal du calculateur', atelier: "Dépôt du véhicule à l'atelier (Biarritz)" };
 
 // N° de dossier lisible, à reporter sur le colis : DEB-AAMMJJ-XXXX.
@@ -133,17 +157,18 @@ function adresseEnvoi() {
 function mailClientDeblocage(lead) {
   const e = lead.ecu || {};
   const v = lead.vehicle || {};
-  const vehicule = [v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' ');
-  const prenom = escape((lead.name || '').split(' ')[0] || '');
+  const vehicule = propre([v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' '), 80);
+  const prenom = escape(propre((lead.name || '').split(' ')[0] || '', 40));
   const ligne = (label, valeur) => valeur
     ? `<tr><td style="padding:3px 14px 3px 0;color:#666">${label}</td><td style="padding:3px 0"><strong>${escape(valeur)}</strong></td></tr>`
     : '';
   const recap = '<table style="font-size:14px;border-collapse:collapse;margin:8px 0 18px">'
     + ligne('N° de dossier', lead.dossier)
     + ligne('Véhicule', vehicule)
-    + ligne('Motorisation', v.engine)
-    + ligne('Calculateur', e.ref)
-    + ligne('N° Bosch / pièce', e.numero)
+    + ligne('Carburant', propre(v.fuel, 20))
+    + ligne('Motorisation', propre(v.engine, 60))
+    + ligne('Calculateur', propre(e.ref, 60))
+    + ligne('N° Bosch / pièce', propre(e.numero, 60))
     + ligne('Formule', MODES_DEBLOCAGE[e.mode])
     + '</table>';
 
@@ -166,8 +191,8 @@ function mailClientDeblocage(lead) {
       + "<li>Expédiez en envoi <strong>suivi et assuré</strong> (Colissimo suivi ou équivalent) et transmettez-nous le numéro de suivi.</li>"
       + '</ul>'
       + '<h3 style="font-size:16px;margin:18px 0 6px">4. Retour</h3>'
-      + "<p>Dès réception, le calculateur est sauvegardé (lecture complète Flash + EEPROM) puis débloqué <strong>sous 24 h ouvrées</strong>, "
-      + 'et vous est renvoyé en envoi suivi. <strong>Le retour est offert.</strong></p>';
+      + "<p>Dès réception, le calculateur est sauvegardé (lecture complète Flash + EEPROM) puis débloqué, et vous est <strong>réexpédié en Chronopost dans les 2 h suivant sa réception</strong> à l'atelier "
+      + '(réception aux jours et heures d\'ouverture). <strong>Le retour est offert</strong>, et vos frais d\'envoi aller vous sont remboursés sur présentation de la facture d\'expédition.</p>';
   } else {
     suite = '<p>Nous vérifions la compatibilité de votre référence de calculateur et vous recontactons <strong>sous 24 h ouvrées</strong> '
       + "pour fixer un rendez-vous à l'atelier de Biarritz et vous confirmer le tarif.</p>";
@@ -224,6 +249,7 @@ function resumeHtml(lead) {
     + l('E-mail',       lead.email)
     + l('Zone',         lead.city)
     + l('Véhicule',     vehicule)
+    + l('Carburant',    v.fuel)
     + l('Motorisation', v.engine)
     + l('Kilométrage',  v.km)
     + l('Immat.',       v.plate)
@@ -334,6 +360,9 @@ exports.handler = async (event) => {
       engine: texte(v.engine, MAX.moyen),
       km:     texte(v.km, 15),
       plate:  texte(v.plate, 15),
+      // Carburant choisi dans le sélecteur véhicule des formulaires publics
+      // (Diesel | Essence | Hybride | Électrique | GPL / E85) — chaîne libre.
+      fuel:   texte(v.fuel, 20),
     },
     prestations: Array.isArray(body.prestations)
       ? body.prestations.slice(0, 20).map(p => texte(p, MAX.court)).filter(Boolean)
@@ -398,7 +427,11 @@ exports.handler = async (event) => {
   let clientNotified = false;
   if (source === 'deblocage') {
     try {
-      clientNotified = await mailPriseEnCharge(lead);
+      if (await mailClientAutorise(admin.firestore(), lead.email, 'lead-mail')) {
+        clientNotified = await mailPriseEnCharge(lead);
+      } else {
+        console.warn('lead-capture : mail client non envoyé (limite par destinataire atteinte)');
+      }
     } catch (e) {
       console.error('lead-capture : mail de prise en charge échoué —', e.message);
     }

@@ -20,6 +20,14 @@ Disallow: /package.json
 Disallow: /package-lock.json
 Disallow: /CLAUDE.md
 Disallow: /SETUP.md
+Disallow: /AUDIT.md
+Disallow: /netlify.toml
+
+# Pages utilitaires non indexées (noindex, follow) : laissées explorables
+# pour que la balise noindex soit lue — ne pas les bloquer ici.
+# /mentions-legales, /politique-confidentialite, /sitemap-visuel
+
+# Repères pour les assistants IA : https://areprog.fr/llms.txt
 
 # Sitemap
 Sitemap: https://areprog.fr/sitemap.xml

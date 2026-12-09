@@ -20,11 +20,11 @@ const SITE = 'https://areprog.fr';
 const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
-  shared: '20261023',
+  shared: '202612071',
   css: '20261204',
   data: '20261204',
-  nav: '20261204',
-  wa: '20261015',
+  nav: '20261209',
+  wa: '20261207',
 };
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -198,7 +198,7 @@ function fiche(b) {
 `;
 
   return `${head({ title, description, canonical: url, ogTitle: `Réparation ${b.court} | AREPROG`, schemas })}
-<body data-page="reparation">
+<body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
   <div class="page-wrap" id="contenu">
     <div class="rep-wrap">
@@ -377,7 +377,7 @@ ${items.map(carte).join('\n')}
 `;
 
   return `${head({ title, description, canonical: url, ogTitle: 'Réparation de calculateurs automobiles | AREPROG', schemas })}
-<body data-page="reparation">
+<body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
   <div class="page-wrap" id="contenu">
     <header class="rep-hero">
@@ -474,7 +474,7 @@ function main() {
 
   const urls = ['/reparation', ...BOITIERS.map(urlBoitier), '/reparation/pro'];
   remplacerBloc('sitemap.xml', '<!-- REPARATION:START (tools/build-reparation.js) -->', '  <!-- REPARATION:END -->',
-    urls.map((u) => `  <url>\n    <loc>${SITE}${u}</loc>\n    <lastmod>${TODAY}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>${u === '/reparation' ? '0.85' : '0.75'}</priority>\n  </url>`).join('\n') + '\n');
+    urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n') + '\n');
 
   const pages = ['index', ...BOITIERS.map((b) => b.slug), 'demande', 'suivi', 'pro'];
   const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));

@@ -1,41 +1,107 @@
-# llms.txt — AREPROG
-# Politique d'accès pour les agents IA et LLM crawlers
+# AREPROG
 
-User-agent: *
-Allow: /
+> AREPROG est un atelier unique de reprogrammation moteur et de diagnostic électronique automobile situé à Biarritz (64200, Pays Basque, France). Toutes les interventions ont lieu à l'atelier, sur rendez-vous, du lundi au samedi : aucune intervention à l'extérieur. Clientèle : Pays Basque, sud des Landes et Pyrénées-Atlantiques. Le déblocage et la réparation de calculateurs sont aussi proposés à toute la France, par envoi postal. Téléphone : +33 6 67 92 46 30. Site en français.
 
-# Contenu indexable par les IA
-# Site : https://areprog.fr
-# Domaine : Reprogrammation moteur, chip tuning, conversion E85, diagnostic multimarque, réparation de calculateurs (envoi postal)
-# Langue : Français
-# Zone géographique : Biarritz, Pays Basque (France)
+Points clés :
+- Reprogrammation sur-mesure (Stage 1, Stage 2, conversion E85, boîte de vitesses), fichier d'origine conservé.
+- Diagnostic toutes marques, avec les outils constructeur officiels ODIS (groupe Volkswagen) et ISTA (BMW, MINI).
+- Réparation de calculateurs et boîtiers électroniques (accès/démarrage, confort, compteurs, boîtes auto, moteur, ABS/ESP, direction assistée, airbag) par envoi postal ou en atelier, forfait affiché par boîtier ; activation CarPlay d'origine, vidange de boîte automatique.
+- Les prix indiqués sur /tarifs sont des fourchettes ; le devis est gratuit et remis avant toute intervention.
 
-# Pages autorisées à l'indexation IA
-Allow: /diagnostic
-Allow: /diagnostic/vag
-Allow: /diagnostic/bmw
-Allow: /reparation
-Allow: /reparation/
-Allow: /reparation/pro
-Disallow: /reparation/demande
-Disallow: /reparation/suivi
-Allow: /activation/carplay
-Allow: /reprogrammation
-Allow: /reprogrammation/stage1
-Allow: /reprogrammation/stage2
-Allow: /reprogrammation/conversion-e85
-Allow: /reprogrammation/desactivation-egr
-Allow: /reprogrammation/desactivation-fap
-Allow: /reprogrammation/desactivation-adblue
-Allow: /tarifs
-Allow: /faq
-Allow: /guide-reprogrammation-moteur
-Allow: /blog
-Allow: /blog/
+## Reprogrammation
 
-# Pages privées — accès refusé
-Disallow: /simulateur
-Disallow: /gestion
-Disallow: /crm
-Disallow: /dossiers
-Disallow: /clients
+- [Reprogrammation moteur à Biarritz](https://areprog.fr/reprogrammation) : vue d'ensemble des prestations de reprogrammation en atelier.
+- [Stage 1](https://areprog.fr/reprogrammation/stage1) : reprogrammation sur-mesure du calculateur moteur, sans pièce modifiée.
+- [Stage 2](https://areprog.fr/reprogrammation/stage2) : préparation moteur avec pièces de performance et cartographie adaptée.
+- [Conversion E85](https://areprog.fr/reprogrammation/conversion-e85) : passage au bioéthanol E85 par reprogrammation du calculateur.
+- [Optimisation consommation](https://areprog.fr/reprogrammation/optimisation-consommation) : cartographie orientée économie de carburant.
+- [Reprogrammation boîte de vitesses](https://areprog.fr/reprogrammation/boite-vitesse) : reprogrammation du calculateur de boîte automatique (TCU).
+- [Déblocage calculateur](https://areprog.fr/reprogrammation/deblocage-calculateur) : déblocage de calculateurs Bosch MG1, MD1 et MDG1 verrouillés (Korhex + Flex Magic Motorsport), par envoi postal depuis toute la France ou en dépôt à l'atelier. Compatibilité confirmée sous 24 h ouvrées avant envoi ; calculateur réexpédié en Chronopost dans les 2 h suivant sa réception à l'atelier (aux jours et heures d'ouverture, acheminement postal en sus). Prix fixe : 249 € ou 299 € TTC selon le travail, retour offert, envoi aller remboursé sur présentation de la facture.
+
+## Diagnostic
+
+- [Diagnostic électronique toutes marques](https://areprog.fr/diagnostic) : codes défaut, voyant moteur, panne électrique, diagnostic antipollution ; bloc « Venir à l'atelier ».
+- [Diagnostic VAG (ODIS)](https://areprog.fr/diagnostic/vag) : Volkswagen, Audi, Seat, Skoda, Cupra avec l'outil officiel ODIS.
+- [Diagnostic BMW et MINI (ISTA)](https://areprog.fr/diagnostic/bmw) : diagnostic, codage et programmation avec ISTA-D / ISTA-P.
+
+## Réparation
+
+- [Réparation de calculateurs](https://areprog.fr/reparation) : hub de la réparation de boîtiers électroniques par envoi postal (toute la France) ou dépôt à l'atelier ; recherche par référence, diagnostic sous 24 h ouvrées, retour offert, garantie 12 mois, tarif pro HT −10 %.
+- [Demande de prise en charge](https://areprog.fr/reparation/demande) · [Suivi de dossier](https://areprog.fr/reparation/suivi) · [Compte professionnel](https://areprog.fr/reparation/pro)
+- [Boîtier CAS3 BMW / MINI](https://areprog.fr/reparation/cas3-bmw-mini) : forfait 200,00 € TTC.
+- [Module BCM2 Audi (J393)](https://areprog.fr/reparation/bcm2-audi) : forfait 264,00 € TTC.
+- [Antivol de direction ELV / ESL Mercedes](https://areprog.fr/reparation/elv-esl-mercedes) : forfait 400,00 € TTC.
+- [Boîtier BSI Peugeot / Citroën / DS](https://areprog.fr/reparation/bsi-peugeot-citroen) : forfait 280,00 € TTC.
+- [Module FRM BMW / MINI (Footwell Module)](https://areprog.fr/reparation/frm-bmw-mini) : forfait 150,00 € TTC.
+- [Boîtier UCH Renault (unité centrale habitacle)](https://areprog.fr/reparation/uch-renault) : forfait 250,00 € TTC.
+- [Calculateur de boîte 7G-Tronic Mercedes (722.9, VGS)](https://areprog.fr/reparation/tcu-7g-tronic-mercedes) : forfait 480,00 € TTC.
+- [Mécatronique DSG7 DQ200 (0AM) VW / Audi / Seat / Skoda](https://areprog.fr/reparation/mecatronique-dq200-dsg7) : forfait 690,00 € TTC.
+- [Calculateur moteur Bosch EDC17 / MED17](https://areprog.fr/reparation/calculateur-moteur-bosch-edc17-med17) : forfait dès 349,00 € TTC.
+- [Verrou de colonne (ELV) Renault](https://areprog.fr/reparation/verrou-colonne-renault) : forfait 250,00 € TTC.
+- [Contacteur EZS Mercedes ML W164](https://areprog.fr/reparation/ezs-mercedes-w164) : forfait 400,00 € TTC.
+- [Antidémarrage Volvo : synchronisation calculateur moteur / CEM](https://areprog.fr/reparation/antidemarrage-volvo-cem) : forfait 250,00 € TTC.
+- [Boîtier JBE BMW (Junction Box)](https://areprog.fr/reparation/jbe-bmw) : forfait 250,00 € TTC.
+- [Boîtier ZKE BMW (module confort)](https://areprog.fr/reparation/zke-bmw) : forfait 150,00 € TTC.
+- [Boîtier BCM VAG PQ35 (Golf 5, Golf 6, A3 8P)](https://areprog.fr/reparation/bcm-vag-pq35) : forfait 300,00 € TTC.
+- [Boîtier BCM VAG PQ25 (Polo 6R, Ibiza 6J, Fabia 2)](https://areprog.fr/reparation/bcm-vag-pq25) : forfait 250,00 € TTC.
+- [Boîtier Blue&Me Fiat / Alfa Romeo / Lancia](https://areprog.fr/reparation/blue-and-me-fiat) : forfait 200,00 € TTC.
+- [Compteur BMW Série 3 E90 / E91 / E92 / E93](https://areprog.fr/reparation/compteur-bmw-serie-3-e90) : forfait 250,00 € TTC.
+- [Compteur Audi A3 8P](https://areprog.fr/reparation/compteur-audi-a3-8p) : forfait 250,00 € TTC.
+- [Calculateur de boîte EDC / DC4 Renault](https://areprog.fr/reparation/tcu-dc4-renault) : forfait 690,00 € TTC.
+- [Calculateur de boîte Multitronic Audi (01J / VL300)](https://areprog.fr/reparation/tcu-multitronic-vl300) : forfait 580,00 € TTC.
+- [Calculateur de boîte Easytronic Opel (MTA)](https://areprog.fr/reparation/tcu-easytronic-opel) : forfait 580,00 € TTC.
+- [Calculateur de boîte Mercedes 722.7 (Classe A / B)](https://areprog.fr/reparation/tcu-722-7-mercedes) : forfait 580,00 € TTC.
+- [Calculateur de boîte DSG7 DQ381 / DQ380 VW / Audi](https://areprog.fr/reparation/tcu-dq381-dsg7) : forfait 580,00 € TTC.
+- [Module ISM / DSM Mercedes (sélecteur de boîte électronique)](https://areprog.fr/reparation/ism-dsm-mercedes) : forfait 300,00 € TTC.
+- [Calculateur moteur Bosch EDC16C34 (HDi / TDCi)](https://areprog.fr/reparation/calculateur-moteur-edc16c34) : forfait dès 350,00 € TTC.
+- [Calculateur moteur Bosch EDC15 (HDi / dTi / TDI)](https://areprog.fr/reparation/calculateur-moteur-edc15) : forfait dès 349,00 € TTC.
+- [Calculateur de pompe à injection Bosch PSG5 (VP44 / VP30)](https://areprog.fr/reparation/calculateur-pompe-vp44-vp30) : forfait 490,00 € TTC.
+- [Calculateur ABS / ESP ATE MK60](https://areprog.fr/reparation/bloc-abs-ate-mk60) : forfait dès 400,00 € TTC.
+- [Calculateur ABS / ESP Bosch 5.3](https://areprog.fr/reparation/bloc-abs-bosch-5-3) : forfait dès 400,00 € TTC.
+- [Bloc de freinage SBC Mercedes (W211, R230)](https://areprog.fr/reparation/bloc-sbc-mercedes) : forfait dès 300,00 € TTC.
+- [Frein de parking électrique Renault Scénic 2](https://areprog.fr/reparation/frein-parking-scenic-2) : forfait 300,00 € TTC.
+- [Direction assistée électrique Fiat 500 / Grande Punto / MiTo / Ka](https://areprog.fr/reparation/direction-assistee-fiat-500-punto) : forfait 390,00 € TTC.
+- [Direction assistée électrique Citroën C3 / Peugeot 207](https://areprog.fr/reparation/direction-assistee-c3-207) : forfait 390,00 € TTC.
+- [Direction assistée électrique Opel Corsa D](https://areprog.fr/reparation/direction-assistee-opel-corsa-d) : forfait 390,00 € TTC.
+- [Calculateur d'airbag : effacement des données de choc](https://areprog.fr/reparation/calculateur-airbag-crash) : forfait dès 100,00 € TTC.
+- [Réservoir et module AdBlue Peugeot / Citroën / DS](https://areprog.fr/reparation/reservoir-adblue-psa) : forfait 350,00 € TTC.
+
+## Entretien
+
+- [Vidange de boîte automatique](https://areprog.fr/entretien/vidange-boite-automatique) : DSG, boîte à convertisseur et CVT, fluide homologué constructeur.
+
+## Activation
+
+- [Activation CarPlay et Android Auto](https://areprog.fr/activation/carplay) : activation App-Connect d'origine sur Volkswagen, Seat, Skoda et Cupra.
+
+## Infos pratiques
+
+- [Tarifs](https://areprog.fr/tarifs) : grille de prix indicative des prestations.
+- [Simulateur](https://areprog.fr/simulateur) : estimation des gains selon le véhicule.
+- [Prendre rendez-vous](https://areprog.fr/rdv) : réservation d'un créneau à l'atelier.
+- [Demander un devis](https://areprog.fr/contact) : formulaire de devis gratuit, réponse sous 24 h.
+- [À propos](https://areprog.fr/about) : présentation de l'atelier.
+- [FAQ](https://areprog.fr/faq) : questions fréquentes.
+- [Guide de la reprogrammation moteur](https://areprog.fr/guide-reprogrammation-moteur) : fonctionnement, risques, légalité.
+
+## Blog
+
+- [Blog](https://areprog.fr/blog) : articles de l'atelier.
+- [Reprogrammation ou boîtier additionnel](https://areprog.fr/blog/reprogrammation-ou-boitier-additionnel)
+- [Conversion E85 : rentabilité](https://areprog.fr/blog/conversion-e85-rentabilite)
+- [Voyant moteur allumé](https://areprog.fr/blog/voyant-moteur-allume)
+- [FAP encrassé : symptômes et solutions](https://areprog.fr/blog/fap-encrasse-symptomes-solutions)
+- [Reprogrammation et assurance](https://areprog.fr/blog/reprogrammation-assurance)
+- [Calculateur verrouillé : pourquoi et comment le débloquer](https://areprog.fr/blog/calculateur-verrouille-debloquer)
+- [Envoyer son calculateur par la poste](https://areprog.fr/blog/envoyer-calculateur-par-la-poste)
+- [Bosch MG1 et MD1 : ce qu'il faut savoir](https://areprog.fr/blog/bosch-mg1-md1-deblocage)
+
+## Mentions légales
+
+- La suppression ou la désactivation d'un dispositif antipollution (EGR, FAP, AdBlue) sur un véhicule circulant sur la voie publique est interdite en France (article L318-3 du Code de la route). Les pages concernées sur ce site portent cet avertissement.
+- [Mentions légales](https://areprog.fr/mentions-legales) · [Politique de confidentialité](https://areprog.fr/politique-confidentialite)
+
+## Optional
+
+- [Plan du site](https://areprog.fr/sitemap-visuel)
+- [Sitemap XML](https://areprog.fr/sitemap.xml)

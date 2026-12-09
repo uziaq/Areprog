@@ -1,14 +1,17 @@
 /* ═══════════════════════════════════════════
- AREPROG — nav.js v3
- Navigation, footer, SEO schema, WhatsApp widget
+ AREPROG — nav.js V2
+ Navigation (desktop + mobile), pied de page, barre d'action mobile,
+ comportements partagés (FAQ .c-faq, révélation .reveal).
+ Une seule source de liens : SITE_MAP. Ajouter une page = une entrée ici
+ (+ _redirects + sitemap.xml).
  ═══════════════════════════════════════════ */
 
+// Classe `js` sur <html> le plus tôt possible : shared.css ne masque les
+// éléments .reveal (et ne replie les FAQ .c-faq) que si JS tourne.
+document.documentElement.classList.add('js');
+
 // ── Mesure d'audience Umami — sans cookie, sans donnée personnelle ─────────
-// Point unique : avant, ce <script> (avec un ID factice "UMAMI_WEBSITE_ID")
-// était dupliqué tel quel dans le <head> de chaque page, si bien que le vrai
-// identifiant n'a jamais remplacé le texte d'exemple sur aucune des 29
-// pages concernées — zéro donnée de trafic collectée depuis la mise en
-// ligne. Remplacer la valeur ci-dessous par l'identifiant fourni par
+// Remplacer la valeur ci-dessous par l'identifiant fourni par
 // cloud.umami.is (une seule fois, ici) active le suivi sur tout le site.
 const UMAMI_WEBSITE_ID = 'UMAMI_WEBSITE_ID';
 if (UMAMI_WEBSITE_ID && UMAMI_WEBSITE_ID !== 'UMAMI_WEBSITE_ID' && !document.querySelector('script[data-website-id]')) {
@@ -19,337 +22,366 @@ if (UMAMI_WEBSITE_ID && UMAMI_WEBSITE_ID !== 'UMAMI_WEBSITE_ID' && !document.que
   document.head.appendChild(umamiScript);
 }
 
-const NAV_HTML = `
+const SITE = {
+  tel: '+33667924630',
+  telDisplay: '06 67 92 46 30',
+  wa: '33667924630',
+};
+
+/* Arborescence unique. `nav` : rubrique de la barre desktop / du menu mobile.
+   `footer` : colonne du pied de page. `badge` : 'new' ou texte. */
+const SITE_MAP = [
+  { id: 'reprogrammation', label: 'Reprogrammation', href: '/reprogrammation', match: ['/reprogrammation', '/entretien'],
+    groups: [
+      { label: 'Performance', items: [
+        { label: 'Stage 1', href: '/reprogrammation/stage1' },
+        { label: 'Stage 2', href: '/reprogrammation/stage2' },
+        { label: 'Conversion E85', href: '/reprogrammation/conversion-e85' },
+        { label: 'Optimisation consommation', href: '/reprogrammation/optimisation-consommation' },
+      ] },
+      { label: 'Boîte de vitesses', items: [
+        { label: 'Reprogrammation boîte (TCU)', href: '/reprogrammation/boite-vitesse', badge: 'new' },
+        { label: 'Vidange boîte automatique', href: '/entretien/vidange-boite-automatique' },
+      ] },
+      { label: 'Antipollution', items: [
+        { label: 'Désactivation EGR', short: 'EGR', href: '/reprogrammation/desactivation-egr' },
+        { label: 'Désactivation FAP', short: 'FAP', href: '/reprogrammation/desactivation-fap' },
+        { label: 'Désactivation AdBlue', short: 'AdBlue', href: '/reprogrammation/desactivation-adblue' },
+      ] },
+      { label: 'Calculateur', items: [
+        { label: 'Déblocage calculateur', href: '/reprogrammation/deblocage-calculateur', badge: 'new' },
+      ] },
+    ],
+    foot: [
+      { label: 'Toutes les prestations →', href: '/reprogrammation' },
+      { label: 'Tarifs →', href: '/tarifs' },
+    ] },
+  { id: 'diagnostic', label: 'Diagnostic & Réparation', href: '/diagnostic', match: ['/diagnostic', '/reparation', '/activation'],
+    groups: [
+      { label: 'Diagnostic', items: [
+        { label: 'Diagnostic multimarque', href: '/diagnostic' },
+        { label: 'Diagnostic VAG', href: '/diagnostic/vag', badge: 'ODIS' },
+        { label: 'Diagnostic BMW · MINI', href: '/diagnostic/bmw', badge: 'ISTA' },
+      ] },
+      { label: 'Réparation électronique', items: [
+        { label: 'Tous les boîtiers réparés', href: '/reparation', badge: 'new' },
+        { label: 'Réparation CAS3 BMW · MINI', href: '/reparation/cas3-bmw-mini' },
+        { label: 'Réparation BCM2 Audi (J393)', href: '/reparation/bcm2-audi' },
+        { label: 'Demander une prise en charge', href: '/reparation/demande' },
+        { label: 'Suivre mon dossier', href: '/reparation/suivi' },
+        { label: 'Compte professionnel', href: '/reparation/pro' },
+      ] },
+      { label: 'Activations', items: [
+        { label: 'Activation CarPlay', href: '/activation/carplay' },
+      ] },
+    ],
+    foot: [
+      { label: 'Diagnostic : toutes marques →', href: '/diagnostic' },
+      { label: 'Réparation : tous les boîtiers →', href: '/reparation' },
+      { label: 'Tarifs →', href: '/tarifs' },
+    ] },
+  { id: 'tarifs', label: 'Tarifs', href: '/tarifs', match: ['/tarifs'] },
+  { id: 'atelier', label: 'Atelier', href: '/about', match: ['/about', '/rdv', '/faq', '/blog', '/guide-reprogrammation-moteur', '/contact', '/simulateur'],
+    groups: [
+      { label: "L'atelier", items: [
+        { label: 'À propos', href: '/about' },
+        { label: 'Prendre rendez-vous', href: '/rdv' },
+        { label: 'Contact & devis', href: '/contact' },
+      ] },
+      { label: 'Ressources', items: [
+        { label: 'FAQ', href: '/faq' },
+        { label: 'Simulateur de gains', href: '/simulateur' },
+        { label: 'Blog & conseils', href: '/blog' },
+        { label: 'Guide reprogrammation', href: '/guide-reprogrammation-moteur' },
+      ] },
+    ] },
+];
+
+/* Pied de page : réutilise SITE_MAP (aucun lien du V1 n'est perdu). */
+const FOOTER_COLS = [
+  { title: 'Reprogrammation', from: 'reprogrammation' },
+  { title: 'Diagnostic', from: 'diagnostic', group: 'Diagnostic', extra: [{ label: 'Activation CarPlay', href: '/activation/carplay' }],
+    sub: { title: 'Réparation', from: 'diagnostic', group: 'Réparation électronique' } },
+  { title: 'Atelier', links: [
+    { label: 'Biarritz · Pays Basque', href: '/rdv' },
+    { label: 'Sur rendez-vous, lun.–sam.', href: '/rdv' },
+    { label: 'À propos', href: '/about' },
+    { label: 'Blog & conseils', href: '/blog' },
+  ] },
+  { title: 'Navigation', links: [
+    { label: 'Tarifs 2026', href: '/tarifs' },
+    { label: 'Simulateur de gains', href: '/simulateur' },
+    { label: 'FAQ', href: '/faq' },
+    { label: 'Guide reprogrammation', href: '/guide-reprogrammation-moteur' },
+    { label: 'Devis gratuit', href: '/contact' },
+    { label: 'Prendre RDV', href: '/rdv' },
+  ] },
+];
+const LEGAL_LINKS = [
+  { label: 'Mentions légales', href: '/mentions-legales' },
+  { label: 'Confidentialité', href: '/politique-confidentialite' },
+  { label: 'Plan du site', href: '/sitemap-visuel' },
+];
+
+// ── Icônes (SVG trait 1,5 px, gabarits constants) ──
+const ICON = {
+  chevron: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>',
+  wa: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.6-.92-2.2-.24-.59-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.42.25-.7.25-1.29.18-1.41-.08-.13-.27-.2-.57-.35zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2h9l5 5v15H6z M14 2v6h6 M9 13h8 M9 17h6"/></svg>',
+};
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const badgeHTML = (b, cls) => !b ? '' : (b === 'new'
+  ? ` <span class="${cls} ${cls}--new${cls === 'nm-badge' ? ' nm-new' : ''}">NEW</span>`
+  : ` <span class="${cls}">${esc(b)}</span>`);
+
+function buildDesktopNav() {
+  const items = SITE_MAP.map((sec, i) => {
+    if (!sec.groups) return `<li><a href="${sec.href}" class="nav-top" data-section="${sec.id}">${esc(sec.label)}</a></li>`;
+    const ddId = 'nav-dd-' + sec.id;
+    const one = sec.groups.length < 2 ? ' nav-mega--1' : '';
+    const cols = sec.groups.map(g => `<div class="nav-mega-group"><p class="dropdown-group-label">${esc(g.label)}</p><ul>${
+      g.items.map(it => `<li><a href="${it.href}">${esc(it.label)}${badgeHTML(it.badge, 'nav-badge')}</a></li>`).join('')
+    }</ul></div>`).join('');
+    const foot = sec.foot ? `<div class="nav-mega-foot">${sec.foot.map(f => `<a href="${f.href}">${esc(f.label)}</a>`).join('')}</div>` : '';
+    return `<li class="nav-dropdown">
+ <a href="${sec.href}" class="nav-top" data-section="${sec.id}">${esc(sec.label)}</a>
+ <button type="button" class="nav-dd-toggle" aria-expanded="false" aria-controls="${ddId}" aria-label="Sous-menu ${esc(sec.label)}">${ICON.chevron}</button>
+ <div class="nav-dropdown-menu nav-mega${one}" id="${ddId}"><div class="nav-mega-cols">${cols}</div>${foot}</div>
+</li>`;
+  }).join('');
+  return `
 <a href="#contenu" class="skip-link">Aller au contenu</a>
-<nav>
- <a href="/" class="nav-logo">ARE<span>PROG</span></a>
- <ul class="nav-links">
- <li><a href="/" data-page="index">Accueil</a></li>
- <li class="nav-dropdown">
- <a href="#" class="nav-dropdown-toggle" data-page="diagnostic">Diagnostic ▾</a>
- <ul class="nav-dropdown-menu">
- <li><a href="/diagnostic">Diagnostic multimarque</a></li>
- <li><a href="/diagnostic/vag">Diagnostic VAG <span class="nav-badge">ODIS</span></a></li>
- <li><a href="/diagnostic/bmw">Diagnostic BMW <span class="nav-badge">ISTA</span></a></li>
- <li><a href="/activation/carplay">Activation CarPlay</a></li>
- </ul>
- </li>
- <li class="nav-dropdown">
- <a href="#" class="nav-dropdown-toggle" data-page="reparation">Réparation ▾</a>
- <ul class="nav-dropdown-menu">
- <li><a href="/reparation">Tous les boîtiers <span class="nav-badge" style="color:#10a36d;border-color:rgba(11,122,82,.4)">NEW</span></a></li>
- <li class="dropdown-divider"></li>
- <li class="dropdown-group-label">Par catégorie</li>
- <li><a href="/reparation#cat-acces">Accès &amp; démarrage</a></li>
- <li><a href="/reparation#cat-confort">Confort &amp; habitacle</a></li>
- <li><a href="/reparation#cat-compteur">Compteurs</a></li>
- <li><a href="/reparation#cat-boite">Boîte de vitesses</a></li>
- <li><a href="/reparation#cat-moteur">Calculateurs moteur</a></li>
- <li><a href="/reparation#cat-freinage">Freinage</a></li>
- <li><a href="/reparation#cat-direction">Direction assistée</a></li>
- <li><a href="/reparation#cat-securite">Airbag</a></li>
- <li><a href="/reparation#cat-antipollution">AdBlue</a></li>
- <li class="dropdown-divider"></li>
- <li><a href="/reparation/demande">Demander une prise en charge</a></li>
- <li><a href="/reparation/suivi">Suivre mon dossier</a></li>
- <li><a href="/reparation/pro">Compte professionnel</a></li>
- </ul>
- </li>
- <li class="nav-dropdown">
- <a href="#" class="nav-dropdown-toggle" data-page="reprogrammation">Reprogrammation ▾</a>
- <ul class="nav-dropdown-menu">
- <li><a href="/reprogrammation/stage1">Stage 1</a></li>
- <li><a href="/reprogrammation/stage2">Stage 2</a></li>
- <li><a href="/reprogrammation/conversion-e85">Conversion E85</a></li>
- <li><a href="/reprogrammation/optimisation-consommation">Optimisation consommation</a></li>
- <li><a href="/reprogrammation/deblocage-calculateur">Déblocage calculateur <span class="nav-badge" style="color:#10a36d;border-color:rgba(11,122,82,.4)">NEW</span></a></li>
- <li class="dropdown-divider"></li>
- <li class="dropdown-group-label">Désactivations</li>
- <li><a href="/reprogrammation/desactivation-egr">EGR</a></li>
- <li><a href="/reprogrammation/desactivation-fap">FAP</a></li>
- <li><a href="/reprogrammation/desactivation-adblue">AdBlue</a></li>
- <li class="dropdown-divider"></li>
- <li class="dropdown-group-label">Entretien</li>
- <li><a href="/entretien/vidange-boite-automatique">Vidange Boîte Auto</a></li>
- <li><a href="/reprogrammation/boite-vitesse">Reprog Boîte (TCU) <span class="nav-badge" style="color:#FCD34D;border-color:rgba(245,158,11,.4)">NEW</span></a></li>
- </ul>
- </li>
- <li><a href="/blog" data-page="blog">Blog</a></li>
- <li><a href="/simulateur" data-page="simulateur">Simulateur</a></li>
- <li><a href="/tarifs" data-page="tarifs">Tarifs</a></li>
- <li><a href="/about" data-page="about">À propos</a></li>
- <li><a href="/faq" data-page="faq">FAQ</a></li>
- <li><a href="/contact" data-page="contact">Contact</a></li>
- <li><a href="/rdv" data-page="rdv">Prendre RDV</a></li>
- </ul>
- <a href="/contact" class="nav-cta">Devis gratuit</a>
- <button class="nav-burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="navMobile">
- <span></span><span></span><span></span>
- </button>
-</nav>
+<nav class="site-nav" aria-label="Navigation principale">
+ <a href="/" class="nav-logo" aria-label="AREPROG — accueil">ARE<span>PROG</span></a>
+ <ul class="nav-links">${items}</ul>
+ <div class="nav-right">
+  <a href="tel:${SITE.tel}" class="nav-tel" aria-label="Appeler le ${SITE.telDisplay}">${ICON.phone}<span class="nav-tel-num">${SITE.telDisplay}</span></a>
+  <a href="/contact" class="nav-cta" data-devis>Devis gratuit</a>
+  <button class="nav-burger" id="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="navMobile">
+   <span></span><span></span><span></span>
+  </button>
+ </div>
+</nav>`;
+}
+
+function buildMobileNav() {
+  const secs = SITE_MAP.filter(s => s.groups && s.id !== 'atelier').map(sec => `
+ <details class="nm-group" data-section="${sec.id}">
+  <summary>${esc(sec.label)}</summary>
+  <div class="nm-panel">
+   <a href="${sec.href}" class="nm-hub">${sec.id === 'reprogrammation' ? 'Toutes les prestations' : 'Diagnostic multimarque'} →</a>
+   ${sec.groups.map(g => `<div class="nm-label">${esc(g.label)}</div>${
+     g.items.filter(it => it.href !== sec.href).map(it => `<a href="${it.href}">${esc(it.label)}${badgeHTML(it.badge, 'nm-badge')}</a>`).join('')
+   }`).join('')}
+  </div>
+ </details>`).join('');
+  const atelier = SITE_MAP.find(s => s.id === 'atelier');
+  const grid = [{ label: 'Tarifs', href: '/tarifs' }]
+    .concat(...atelier.groups.map(g => g.items))
+    .filter(it => it.href !== '/contact' && it.href !== '/rdv');
+  return `
 <div class="nav-mobile" id="navMobile">
  <div class="nm-body">
- <a href="/" class="nm-link" data-page="index">Accueil</a>
- <details class="nm-group">
- <summary>Diagnostic</summary>
- <div class="nm-panel">
- <a href="/diagnostic" data-page="diagnostic">Diagnostic multimarque</a>
- <a href="/diagnostic/vag" data-page="diagnostic-vag">Diagnostic VAG <span class="nm-badge">ODIS</span></a>
- <a href="/diagnostic/bmw" data-page="diagnostic-bmw">Diagnostic BMW <span class="nm-badge">ISTA</span></a>
- <a href="/activation/carplay" data-page="activation-carplay">Activation CarPlay</a>
- </div>
- </details>
- <details class="nm-group">
- <summary>Réparation</summary>
- <div class="nm-panel">
- <a href="/reparation" data-page="reparation">Tous les boîtiers</a>
- <a href="/reparation#cat-acces">Accès &amp; démarrage</a>
- <a href="/reparation#cat-confort">Confort &amp; habitacle</a>
- <a href="/reparation#cat-compteur">Compteurs</a>
- <a href="/reparation#cat-boite">Boîte de vitesses</a>
- <a href="/reparation#cat-moteur">Calculateurs moteur</a>
- <a href="/reparation#cat-freinage">Freinage</a>
- <a href="/reparation#cat-direction">Direction assistée</a>
- <a href="/reparation#cat-securite">Airbag</a>
- <a href="/reparation#cat-antipollution">AdBlue</a>
- <div class="nm-label">Mon dossier</div>
- <a href="/reparation/demande">Demander une prise en charge</a>
- <a href="/reparation/suivi">Suivre mon dossier</a>
- <a href="/reparation/pro">Compte professionnel</a>
- </div>
- </details>
- <details class="nm-group">
- <summary>Reprogrammation</summary>
- <div class="nm-panel">
- <a href="/reprogrammation" data-page="reprogrammation">Toutes les prestations</a>
- <div class="nm-label">Moteur</div>
- <a href="/reprogrammation/stage1" data-page="stage1">Stage 1</a>
- <a href="/reprogrammation/stage2" data-page="stage2">Stage 2</a>
- <a href="/reprogrammation/conversion-e85" data-page="conversion-e85">Conversion E85</a>
- <a href="/reprogrammation/optimisation-consommation" data-page="optimisation-consommation">Optimisation consommation</a>
- <a href="/reprogrammation/deblocage-calculateur" data-page="deblocage-calculateur">Déblocage calculateur <span class="nm-badge nm-new">NEW</span></a>
- <div class="nm-label">Désactivations</div>
- <a href="/reprogrammation/desactivation-egr" data-page="desactivation-egr">EGR</a>
- <a href="/reprogrammation/desactivation-fap" data-page="desactivation-fap">FAP</a>
- <a href="/reprogrammation/desactivation-adblue" data-page="desactivation-adblue">AdBlue</a>
- <div class="nm-label">Boîte de vitesses</div>
- <a href="/entretien/vidange-boite-automatique" data-page="vidange-boite-automatique">Vidange boîte automatique</a>
- <a href="/reprogrammation/boite-vitesse" data-page="reprogrammation-boite-vitesse">Reprogrammation boîte (TCU)</a>
- </div>
- </details>
- <div class="nm-grid">
- <a href="/tarifs" data-page="tarifs">Tarifs</a>
- <a href="/simulateur" data-page="simulateur">Simulateur</a>
- <a href="/blog" data-page="blog">Blog</a>
- <a href="/faq" data-page="faq">FAQ</a>
- <a href="/about" data-page="about">À propos</a>
- <a href="/contact" data-page="contact">Contact</a>
- </div>
+  <a href="/" class="nm-link">Accueil</a>
+  ${secs}
+  <div class="nm-grid">${grid.map(it => `<a href="${it.href}">${esc(it.label)}</a>`).join('')}</div>
  </div>
  <div class="nm-actions">
- <a href="/rdv" class="nm-btn nm-btn-primary" data-page="rdv">Prendre RDV</a>
- <a href="tel:+33667924630" class="nm-btn nm-btn-call">📞 Appeler</a>
+  <a href="/contact" class="nm-btn nm-btn-primary" data-devis>${ICON.doc}Devis</a>
+  <a href="/rdv" class="nm-btn">RDV</a>
+  <a href="#" class="nm-btn" data-wa target="_blank" rel="noopener">${ICON.wa}WhatsApp</a>
  </div>
-</div>
-`;
+</div>`;
+}
 
-const FOOTER_HTML = `
-<footer>
+function buildFooter() {
+  const byGroup = (secId, groupLabel) => {
+    const sec = SITE_MAP.find(s => s.id === secId);
+    const groups = groupLabel ? sec.groups.filter(g => g.label === groupLabel) : sec.groups;
+    return [].concat(...groups.map(g => g.items));
+  };
+  const links = arr => arr.map(it => `<a href="${it.href}">${esc(it.label)}</a>`).join('');
+  const cols = FOOTER_COLS.map(c => {
+    let html = `<div class="footer-col"><p class="footer-col-title">${esc(c.title)}</p>`;
+    html += links(c.links || byGroup(c.from, c.group));
+    if (c.extra) html += links(c.extra);
+    if (c.sub) html += `<p class="footer-col-title">${esc(c.sub.title)}</p>` + links(byGroup(c.sub.from, c.sub.group));
+    return html + '</div>';
+  }).join('');
+  return `
+<footer class="site-footer">
+ <div class="c-gauge" aria-hidden="true"></div>
  <div class="footer-top">
- <div class="footer-brand">
- <a href="/" class="footer-logo">ARE<span>PROG</span></a>
- <p>Votre moteur mérite mieux.<br>Venez à notre atelier, avec le bon matériel.</p>
- <a href="tel:+33667924630" class="footer-tel"> 06 67 92 46 30</a>
- </div>
- <div class="footer-col">
- <div class="footer-col-title">Diagnostic</div>
- <a href="/diagnostic">Diagnostic multimarque</a>
- <a href="/diagnostic/vag">Diagnostic VAG (ODIS)</a>
- <a href="/diagnostic/bmw">Diagnostic BMW (ISTA)</a>
- <a href="/activation/carplay">Activation CarPlay</a>
- <div class="footer-col-title" style="margin-top:1.4rem">Réparation</div>
- <a href="/reparation">Réparation de calculateurs</a>
- <a href="/reparation/cas3-bmw-mini">Réparation CAS3 BMW · MINI</a>
- <a href="/reparation/frm-bmw-mini">Réparation FRM BMW · MINI</a>
- <a href="/reparation/tcu-7g-tronic-mercedes">Réparation TCU 7G-Tronic</a>
- <a href="/reparation/pro">Compte professionnel</a>
- </div>
- <div class="footer-col">
- <div class="footer-col-title">Reprogrammation</div>
- <a href="/reprogrammation/stage1">Stage 1</a>
- <a href="/reprogrammation/stage2">Stage 2</a>
- <a href="/reprogrammation/conversion-e85">Conversion E85</a>
- <a href="/reprogrammation/optimisation-consommation">Optimisation consommation</a>
- <a href="/reprogrammation/deblocage-calculateur">Déblocage calculateur</a>
- <a href="/reprogrammation/desactivation-egr">Désactivation EGR</a>
- <a href="/reprogrammation/desactivation-fap">Désactivation FAP</a>
- <a href="/reprogrammation/desactivation-adblue">Désactivation AdBlue</a>
- <a href="/entretien/vidange-boite-automatique">Vidange Boîte Automatique</a>
- <a href="/reprogrammation/boite-vitesse">Reprogrammation Boîte (TCU)</a>
- </div>
- <div class="footer-col">
- <div class="footer-col-title">Atelier</div>
- <a href="/rdv">Biarritz · Pays Basque</a>
- <a href="/rdv">Sur rendez-vous, lun.–sam.</a>
- <a href="/blog">Blog &amp; conseils</a>
- </div>
- <div class="footer-col">
- <div class="footer-col-title">Navigation</div>
- <a href="/tarifs">Tarifs 2026</a>
- <a href="/simulateur">Simulateur de gains</a>
- <a href="/faq">FAQ</a>
- <a href="/about">À propos</a>
- <a href="/guide-reprogrammation-moteur">Guide reprogrammation</a>
- <a href="/contact">Devis gratuit</a>
- <a href="/rdv">Prendre RDV</a>
- </div>
+  <div class="footer-brand">
+   <a href="/" class="footer-logo">ARE<span>PROG</span></a>
+   <p>Reprogrammation moteur et diagnostic électronique, dans notre atelier de Biarritz. Sur rendez-vous, du lundi au samedi.</p>
+   <a href="tel:${SITE.tel}" class="footer-tel">${SITE.telDisplay}</a>
+  </div>
+  ${cols}
  </div>
  <div class="footer-bottom">
- <span>© ${new Date().getFullYear()} AREPROG — Reprogrammation moteur en atelier</span>
- <div class="footer-bottom-links">
- <a href="/mentions-legales">Mentions légales</a>
-   <a href="/politique-confidentialite">Confidentialité</a>
- <a href="/sitemap-visuel">Plan du site</a>
+  <span>© ${new Date().getFullYear()} AREPROG — Reprogrammation moteur en atelier, Biarritz</span>
+  <div class="footer-bottom-links">${links(LEGAL_LINKS)}</div>
  </div>
- </div>
-</footer>
-`;
+</footer>`;
+}
 
-// nav.js v4 — Schema injecté statiquement dans chaque page HTML
-// Le schema LocalBusiness global a été retiré ici pour éviter les doublons
-// avec les schemas spécifiques définis dans chaque page.
+// ── Page courante ──
+function normPath(p) {
+  p = (p || '/').replace(/\.html$/, '').replace(/\/index$/, '/');
+  if (p.length > 1) p = p.replace(/\/$/, '');
+  return p || '/';
+}
+const CURRENT_PATH = normPath(location.pathname);
+
+function findItem(path) {
+  for (const sec of SITE_MAP) {
+    for (const g of (sec.groups || [])) for (const it of g.items) if (it.href === path) return it;
+  }
+  return null;
+}
+
+// ── Lien WhatsApp contextuel (réutilisé par whatsapp-widget.js) ──
+function waUrl() {
+  const it = findItem(CURRENT_PATH);
+  const sujet = it && CURRENT_PATH !== '/' ? it.label : '';
+  const msg = sujet
+    ? `Bonjour AREPROG, je souhaite un devis pour : ${sujet}. Mon véhicule : `
+    : "Bonjour AREPROG, je souhaite un renseignement / un devis pour mon véhicule : ";
+  return `https://wa.me/${SITE.wa}?text=${encodeURIComponent(msg)}`;
+}
+function devisUrl() {
+  const svc = (document.body && document.body.dataset.service || '').trim();
+  return svc ? '/contact?service=' + encodeURIComponent(svc) : '/contact';
+}
+window.AREPROG = { SITE, SITE_MAP, waUrl, devisUrl };
+
+function buildActionBar() {
+  const bar = document.createElement('div');
+  bar.className = 'c-actionbar';
+  bar.setAttribute('role', 'region');
+  bar.setAttribute('aria-label', 'Contact rapide');
+  bar.innerHTML = `
+ <a href="tel:${SITE.tel}" class="c-actionbar__call">${ICON.phone}Appeler</a>
+ <a href="#" class="c-actionbar__wa" data-wa target="_blank" rel="noopener">${ICON.wa}WhatsApp</a>
+ <a href="/contact" class="c-actionbar__devis" data-devis>${ICON.doc}Devis gratuit</a>`;
+  return bar;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
+  const root = document.documentElement;
 
- // ── Inject nav
- const navContainer = document.getElementById('nav-container');
- if (navContainer) navContainer.innerHTML = NAV_HTML;
+  // ── Injection nav + pied de page
+  const navContainer = document.getElementById('nav-container');
+  if (navContainer) navContainer.innerHTML = buildDesktopNav() + buildMobileNav();
+  const footerContainer = document.getElementById('footer-container');
+  if (footerContainer) footerContainer.innerHTML = buildFooter();
 
- // ── Inject footer
- const footerContainer = document.getElementById('footer-container');
- if (footerContainer) footerContainer.innerHTML = FOOTER_HTML;
+  // ── Barre d'action mobile (pages publiques avec nav)
+  if (navContainer && document.body.dataset.actionbar !== 'off') {
+    document.body.appendChild(buildActionBar());
+    root.classList.add('has-actionbar');
+  }
 
- // ── Cible du lien d'évitement : premier bloc de contenu de la page
- if (!document.getElementById('contenu')) {
- const main = document.querySelector('main, .page-wrap, header.hero, .contact-hero');
- if (main) {
- main.id = 'contenu';
- main.setAttribute('tabindex', '-1');
- }
- }
+  // ── Liens contextuels Devis / WhatsApp
+  document.querySelectorAll('[data-devis]').forEach(a => { a.href = devisUrl(); });
+  document.querySelectorAll('[data-wa]').forEach(a => { a.href = waUrl(); });
 
- // ── Active page highlight
- const page = document.body.dataset.page;
- document.querySelectorAll('[data-page]').forEach(el => {
- if (el.dataset.page === page) el.classList.add('active');
- });
- // Menu mobile : la section qui contient la page en cours s'ouvre d'office.
- document.querySelectorAll('#navMobile details').forEach(d => {
- if (d.querySelector('.active')) d.open = true;
- });
+  // ── Cible du lien d'évitement
+  if (!document.getElementById('contenu')) {
+    const main = document.querySelector('main, .page-wrap, header.hero, .c-hero, .contact-hero');
+    if (main) { main.id = 'contenu'; main.setAttribute('tabindex', '-1'); }
+  }
 
- // ── Burger menu
- const burger = document.getElementById('burger');
- const mobile = document.getElementById('navMobile');
- if (burger && mobile) {
- const setMenu = isOpen => {
-   mobile.classList.toggle('open', isOpen);
-   burger.setAttribute('aria-expanded', isOpen);
-   burger.setAttribute('aria-label', isOpen ? 'Fermer le menu' : 'Ouvrir le menu');
-   // La barre d'appel et la bulle WhatsApp flottent par-dessus le bas de
-   // l'écran : sans ça, elles masquent les derniers liens du menu mobile.
-   // La même classe voile la page et bloque son défilement.
-   document.documentElement.classList.toggle('nav-mobile-open', isOpen);
- };
- burger.addEventListener('click', () => setMenu(!mobile.classList.contains('open')));
- mobile.querySelectorAll('a').forEach(a => {
- a.addEventListener('click', () => setMenu(false));
- });
- // Toucher le voile (hors menu et hors barre de navigation) ferme le menu.
- document.addEventListener('click', e => {
-   if (mobile.classList.contains('open') && !mobile.contains(e.target) && !e.target.closest('nav')) setMenu(false);
- });
- document.addEventListener('keydown', e => {
-   if (e.key === 'Escape' && mobile.classList.contains('open')) { setMenu(false); burger.focus(); }
- });
- }
+  // ── Page active (par chemin, plus fiable que data-page)
+  document.querySelectorAll('#nav-container a[href^="/"]').forEach(a => {
+    if (normPath(a.getAttribute('href')) === CURRENT_PATH && !a.classList.contains('nav-logo') && !a.hasAttribute('data-devis')) {
+      a.classList.add('active');
+      a.setAttribute('aria-current', 'page');
+    }
+  });
+  SITE_MAP.forEach(sec => {
+    const on = sec.match && sec.match.some(m => CURRENT_PATH === m || CURRENT_PATH.startsWith(m + '/'));
+    if (!on) return;
+    document.querySelectorAll(`[data-section="${sec.id}"]`).forEach(el => {
+      if (el.tagName === 'DETAILS') el.open = true; else el.classList.add('active');
+    });
+  });
 
- // ── Dropdown menus (Services + Zones)
- document.querySelectorAll('.nav-dropdown-toggle').forEach((toggle, i) => {
- const menu = toggle.closest('.nav-dropdown').querySelector('.nav-dropdown-menu');
- if (!menu) return;
+  // ── Burger
+  const burger = document.getElementById('burger');
+  const mobile = document.getElementById('navMobile');
+  if (burger && mobile) {
+    const setMenu = isOpen => {
+      mobile.classList.toggle('open', isOpen);
+      burger.setAttribute('aria-expanded', isOpen);
+      burger.setAttribute('aria-label', isOpen ? 'Fermer le menu' : 'Ouvrir le menu');
+      root.classList.toggle('nav-mobile-open', isOpen);
+    };
+    burger.addEventListener('click', () => setMenu(!mobile.classList.contains('open')));
+    mobile.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+    document.addEventListener('click', e => {
+      if (mobile.classList.contains('open') && !mobile.contains(e.target) && !e.target.closest('.site-nav')) setMenu(false);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && mobile.classList.contains('open')) { setMenu(false); burger.focus(); }
+    });
+    // Passage en desktop avec le menu ouvert : on le referme.
+    window.matchMedia('(min-width: 1024px)').addEventListener('change', e => { if (e.matches) setMenu(false); });
+  }
 
- // Le lecteur d'écran doit annoncer qu'il s'agit d'un sous-menu, et son état.
- const menuId = menu.id || ('nav-dropdown-menu-' + i);
- menu.id = menuId;
- toggle.setAttribute('role', 'button');
- toggle.setAttribute('aria-haspopup', 'true');
- toggle.setAttribute('aria-controls', menuId);
- toggle.setAttribute('aria-expanded', 'false');
+  // ── Menus déroulants desktop (bouton séparé du lien de rubrique)
+  const closeAllDropdowns = except => {
+    document.querySelectorAll('.nav-dd-toggle[aria-expanded="true"]').forEach(t => {
+      if (t === except) return;
+      t.setAttribute('aria-expanded', 'false');
+      document.getElementById(t.getAttribute('aria-controls'))?.classList.remove('open');
+    });
+  };
+  document.querySelectorAll('.nav-dd-toggle').forEach(toggle => {
+    const menu = document.getElementById(toggle.getAttribute('aria-controls'));
+    if (!menu) return;
+    toggle.addEventListener('click', e => {
+      e.stopPropagation();
+      const willOpen = toggle.getAttribute('aria-expanded') !== 'true';
+      closeAllDropdowns(toggle);
+      toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      menu.classList.toggle('open', willOpen);
+    });
+    toggle.closest('.nav-dropdown').addEventListener('keydown', e => {
+      if (e.key === 'Escape' && menu.classList.contains('open')) { closeAllDropdowns(); toggle.focus(); }
+    });
+    // Le focus clavier qui quitte la rubrique referme le panneau.
+    toggle.closest('.nav-dropdown').addEventListener('focusout', e => {
+      if (!e.currentTarget.contains(e.relatedTarget) && e.relatedTarget) closeAllDropdowns();
+    });
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.nav-dropdown')) closeAllDropdowns(); }, { capture: true });
+  document.addEventListener('touchstart', e => { if (!e.target.closest('.nav-dropdown')) closeAllDropdowns(); }, { passive: true });
 
- const setOpen = (open) => {
- menu.classList.toggle('open', open);
- toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
- };
-
- toggle.addEventListener('click', (e) => {
- e.preventDefault();
- const willOpen = !menu.classList.contains('open');
- closeAllDropdowns();
- setOpen(willOpen);
- });
-
- // Échap referme et rend le focus au déclencheur.
- toggle.closest('.nav-dropdown').addEventListener('keydown', (e) => {
- if (e.key === 'Escape' && menu.classList.contains('open')) {
- setOpen(false);
- toggle.focus();
- }
- });
- });
-
- function closeAllDropdowns() {
- document.querySelectorAll('.nav-dropdown-menu.open').forEach(m => {
- m.classList.remove('open');
- const t = m.closest('.nav-dropdown')?.querySelector('.nav-dropdown-toggle');
- if (t) t.setAttribute('aria-expanded', 'false');
- });
- }
- // Fermer les dropdowns au clic en dehors (capture:true pour iOS Safari)
- document.addEventListener('click', (e) => {
- if (!e.target.closest('.nav-dropdown')) closeAllDropdowns();
- }, { capture: true });
- // Fermer également au touch (mobile sans délai 300ms)
- document.addEventListener('touchstart', (e) => {
- if (!e.target.closest('.nav-dropdown')) closeAllDropdowns();
- }, { passive: true });
-
- // WhatsApp widget : chargé directement via <script src="whatsapp-widget.js"> dans chaque page HTML
-
+  // ── Barre d'action masquée pendant la saisie (clavier ouvert)
+  const isField = el => el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]), textarea, select');
+  document.addEventListener('focusin', e => { if (isField(e.target)) root.classList.add('field-focus'); });
+  document.addEventListener('focusout', e => { if (isField(e.target)) root.classList.remove('field-focus'); });
 });
 
 /* ══════════════════════════════════════
-   BARRE D'APPEL MOBILE — masquage au défilement
-   Pose ou retire `callbar-hidden` sur <html>. Ce contrat est lu par
-   shared.css (transform de .mobile-call-bar) et par whatsapp-widget.js
-   (position du bouton flottant). Isolé dans son propre listener : une
-   erreur ici ne doit pas emporter la nav ni le pied de page.
+   Barre d'action / d'appel — masquage au défilement vers le bas.
+   Pose `callbar-hidden` sur <html> (lu par shared.css et whatsapp-widget.js).
 ══════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', () => {
-  if (!document.querySelector('.mobile-call-bar')) return; // absente de 12 pages
-
+  if (!document.querySelector('.c-actionbar, .mobile-call-bar')) return;
   const root = document.documentElement;
-  const SEUIL = 8;        // absorbe le micro-défilement et le rebond iOS
-  const ZONE_HAUTE = 80;  // toujours visible en haut de page
-  const ZONE_BASSE = 60;  // et en bas, où le pied de page réserve déjà la place
+  const SEUIL = 8, ZONE_HAUTE = 80, ZONE_BASSE = 60;
   let dernierY = window.scrollY;
   let enAttente = false;
-
   window.addEventListener('scroll', () => {
     if (enAttente) return;
     enAttente = true;
     requestAnimationFrame(() => {
-      const y = Math.max(0, window.scrollY); // iOS renvoie des valeurs négatives
+      const y = Math.max(0, window.scrollY);
       const enBas = (y + window.innerHeight) >= (document.body.scrollHeight - ZONE_BASSE);
       if (Math.abs(y - dernierY) > SEUIL) {
         root.classList.toggle('callbar-hidden', y > ZONE_HAUTE && y > dernierY && !enBas);
@@ -358,4 +390,50 @@ document.addEventListener('DOMContentLoaded', () => {
       enAttente = false;
     });
   }, { passive: true });
+});
+
+/* ══════════════════════════════════════
+   FAQ accordéon — uniquement .c-faq (les anciennes FAQ de page gardent
+   leur propre script : pas de double binding).
+══════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  let n = 0;
+  document.querySelectorAll('.c-faq').forEach(faq => {
+    if (faq.dataset.faqBound) return;
+    faq.dataset.faqBound = '1';
+    faq.querySelectorAll('.c-faq__item').forEach(item => {
+      const btn = item.querySelector('.c-faq__q button');
+      const panel = item.querySelector('.c-faq__a');
+      if (!btn || !panel) return;
+      if (!panel.id) panel.id = 'c-faq-a-' + (++n);
+      btn.setAttribute('aria-controls', panel.id);
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      item.classList.toggle('is-open', open);
+      btn.addEventListener('click', () => {
+        const willOpen = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        item.classList.toggle('is-open', willOpen);
+      });
+    });
+  });
+});
+
+/* ══════════════════════════════════════
+   Révélation au défilement (.reveal → .visible). Sans IntersectionObserver
+   ou avec prefers-reduced-motion : tout est affiché d'emblée.
+══════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  const els = document.querySelectorAll('.reveal:not(.visible)');
+  if (!els.length) return;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) {
+    els.forEach(el => el.classList.add('visible'));
+    return;
+  }
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting) { en.target.classList.add('visible'); io.unobserve(en.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+  els.forEach(el => io.observe(el));
 });
