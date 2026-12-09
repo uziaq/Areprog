@@ -7241,10 +7241,11 @@ var SOURCE_LABEL = {
   simulateur: { txt: '📊 Simulateur', col: 'var(--orange)' },
   deblocage:  { txt: '🔓 Déblocage calculateur', col: 'var(--green)' },
   reparation: { txt: '🛠️ Réparation boîtier', col: 'var(--green)' },
-  'compte-pro': { txt: '🏢 Compte pro à valider', col: 'var(--orange)' }
+  'compte-pro': { txt: '🏢 Nouveau compte pro', col: 'var(--orange)' }
 };
 
-// Étapes du suivi public des réparations de boîtier (/reparation/suivi) —
+// Étapes d'une réparation de boîtier, vues par le client dans son espace
+// (/reparation/compte) —
 // mêmes clés que ETAPES dans netlify/function/reparation/reparation.js.
 var REP_ETAPES = [
   ['enregistree', 'Demande enregistrée'], ['recue', 'Pièce reçue'], ['diagnostic', 'Diagnostic en cours'],

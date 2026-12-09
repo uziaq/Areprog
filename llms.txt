@@ -27,7 +27,7 @@ Points clés :
 ## Réparation
 
 - [Réparation de calculateurs](https://areprog.fr/reparation) : hub de la réparation de boîtiers électroniques par envoi postal (toute la France) ou dépôt à l'atelier ; recherche par référence, diagnostic sous 24 h ouvrées, retour offert, garantie 12 mois, tarif pro HT −10 %.
-- [Demande de prise en charge](https://areprog.fr/reparation/demande) · [Suivi de dossier](https://areprog.fr/reparation/suivi) · [Compte professionnel](https://areprog.fr/reparation/pro)
+- [Confier un boîtier](https://areprog.fr/reparation/demande) · [Espace client](https://areprog.fr/reparation/compte) · [Compte professionnel](https://areprog.fr/reparation/pro)
 - [Boîtier CAS3 BMW / MINI](https://areprog.fr/reparation/cas3-bmw-mini) : forfait 200,00 € TTC.
 - [Module BCM2 Audi (J393)](https://areprog.fr/reparation/bcm2-audi) : forfait 264,00 € TTC.
 - [Antivol de direction ELV / ESL Mercedes](https://areprog.fr/reparation/elv-esl-mercedes) : forfait 400,00 € TTC.

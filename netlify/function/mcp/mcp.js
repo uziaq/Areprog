@@ -1244,7 +1244,7 @@ const TOOLS = [
   },
   {
     name: 'lister_demandes',
-    description: 'Demandes reçues via le formulaire de contact / simulateur / déblocage calculateur / réparation de boîtier (/reparation/demande, source "reparation", avec dossier REP-… et étape de suivi) / ouverture de compte pro (source "compte-pro") du site (leads), les plus récentes d\'abord.',
+    description: 'Demandes reçues via le formulaire de contact / simulateur / déblocage calculateur / réparation de boîtier (/reparation/demande, source "reparation", avec dossier REP-… et étape de suivi) / compte professionnel ouvert dans l\'espace client (source "compte-pro", pour information : le compte est déjà actif) du site (leads), les plus récentes d\'abord.',
     inputSchema: { type: 'object', properties: { statut: { type: 'string', description: 'ex. nouveau' }, limite: { type: 'number' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
@@ -1491,7 +1491,7 @@ const TOOLS = [
   // ── Demandes du site ──────────────────────────────────────
   {
     name: 'modifier_statut_demande',
-    description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation"), "etapeReparation" fait avancer le suivi public vu par le client sur /reparation/suivi (et "suiviColis" note le n° de suivi du retour).',
+    description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation"), "etapeReparation" fait avancer l\'avancement vu par le client dans son espace client (/reparation/compte) (et "suiviColis" note le n° de suivi du retour).',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, statut: { type: 'string', enum: ['traite', 'nouveau'] },
       etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'prete', 'expediee', 'annulee'] },

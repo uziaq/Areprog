@@ -198,7 +198,7 @@ async function buildFiche(d, tpl, opts) {
   // ── Conditions + mentions ──
   const cond = 'Conditions : le forfait couvre le diagnostic, la réparation du boîtier décrit et ses essais. Si la panne dépasse le forfait ou si la pièce ne correspond pas à la demande, un devis est soumis au client avant toute intervention. '
     + 'Le colis voyage à l\'aller sous la responsabilité de l\'expéditeur : emballage soigné et envoi suivi recommandés. Le boîtier est renvoyé après règlement de la facture. '
-    + 'Les données saisies servent uniquement au traitement de la demande. Suivi du dossier : areprog.fr/reparation/suivi (n° de dossier + code postal).';
+    + 'Les données saisies servent uniquement au traitement de la demande. Avancement du dossier : espace client, areprog.fr/reparation/compte.';
   wrap(cond, font, 7, W - 2 * M).forEach((l) => { if (y > M + 24) { T(l, M, y, 7, font, grey); y -= 8.6; } });
   const legal = [tpl.legal].filter(Boolean).join(' ');
   if (legal) {

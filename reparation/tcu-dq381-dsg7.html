@@ -78,6 +78,11 @@
       "@type": "PropertyValue",
       "name": "Références",
       "value": "DQ381, DQ380, 0DE927711, 0DL927711, 0GC325025, DSG7 humide"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "Codes défaut fréquents",
+      "value": "P0700, P0613, P0841, U0101"
     }
   ]
 }
@@ -126,7 +131,7 @@
       "name": "Combien de temps dure une réparation ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Diagnostic sous 24 h ouvrées après réception, réparation le plus souvent en 2 à 5 jours ouvrés, hors temps de transport. Vous suivez l'avancement en ligne avec votre n° de dossier et votre code postal."
+        "text": "Diagnostic sous 24 h ouvrées après réception, réparation le plus souvent en 2 à 5 jours ouvrés, hors temps de transport. Chaque étape (réception, diagnostic, réparation, expédition) s'affiche, datée, dans votre espace client."
       }
     },
     {
@@ -146,7 +151,7 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=202612071"/>
-  <link rel="stylesheet" href="/reparation.css?v=20261204"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261209"/>
 </head>
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
@@ -224,6 +229,21 @@
         </div>
       </section>
 
+      <section class="rep-section" id="codes-defaut">
+        <div class="section-tag">Codes défaut</div>
+        <h2 class="section-title">Exemples de<br><em>codes défaut</em></h2>
+        <p class="rep-lead">Codes souvent relevés au diagnostic quand ce boîtier est en cause. Un code seul ne suffit pas : il peut aussi venir d'un faisceau, d'une alimentation ou d'un autre calculateur. Notez ceux que vous avez dans votre demande, nous vous disons avant l'envoi si le boîtier est probablement en cause.</p>
+        <table class="rep-table rep-codes">
+          <thead><tr><th scope="col">Code</th><th scope="col">Signification</th></tr></thead>
+          <tbody>
+            <tr><td><code>P0700</code></td><td>Système de commande de boîte : défaut signalé</td></tr>
+            <tr><td><code>P0613</code></td><td>Processeur du calculateur de boîte</td></tr>
+            <tr><td><code>P0841</code></td><td>Capteur de pression hydraulique : plage / fonctionnement</td></tr>
+            <tr><td><code>U0101</code></td><td>Perte de communication avec le calculateur de boîte</td></tr>
+          </tbody>
+        </table>
+      </section>
+
       <section class="rep-section">
         <div class="section-tag">Références</div>
         <h2 class="section-title">Références et<br><em>véhicules compatibles</em></h2>
@@ -239,11 +259,11 @@
       <section class="rep-section">
         <div class="section-tag">Le déroulé</div>
         <h2 class="section-title">Comment se passe<br><em>la réparation</em></h2>
-      <div class="rep-steps">
-        <div class="rep-step"><h3>Demande en ligne</h3><p>Choisissez votre boîtier et remplissez la demande de prise en charge. Vous recevez aussitôt votre n° de dossier et la fiche à imprimer.</p></div>
-        <div class="rep-step"><h3>Envoi du boîtier</h3><p>Emballez soigneusement la pièce, glissez la fiche dans le colis et expédiez-la en envoi suivi. Vous êtes à côté de Biarritz ? Déposez-la à l'atelier.</p></div>
-        <div class="rep-step"><h3>Réparation et tests</h3><p>Réparation sur carte, restauration des données, puis essais de fonctionnement complets.</p></div>
-        <div class="rep-step"><h3>Retour</h3><p>Votre boîtier repart en envoi suivi dès le paiement reçu. Le retour en envoi suivi est compris dans le forfait.</p></div>
+      <div class="rep-steps rep-steps-4">
+        <div class="rep-step"><h3>Votre espace</h3><p>Ouvrez votre espace client (une minute, actif tout de suite), choisissez le boîtier et décrivez la panne. La fiche de colis se télécharge aussitôt.</p></div>
+        <div class="rep-step"><h3>Le colis</h3><p>Boîtier non ouvert, sachet antistatique, carton calé, fiche à l'intérieur, envoi suivi. Près de Biarritz, vous pouvez aussi le déposer à l'atelier.</p></div>
+        <div class="rep-step"><h3>L'établi</h3><p>Sauvegarde des données, diagnostic sous 24 h ouvrées, réparation sur carte et essais. Hors forfait ? Devis d'abord, rien sans votre accord.</p></div>
+        <div class="rep-step"><h3>Le retour</h3><p>Facture par e-mail, règlement par virement ou carte, puis départ en envoi suivi. Le retour en envoi suivi est compris dans le forfait. Chaque étape s'affiche dans votre espace.</p></div>
       </div>
         <div style="margin-top:1.6rem"><a href="/reparation/demande?b=tcu-dq381-dsg7" class="btn btn-primary">Demander une prise en charge</a></div>
       </section>
@@ -258,7 +278,7 @@
         </details>
         <details>
           <summary>Combien de temps dure une réparation ?</summary>
-          <p>Diagnostic sous 24 h ouvrées après réception, réparation le plus souvent en 2 à 5 jours ouvrés, hors temps de transport. Vous suivez l'avancement en ligne avec votre n° de dossier et votre code postal.</p>
+          <p>Diagnostic sous 24 h ouvrées après réception, réparation le plus souvent en 2 à 5 jours ouvrés, hors temps de transport. Chaque étape (réception, diagnostic, réparation, expédition) s'affiche, datée, dans votre espace client.</p>
         </details>
         <details>
           <summary>Que se passe-t-il si mon boîtier est irréparable ?</summary>

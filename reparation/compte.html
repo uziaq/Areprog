@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Espace client — Réparation de calculateurs | AREPROG</title>
+  <meta name="description" content="Votre espace client AREPROG : confiez un calculateur à réparer et suivez chaque réparation étape par étape. Particuliers et professionnels."/>
+  <link rel="canonical" href="https://areprog.fr/reparation/compte"/>
+  <meta name="robots" content="noindex, follow"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=202612071"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261209"/>
+</head>
+<body data-page="reparation" data-universe="reparation">
+  <div id="nav-container"></div>
+  <main class="page-wrap" id="contenu">
+    <div class="rc-page">
+      <nav class="rep-crumbs" aria-label="Fil d'Ariane"><a href="/">Accueil</a> / <a href="/reparation">Réparations</a> / <span aria-current="page">Espace client</span></nav>
+
+      <!-- Non connecté -->
+      <section id="v-accueil" class="rc-split" hidden>
+        <div class="rc-pitch">
+          <div class="section-tag">Espace client</div>
+          <h1>Vos réparations,<br><em>au même endroit</em></h1>
+          <p class="rep-lead">Créez votre espace en une minute : il est actif immédiatement, sans attendre de validation. Ensuite, chaque boîtier confié se suit ici, de la réception à l'expédition.</p>
+          <ul class="rc-atouts">
+            <li><b>Demande en 2 minutes</b><span>Vos coordonnées sont déjà remplies, il ne reste que le boîtier et la panne.</span></li>
+            <li><b>Avancement en direct</b><span>Réception, diagnostic, réparation, expédition : chaque étape est datée.</span></li>
+            <li><b>Fiche toujours disponible</b><span>La fiche de prise en charge à glisser dans le colis se retélécharge à tout moment.</span></li>
+            <li><b>Professionnels</b><span>Compte pro actif tout de suite : prix HT −10 %, facture au nom de la société.</span></li>
+          </ul>
+        </div>
+        <div class="rc-carte" id="acces"></div>
+      </section>
+
+      <!-- Nouveau mot de passe -->
+      <section id="v-reinit" class="rc-carte rc-etroit" hidden>
+        <h1 class="rc-h1">Nouveau mot de passe</h1>
+        <form id="f-reinit" novalidate>
+          <div class="rc-fg"><label for="r-mdp">Nouveau mot de passe <i aria-hidden="true">*</i></label>
+            <div class="rc-mdp"><input id="r-mdp" class="rc-input" type="password" autocomplete="new-password" minlength="8" maxlength="200" required/><button type="button" class="rc-voir" aria-label="Afficher le mot de passe">Voir</button></div>
+            <small class="rc-aide">8 caractères minimum.</small></div>
+          <p class="rc-err" role="alert" id="r-err"></p>
+          <button type="submit" class="btn btn-primary rc-go">Enregistrer et me connecter</button>
+        </form>
+      </section>
+
+      <!-- Connecté -->
+      <section id="v-espace" hidden>
+        <div class="rc-entete">
+          <div>
+            <div class="section-tag" id="e-type">Espace client</div>
+            <h1 class="rc-h1" id="e-bonjour">Bonjour</h1>
+            <p class="rc-sous" id="e-sous"></p>
+          </div>
+          <div class="rc-actions">
+            <a href="/reparation/demande" class="btn btn-primary">Confier un boîtier</a>
+            <button type="button" class="btn btn-blue-outline" id="b-infos" aria-expanded="false" aria-controls="infos">Mes informations</button>
+            <button type="button" class="rc-lien" id="b-sortir">Se déconnecter</button>
+          </div>
+        </div>
+
+        <form id="infos" class="rc-carte rc-infos" hidden novalidate>
+          <h2>Mes informations</h2>
+          <div class="rc-row" id="i-pro" hidden>
+            <div class="rc-fg"><label for="i-societe">Raison sociale <i aria-hidden="true">*</i></label><input id="i-societe" class="rc-input" maxlength="120"/></div>
+            <div class="rc-fg"><label for="i-tva">N° de TVA</label><input id="i-tva" class="rc-input" maxlength="20"/></div>
+          </div>
+          <div class="rc-row">
+            <div class="rc-fg"><label for="i-prenom">Prénom <i aria-hidden="true">*</i></label><input id="i-prenom" class="rc-input" maxlength="60" required/></div>
+            <div class="rc-fg"><label for="i-nom">Nom <i aria-hidden="true">*</i></label><input id="i-nom" class="rc-input" maxlength="60" required/></div>
+          </div>
+          <div class="rc-row">
+            <div class="rc-fg"><label for="i-tel">Téléphone <i aria-hidden="true">*</i></label><input id="i-tel" class="rc-input" type="tel" maxlength="30" required/></div>
+            <div class="rc-fg"><label>E-mail (identifiant)</label><input id="i-email" class="rc-input" disabled/></div>
+          </div>
+          <div class="rc-fg"><label for="i-adresse">Adresse <i aria-hidden="true">*</i></label><input id="i-adresse" class="rc-input" maxlength="160" required/></div>
+          <div class="rc-row rc-row-cp">
+            <div class="rc-fg"><label for="i-cp">Code postal <i aria-hidden="true">*</i></label><input id="i-cp" class="rc-input" maxlength="10" required/></div>
+            <div class="rc-fg"><label for="i-ville">Ville <i aria-hidden="true">*</i></label><input id="i-ville" class="rc-input" maxlength="80" required/></div>
+          </div>
+          <p class="rc-err" role="alert" id="i-err"></p><p class="rc-ok" role="status" id="i-ok"></p>
+          <button type="submit" class="btn btn-primary rc-go">Enregistrer</button>
+        </form>
+
+        <h2 class="rc-h2">Mes réparations</h2>
+        <div id="dossiers" aria-live="polite"><p class="rc-vide">Chargement…</p></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+  <script src="/reparation-compte.js?v=20261209"></script>
+  <script>
+  (function () {
+    var R = window.RepCompte;
+    var $ = function (id) { return document.getElementById(id); };
+    var params = new URLSearchParams(location.search);
+    var ouvert = params.get('dossier');
+    var eur = function (n) { return n.toFixed(2).replace('.', ',') + ' €'; };
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var date = function (iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
+    var dateCourte = function (iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''; };
+
+    function montrer(id) { ['v-accueil', 'v-reinit', 'v-espace'].forEach(function (v) { $(v).hidden = v !== id; }); }
+
+    function accueil() {
+      montrer('v-accueil');
+      R.monterAcces($('acces'), {
+        typeInitial: params.get('type') === 'pro' ? 'pro' : 'part',
+        vueInitiale: params.get('vue') === 'connexion' ? 'connexion' : 'inscription',
+        onConnecte: function () { espace(); window.scrollTo({ top: 0 }); },
+      });
+    }
+
+    function remplirInfos(c) {
+      ['prenom', 'nom', 'tel', 'adresse', 'cp', 'ville', 'societe', 'tva'].forEach(function (k) { if ($('i-' + k)) $('i-' + k).value = c[k] || ''; });
+      $('i-email').value = c.email;
+      $('i-pro').hidden = c.type !== 'pro';
+    }
+
+    function entete(c) {
+      $('e-bonjour').textContent = 'Bonjour ' + c.prenom;
+      $('e-type').textContent = c.type === 'pro' ? 'Espace professionnel' : 'Espace client';
+      $('e-sous').textContent = c.type === 'pro' ? c.societe + ' · tarif professionnel HT −10 % appliqué' : c.email;
+      remplirInfos(c);
+    }
+
+    // Jauge horizontale : une case par étape prévue, remplie jusqu'à l'étape en cours.
+    function carte(d) {
+      var idx = d.etapes.map(function (e) { return e.k; }).indexOf(d.etape);
+      var courant = d.etapes[idx] || d.etapes[0];
+      var close = d.etape === 'annulee', fini = d.etape === 'expediee';
+      var prix = d.tarif ? (d.tarif.aPartirDe ? 'dès ' : '') + (d.profil === 'pro' ? eur(d.tarif.ht) + ' HT' : eur(d.tarif.ttc) + ' TTC') : 'sur devis';
+      var cases = d.etapes.map(function (e, i) {
+        return '<li class="' + (i < idx ? 'fait' : i === idx ? 'encours' : '') + '" title="' + esc(e.titre) + '"><span></span></li>';
+      }).join('');
+      var histo = d.etapes.filter(function (e) { return e.at; }).reverse().map(function (e) {
+        return '<li><time>' + esc(dateCourte(e.at)) + '</time><b>' + esc(e.titre) + '</b><span>' + esc(e.desc) + '</span></li>';
+      }).join('');
+      return '<article class="rc-dossier' + (fini ? ' rc-fini' : '') + (close ? ' rc-clos' : '') + '" id="d-' + esc(d.dossier) + '">'
+        + '<div class="rc-d-tete"><div><span class="rc-d-num">' + esc(d.dossier) + '</span><h3>' + esc(d.boitier) + '</h3>'
+        + '<p>' + esc([d.vehicule, d.ref && 'réf. ' + d.ref].filter(Boolean).join(' · ')) + '</p></div>'
+        + '<div class="rc-d-prix"><b>' + esc(prix) + '</b><small>Déposé le ' + esc(date(d.creeLe)) + '</small></div></div>'
+        + '<div class="rc-d-etat"><strong>' + esc(courant.titre) + '</strong><span>' + esc(courant.desc) + '</span></div>'
+        + (close ? '' : '<ol class="rc-jauge" aria-label="Étape ' + (idx + 1) + ' sur ' + d.etapes.length + '">' + cases + '</ol>')
+        + (d.suiviColis ? '<p class="rc-colis">N° de suivi du retour : <b>' + esc(d.suiviColis) + '</b></p>' : '')
+        + '<details' + (ouvert === d.dossier ? ' open' : '') + '><summary>Historique et documents</summary>'
+        + '<ul class="rc-histo">' + histo + '</ul>'
+        + '<div class="rc-d-liens">'
+        + (d.envoi === 'postal' && !fini && !close ? '<button type="button" class="btn btn-blue-outline rc-pdf" data-dossier="' + esc(d.dossier) + '">Fiche de prise en charge (PDF)</button>' : '')
+        + (d.slug && d.slug !== 'autre' ? '<a href="/reparation/' + esc(d.slug) + '">Fiche du boîtier</a>' : '')
+        + '<a href="tel:+33667924630">Une question ? 06 67 92 46 30</a></div>'
+        + '</details></article>';
+    }
+
+    function dossiers(liste) {
+      var el = $('dossiers');
+      if (!liste.length) {
+        el.innerHTML = '<div class="rc-carte rc-vide"><p><b>Aucune réparation pour l\'instant.</b></p><p>Confiez votre premier boîtier : la demande prend deux minutes et vous recevez aussitôt la fiche à glisser dans le colis.</p><a href="/reparation/demande" class="btn btn-primary">Confier un boîtier</a></div>';
+        return;
+      }
+      var enCours = liste.filter(function (d) { return d.etape !== 'expediee' && d.etape !== 'annulee'; });
+      var finis = liste.filter(function (d) { return d.etape === 'expediee' || d.etape === 'annulee'; });
+      el.innerHTML = (enCours.length ? '<div class="rc-grille">' + enCours.map(carte).join('') + '</div>' : '')
+        + (finis.length ? '<h3 class="rc-h3">Terminées</h3><div class="rc-grille">' + finis.map(carte).join('') + '</div>' : '');
+      el.querySelectorAll('.rc-pdf').forEach(function (b) { b.addEventListener('click', function () { telecharger(b); }); });
+      if (ouvert && $('d-' + ouvert)) $('d-' + ouvert).scrollIntoView({ block: 'center' });
+    }
+
+    function telecharger(b) {
+      var n = b.getAttribute('data-dossier');
+      b.disabled = true;
+      R.api('fiche', { dossier: n }).then(function (j) {
+        b.disabled = false;
+        var bin = atob(j.pdf), bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        var a = document.createElement('a'); a.href = url; a.download = 'prise-en-charge-' + n + '.pdf';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }, function (e) { b.disabled = false; alerteSession(e); });
+    }
+
+    function alerteSession(e) {
+      if (e && e.session === false) { accueil(); return; }
+      $('dossiers').insertAdjacentHTML('afterbegin', '<p class="rc-err">' + esc(e.message) + '</p>');
+    }
+
+    function espace() {
+      montrer('v-espace');
+      var c = R.compte(); if (c) entete(c);
+      R.api('moi').then(function (j) { entete(j.compte); dossiers(j.dossiers); }, function (e) {
+        if (e.session === false) accueil(); else $('dossiers').innerHTML = '<p class="rc-err">' + esc(e.message) + '</p>';
+      });
+    }
+
+    $('b-sortir').addEventListener('click', function () { R.deconnecter(); accueil(); });
+    $('b-infos').addEventListener('click', function () {
+      var f = $('infos'); f.hidden = !f.hidden; this.setAttribute('aria-expanded', String(!f.hidden));
+    });
+    $('infos').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      $('i-err').textContent = ''; $('i-ok').textContent = '';
+      var d = {}; ['prenom', 'nom', 'tel', 'adresse', 'cp', 'ville', 'societe', 'tva'].forEach(function (k) { d[k] = $('i-' + k).value.trim(); });
+      R.api('profil', d).then(function (j) { entete(j.compte); $('i-ok').textContent = 'Informations enregistrées.'; },
+        function (e) { if (e.session === false) accueil(); else $('i-err').textContent = e.message; });
+    });
+
+    document.querySelectorAll('#v-reinit .rc-voir').forEach(function (b) {
+      b.addEventListener('click', function () { var i = b.previousElementSibling; var m = i.type === 'password'; i.type = m ? 'text' : 'password'; b.textContent = m ? 'Masquer' : 'Voir'; });
+    });
+    $('f-reinit').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var mdp = $('r-mdp').value;
+      if (mdp.length < 8) { $('r-err').textContent = 'Mot de passe : 8 caractères minimum.'; return; }
+      R.api('reinit', { jeton: params.get('reinit'), motDePasse: mdp }).then(function () {
+        history.replaceState(null, '', location.pathname); espace();
+      }, function (e) { $('r-err').textContent = e.message; });
+    });
+
+    if (params.get('reinit')) montrer('v-reinit');
+    else if (R.connecte()) espace();
+    else accueil();
+  })();
+  </script>
+  <script src="/nav.js?v=20261209"></script>
+  <script src="/whatsapp-widget.js?v=20261207"></script>
+</body>
+</html>

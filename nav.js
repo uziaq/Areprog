@@ -67,8 +67,8 @@ const SITE_MAP = [
         { label: 'Tous les boîtiers réparés', href: '/reparation', badge: 'new' },
         { label: 'Réparation CAS3 BMW · MINI', href: '/reparation/cas3-bmw-mini' },
         { label: 'Réparation BCM2 Audi (J393)', href: '/reparation/bcm2-audi' },
-        { label: 'Demander une prise en charge', href: '/reparation/demande' },
-        { label: 'Suivre mon dossier', href: '/reparation/suivi' },
+        { label: 'Confier un boîtier', href: '/reparation/demande' },
+        { label: 'Mon espace client', href: '/reparation/compte' },
         { label: 'Compte professionnel', href: '/reparation/pro' },
       ] },
       { label: 'Activations', items: [

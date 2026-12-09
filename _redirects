@@ -82,7 +82,7 @@
 /reparation/calculateur-airbag-crash         /reparation/calculateur-airbag-crash.html        200
 /reparation/reservoir-adblue-psa             /reparation/reservoir-adblue-psa.html            200
 /reparation/demande                          /reparation/demande.html                         200
-/reparation/suivi                            /reparation/suivi.html                           200
+/reparation/compte                           /reparation/compte.html                          200
 /reparation/pro                              /reparation/pro.html                             200
 # REPARATION:END
 /entretien/vidange-boite-automatique         /entretien/vidange-boite-automatique.html        200
@@ -189,6 +189,8 @@
 /activation-carplay                       /activation/carplay                           301
 /activation-carplay.html                  /activation/carplay                           301
 # Réparation BCM2 sortie de l'univers Diagnostic (déc. 2026)
+/reparation/suivi                         /reparation/compte                            301
+/reparation/suivi.html                    /reparation/compte                            301
 /diagnostic/reparation-bcm2-audi          /reparation/bcm2-audi                         301
 /diagnostic/reparation-bcm2-audi.html     /reparation/bcm2-audi                         301
 /reprogrammation.html                     /reprogrammation                              301
