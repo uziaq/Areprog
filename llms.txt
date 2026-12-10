@@ -58,6 +58,7 @@ Points clés :
 - [Calculateur verrouillé : pourquoi et comment le débloquer](https://areprog.fr/blog/calculateur-verrouille-debloquer)
 - [Envoyer son calculateur par la poste](https://areprog.fr/blog/envoyer-calculateur-par-la-poste)
 - [Bosch MG1 et MD1 : ce qu'il faut savoir](https://areprog.fr/blog/bosch-mg1-md1-deblocage)
+- [Code défaut P0299 : turbo en sous-pression](https://areprog.fr/blog/code-defaut-p0299)
 
 ## Mentions légales
 

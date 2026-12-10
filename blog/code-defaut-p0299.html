@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+  <meta name="robots" content="index, follow"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="referrer" content="strict-origin-when-cross-origin"/>
+  <title>Code défaut P0299 : turbo en sous-pression | AREPROG</title>
+  <meta name="description" content="Code P0299 : pression de turbo insuffisante. Symptômes, causes fréquentes (fuite, géométrie variable, capteur) et diagnostic avant de changer le turbo."/>
+  <link rel="canonical" href="https://areprog.fr/blog/code-defaut-p0299"/>
+  <meta property="og:title" content="Code défaut P0299 : turbo en sous-pression | AREPROG"/>
+  <meta property="og:description" content="Code P0299 : pression de turbo insuffisante. Symptômes, causes fréquentes (fuite, géométrie variable, capteur) et diagnostic avant de changer le turbo."/>
+  <meta property="og:type" content="article"/>
+  <meta property="og:url" content="https://areprog.fr/blog/code-defaut-p0299"/>
+  <meta property="og:site_name" content="AREPROG"/>
+  <meta property="og:image" content="https://areprog.fr/og-image.jpg"/>
+  <meta property="og:image:width" content="1200"/>
+  <meta property="og:image:height" content="630"/>
+  <meta property="og:locale" content="fr_FR"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Code défaut P0299 : turbo en sous-pression | AREPROG"/>
+  <meta name="twitter:description" content="Code P0299 : pression de turbo insuffisante. Symptômes, causes fréquentes (fuite, géométrie variable, capteur) et diagnostic avant de changer le turbo."/>
+  <meta name="twitter:image" content="https://areprog.fr/og-image.jpg"/>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Code défaut P0299 : turbo en sous-pression, causes et solutions", "description": "Code P0299 : pression de turbo insuffisante. Symptômes, causes fréquentes (fuite, géométrie variable, capteur) et diagnostic avant de changer le turbo.", "image": "https://areprog.fr/og-image.jpg", "inLanguage": "fr-FR", "mainEntityOfPage": "https://areprog.fr/blog/code-defaut-p0299", "author": {"@type": "Organization", "@id": "https://areprog.fr/#organisation", "name": "AREPROG", "url": "https://areprog.fr/", "logo": {"@type": "ImageObject", "url": "https://areprog.fr/favicon-512.png", "width": 512, "height": 512}}, "publisher": {"@type": "Organization", "@id": "https://areprog.fr/#organisation", "name": "AREPROG", "url": "https://areprog.fr/", "logo": {"@type": "ImageObject", "url": "https://areprog.fr/favicon-512.png", "width": 512, "height": 512}}, "datePublished": "2026-12-09", "dateModified": "2026-12-09", "about": {"@id": "https://areprog.fr/diagnostic#service"}}
+  </script>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://areprog.fr/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://areprog.fr/blog"}, {"@type": "ListItem", "position": 3, "name": "Code défaut P0299 : turbo en sous-pression, causes et solutions", "item": "https://areprog.fr/blog/code-defaut-p0299"}]}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=202612071"/>
+  <link rel="stylesheet" href="/guide-reprogrammation-moteur.css?v=20261206"/>
+  <link rel="stylesheet" href="/blog.css?v=20261206"/>
+</head>
+<body data-page="blog">
+  <div id="nav-container"></div>
+  <main class="page-wrap" id="contenu" tabindex="-1">
+
+    <div class="blog-breadcrumb" role="navigation" aria-label="Fil d'Ariane">
+      <a href="/">Accueil</a> <span aria-hidden="true">›</span> <a href="/blog">Blog</a> <span aria-hidden="true">›</span> <span>Diagnostic</span>
+    </div>
+
+    <header class="guide-header">
+      <div class="section-tag">Diagnostic</div>
+      <h1 class="section-title">Code défaut P0299&nbsp;:<br><em>turbo en sous-pression</em></h1>
+      <p>Perte de puissance, voyant moteur, voiture qui passe en mode dégradé : votre lecteur OBD affiche P0299. Ce code ne veut pas dire que le turbo est mort. Voici ce qu'il signifie, ses causes les plus fréquentes et comment trouver la bonne avant de changer la moindre pièce.</p>
+      <div class="guide-meta">
+        <span class="guide-meta-item">Décembre 2026</span>
+        <span class="guide-meta-item">6 min de lecture</span>
+        <span class="guide-meta-item">AREPROG · Atelier de Biarritz</span>
+      </div>
+    </header>
+
+    <div class="guide-toc">
+      <div class="toc-title">Sommaire</div>
+      <div class="toc-list">
+        <a href="#definition" class="toc-link">Ce que signifie le code P0299</a>
+        <a href="#symptomes" class="toc-link">Les symptômes</a>
+        <a href="#causes" class="toc-link">Les causes les plus fréquentes</a>
+        <a href="#diagnostic" class="toc-link">Comment on le diagnostique</a>
+        <a href="#rouler" class="toc-link">Peut-on continuer à rouler ?</a>
+        <a href="#faq" class="toc-link">Questions fréquentes</a>
+      </div>
+    </div>
+
+    <div class="guide-body">
+      <article class="guide-content">
+
+        <section class="guide-section" id="definition">
+          <h2>Ce que signifie<br><em>le code P0299</em></h2>
+<p>P0299 est un code défaut générique OBD, le même sur toutes les marques. Son libellé officiel : <strong>« Turbocharger/Supercharger A Underboost Condition »</strong>, soit en français « pression de suralimentation insuffisante ».</p>
+<p>Concrètement, le calculateur moteur demande au turbo une certaine pression d'air (la <strong>consigne</strong>). Un capteur de pression de suralimentation mesure ce qui arrive réellement dans l'admission. Quand la pression mesurée reste trop longtemps sous la consigne, le calculateur enregistre P0299, allume le voyant moteur et, souvent, limite la puissance pour protéger le moteur.</p>
+<p>Retenez l'essentiel : <strong>P0299 décrit un symptôme, pas une pièce</strong>. Le calculateur constate qu'il manque de la pression. Il ne dit pas pourquoi.</p>
+        </section>
+
+        <section class="guide-section" id="symptomes">
+          <h2>Les symptômes<br><em>qui accompagnent P0299</em></h2>
+<ul>
+<li>Voyant moteur allumé (orange, le plus souvent fixe).</li>
+<li>Perte de puissance nette, surtout en montée ou à l'accélération.</li>
+<li>Passage en <strong>mode dégradé</strong> : le moteur est bridé, ne prend plus de tours, puis repart normalement après un redémarrage… jusqu'à la prochaine fois.</li>
+<li>Sifflement ou souffle anormal à l'accélération (typique d'une fuite d'air).</li>
+<li>Fumée noire à l'échappement sur un diesel, quand le mélange devient trop riche faute d'air.</li>
+<li>Bruit métallique ou sirène côté turbo, parfois avec des traces d'huile : là, le turbo lui-même est suspect.</li>
+</ul>
+        </section>
+
+        <section class="guide-section" id="causes">
+          <h2>Les causes<br><em>les plus fréquentes</em></h2>
+<p>Le turbo n'est qu'un maillon de la chaîne. Tout ce qui fait fuir l'air, freine les gaz d'échappement ou fausse la mesure peut déclencher P0299.</p>
+<div class="table-scroll">
+<table class="gains-table">
+<thead><tr><th>Cause</th><th>Ce qu'on observe</th></tr></thead>
+<tbody>
+<tr><td>Fuite sur le circuit d'air (durite fendue, collier desserré, échangeur percé)</td><td>Sifflement, défaut qui apparaît surtout en charge</td></tr>
+<tr><td>Géométrie variable grippée par la calamine (diesel)</td><td>Défaut intermittent, souvent après de longs trajets à bas régime</td></tr>
+<tr><td>Commande du turbo défaillante (actionneur électrique, capsule à dépression, électrovanne, durites de dépression)</td><td>Le turbo ne réagit pas ou mal aux ordres du calculateur</td></tr>
+<tr><td>Wastegate ou soupape de décharge défectueuse (essence)</td><td>Pression qui chute ou ne monte jamais à la consigne</td></tr>
+<tr><td>Capteur de pression de suralimentation encrassé ou HS</td><td>Valeur mesurée incohérente, moteur parfois sain</td></tr>
+<tr><td>Vanne EGR encrassée ou bloquée ouverte</td><td>Trous à l'accélération, fumée sur diesel</td></tr>
+<tr><td>Échappement restreint (FAP ou catalyseur colmaté)</td><td>Perte de puissance générale, régénérations fréquentes</td></tr>
+<tr><td>Turbo usé (jeu à l'axe, roue abîmée)</td><td>Bruit, consommation ou traces d'huile</td></tr>
+</tbody>
+</table></div>
+<h3>Diesel ou essence : ce qui change</h3>
+<p>Sur la plupart des diesels, le turbo est à <strong>géométrie variable</strong> : des ailettes mobiles règlent la pression. Si elles s'encrassent et se grippent, le calculateur ne peut plus obtenir la pression demandée. C'est l'une des causes les plus courantes de P0299 sur un diesel qui roule beaucoup en ville. Un FAP colmaté peut aussi freiner les gaz d'échappement : notre article sur le <a href="/blog/fap-encrasse-symptomes-solutions">FAP encrassé</a> détaille ce cas.</p>
+<p>Sur un moteur essence turbo, on regarde d'abord la <strong>wastegate</strong> (et sa tringlerie), la soupape de décharge et les durites plastiques entre le turbo et le papillon, qui peuvent se fendre avec le temps et la chaleur.</p>
+        </section>
+
+        <section class="guide-section" id="diagnostic">
+          <h2>Comment on diagnostique<br><em>un P0299 à l'atelier</em></h2>
+<p>L'erreur classique : lire P0299 et commander un turbo. Si la vraie cause est une simple durite fendue, le défaut revient dès le premier essai. Et si le turbo a lâché à cause d'un problème de lubrification, un turbo neuf risque de subir le même sort. Notre méthode :</p>
+<ol>
+<li><strong>Lecture de tous les calculateurs</strong>, pas seulement le moteur, avec les conditions d'apparition enregistrées (régime, charge, température). Les autres défauts présents (capteur, actionneur, EGR, FAP) orientent souvent directement vers la cause.</li>
+<li><strong>Essai routier avec mesures en temps réel</strong> : on compare pression de consigne et pression mesurée. Un écart en pleine charge oriente vers une fuite ou la commande du turbo ; une consigne elle-même basse indique que le calculateur bride le moteur pour une autre raison.</li>
+<li><strong>Tests d'actionneurs</strong> : on pilote la géométrie variable ou la wastegate depuis l'outil pour vérifier qu'elles bougent librement sur toute leur course.</li>
+<li><strong>Recherche de fuites</strong> sur le circuit d'admission mis sous pression, durites, colliers et échangeur compris.</li>
+<li><strong>Contrôles complémentaires</strong> : contre-pression d'échappement, capteur de pression, puis seulement l'état mécanique du turbo (jeu à l'axe, huile).</li>
+</ol>
+<div class="info-box"><p>Pour le groupe Volkswagen (VW, Audi, Seat, Skoda, Porsche), nous travaillons avec l'outil constructeur officiel : voir notre page <a href="/diagnostic/vag">diagnostic VAG avec ODIS</a>. Pour BMW et MINI, le <a href="/diagnostic/bmw">diagnostic BMW avec ISTA</a>. Pour les autres marques, notre <a href="/diagnostic">diagnostic électronique multimarque</a>.</p></div>
+        </section>
+
+        <section class="guide-section" id="rouler">
+          <h2>Peut-on continuer<br><em>à rouler ?</em></h2>
+<p>Avec un simple mode dégradé et aucun bruit anormal, vous pouvez en général rejoindre un garage en roulant calmement. Mais ne laissez pas traîner : une fuite d'air ou une géométrie grippée fait travailler le moteur dans de mauvaises conditions, et un turbo qui commence à prendre du jeu peut se dégrader vite.</p>
+<div class="warning-box"><p>⚠️ Arrêtez-vous dès que possible en sécurité si P0299 s'accompagne d'un bruit de sirène ou de frottement côté turbo, d'une fumée bleue ou épaisse, d'une alerte de pression d'huile ou d'une odeur de brûlé.</p></div>
+<p>Et comme pour tout <a href="/blog/voyant-moteur-allume">voyant moteur allumé</a>, effacer le code sans chercher la cause ne règle rien : il reviendra au prochain trajet en charge.</p>
+<h3>Et après une reprogrammation ?</h3>
+<p>Un P0299 peut aussi apparaître après une modification logicielle mal adaptée, qui demande plus de pression que le circuit d'air ne peut en fournir. C'est pour cela qu'à l'atelier, un diagnostic complet est réalisé avant chaque <a href="/reprogrammation/stage1">reprogrammation Stage 1</a> : on ne reprogramme pas un moteur qui a déjà un défaut de suralimentation, on le répare d'abord.</p>
+        </section>
+
+        <section class="guide-section" id="faq">
+          <h2>Questions<br><em>fréquentes</em></h2>
+          <div class="c-faq">
+            <div class="c-faq__item">
+              <h3 class="c-faq__q"><button type="button" aria-expanded="false">Le code P0299 veut-il dire que le turbo est HS ?</button></h3>
+              <div class="c-faq__a"><div><p>Non, pas forcément. P0299 signale seulement que la pression mesurée reste sous la consigne. Une fuite de durite, une commande de turbo défaillante, un capteur encrassé ou un échappement restreint donnent le même code. Le turbo se vérifie en dernier, une fois le reste écarté.</p></div></div>
+            </div>
+            <div class="c-faq__item">
+              <h3 class="c-faq__q"><button type="button" aria-expanded="false">Pourquoi le défaut disparaît-il après avoir coupé le moteur ?</button></h3>
+              <div class="c-faq__a"><div><p>Au redémarrage, le calculateur lève le mode dégradé tant que le défaut ne se reproduit pas. C'est typique d'un problème intermittent (géométrie variable qui accroche, fuite qui ne s'ouvre qu'en charge). Le code reste en mémoire : c'est une information précieuse pour le diagnostic, ne l'effacez pas avant.</p></div></div>
+            </div>
+            <div class="c-faq__item">
+              <h3 class="c-faq__q"><button type="button" aria-expanded="false">Un lecteur OBD acheté en ligne suffit-il ?</button></h3>
+              <div class="c-faq__a"><div><p>Il suffit pour lire le code, pas pour trouver la cause. Pour départager une fuite, la commande du turbo ou un capteur, il faut comparer consigne et pression réelle en roulant et piloter les actionneurs, ce que permettent les outils de diagnostic professionnels.</p></div></div>
+            </div>
+            <div class="c-faq__item">
+              <h3 class="c-faq__q"><button type="button" aria-expanded="false">Combien coûte la réparation d'un P0299 ?</button></h3>
+              <div class="c-faq__a"><div><p>Tout dépend de la cause : un collier ou une durite n'a rien à voir avec un turbo. C'est justement l'intérêt d'un diagnostic préalable. Décrivez-nous votre véhicule et ses symptômes via le formulaire de contact : nous vous répondons avec un devis gratuit sous 24 h.</p></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="guide-section" id="contact">
+          <h2>Un P0299<br><em>sur votre voiture ?</em></h2>
+<p>Nous recherchons la cause d'un défaut de suralimentation à l'atelier de Biarritz, sur rendez-vous : lecture complète, essai avec mesures, tests d'actionneurs, puis devis clair avant toute réparation. <a href="/contact?service=diagnostic">Demandez un devis gratuit</a>, <a href="/rdv">réservez un créneau en ligne</a> ou appelez-nous au <a href="tel:+33667924630">06 67 92 46 30</a>.</p>
+        </section>
+
+      </article>
+
+      <aside class="guide-sidebar">
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Code P0299 ?</div>
+          <p class="blog-sidebar-text">Diagnostic dans notre atelier de Biarritz, sur rendez-vous. Devis gratuit sous 24h.</p>
+          <a href="/contact?service=diagnostic" class="sidebar-cta-btn">Demander un devis →</a>
+          <a href="tel:+33667924630" class="sidebar-cta-btn outline">06 67 92 46 30</a>
+        </div>
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Prestations liées</div>
+          <a href="/diagnostic" class="sidebar-link">Diagnostic multimarque <span>→</span></a>
+          <a href="/diagnostic/vag" class="sidebar-link">Diagnostic VAG (ODIS) <span>→</span></a>
+          <a href="/diagnostic/bmw" class="sidebar-link">Diagnostic BMW (ISTA) <span>→</span></a>
+          <a href="/rdv" class="sidebar-link">Prendre RDV <span>→</span></a>
+        </div>
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Le blog</div>
+          <a href="/blog" class="sidebar-link">Tous les articles <span>→</span></a>
+          <a href="/guide-reprogrammation-moteur" class="sidebar-link">Guide reprogrammation <span>→</span></a>
+        </div>
+      </aside>
+    </div>
+
+    <section class="blog-related">
+      <div class="section-tag">À lire aussi</div>
+      <div class="blog-grid">
+      <a href="/blog/voyant-moteur-allume" class="blog-card">
+        <span class="blog-card-cat">Diagnostic</span>
+        <span class="blog-card-title">Voyant moteur allumé : que faire et que vérifier ?</span>
+        <span class="blog-card-desc">Voyant moteur orange fixe ou clignotant : ce qu&#x27;il signifie, s&#x27;il faut s&#x27;arrêter, les causes les plus fréquentes et pourquoi un diagnostic électronique s&#x27;impose.</span>
+        <span class="blog-card-meta">5 min de lecture · Lire l'article →</span>
+      </a>
+      <a href="/blog/fap-encrasse-symptomes-solutions" class="blog-card">
+        <span class="blog-card-cat">Diagnostic</span>
+        <span class="blog-card-title">FAP encrassé : symptômes, causes et solutions</span>
+        <span class="blog-card-desc">Filtre à particules encrassé : reconnaître les symptômes, comprendre la régénération, et les solutions pour le remettre en état sans le supprimer.</span>
+        <span class="blog-card-meta">6 min de lecture · Lire l'article →</span>
+      </a>
+      </div>
+    </section>
+
+  </main>
+  <div id="footer-container"></div>
+  <script src="/nav.js?v=20261207"></script>
+  <script src="/whatsapp-widget.js?v=20261207"></script>
+</body>
+</html>
