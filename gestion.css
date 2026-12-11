@@ -1435,6 +1435,53 @@ a.tb-icon-btn{text-decoration:none}
 .dem-card{transition:box-shadow .3s}
 .dem-card.dem-focus{box-shadow:0 0 0 3px var(--blue)}
 @media(max-width:1000px){ .td-grid{grid-template-columns:1fr} }
+#td-reparations .td-ic{background:rgba(11,122,82,.08);color:var(--green)}
+
+/* ── Onglet Réparations (dossiers de boîtiers) ── */
+#rep-search{max-width:520px}
+.rep-vide{color:var(--muted);font-size:13px;text-align:center;padding:30px}
+.rep-ligne{background:var(--bg2);border:1px solid var(--line);border-left:3px solid transparent;border-radius:6px;margin-bottom:8px;cursor:pointer;transition:box-shadow .3s,border-color .15s}
+.rep-ligne:hover{border-color:var(--border-blue)}
+.rep-ligne.is-new{border-left-color:var(--blue)}
+.rep-ligne.is-open{border-color:var(--border-blue);box-shadow:var(--shadow-1);cursor:default}
+.rep-ligne.is-annulee{opacity:.6}
+.rep-ligne.dem-focus{box-shadow:0 0 0 3px var(--blue)}
+.rep-top{display:grid;grid-template-columns:150px minmax(0,1fr) 110px 170px auto;align-items:center;gap:14px;padding:11px 14px}
+.rep-id{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.rep-num{font-family:var(--fm);font-size:12.5px;font-weight:600;color:var(--text);width:100%}
+.rep-date{font-size:11.5px;color:var(--muted)}
+.rep-tag{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:1px 6px;border-radius:3px;background:var(--bg3);color:var(--text-dim)}
+.rep-tag.new{background:var(--blue);color:#fff}
+.rep-tag.pro{background:rgba(138,82,0,.12);color:var(--amber)}
+.rep-main{min-width:0}
+.rep-boitier{font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rep-boitier span{font-family:var(--fm);font-size:12px;font-weight:500;color:var(--text-dim)}
+.rep-sub{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.rep-prix{font-family:var(--fm);font-size:12.5px;color:var(--text);text-align:right;white-space:nowrap}
+.rep-barre{display:flex;gap:3px}
+.rep-barre span{flex:1;height:6px;border-radius:2px;background:var(--bg4)}
+.rep-barre span.ok{background:var(--green)}
+.rep-barre span.cur{background:var(--blue)}
+.rep-barre.is-annulee span{background:var(--bg4)}
+.rep-etat{font-size:11.5px;color:var(--text-dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rep-go{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.rep-detail{border-top:1px solid var(--line);padding:12px 14px 14px}
+.rep-cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
+.rep-h{font-family:var(--fh);font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin:2px 0 6px}
+.rep-info{display:flex;gap:10px;font-size:13px;margin-bottom:4px}
+.rep-info>span{color:var(--muted);min-width:118px;flex-shrink:0}
+.rep-info>div{min-width:0;overflow-wrap:anywhere}
+.rep-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.rep-etape{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-right:6px}
+.rep-etape select{font-size:12.5px;padding:4px 6px}
+@media(max-width:1000px){
+  .rep-top{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+  .rep-id{grid-column:1/-1}
+  .rep-num{width:auto;margin-right:4px}
+  .rep-avance{grid-column:1/-1}
+  .rep-go{grid-column:1/-1;justify-content:flex-start}
+  .rep-cols{grid-template-columns:1fr}
+}
 
 /* ── Recherche rapide Ctrl/⌘+K ── */
 .qs-modal{position:fixed;inset:0;z-index:400;background:var(--overlay);display:flex;justify-content:center;align-items:flex-start;padding:11vh 16px 16px}

@@ -5553,14 +5553,14 @@ function exportCSV() {
 // quel que soit le chemin (clic, showTab() appelé par le code, newDoc, lien
 // /gestion?envoi=, raccourcis). Ajouter un onglet : son id ici + un bouton
 // data-tab dans la bonne rubrique de gestion.html.
-var TABS = ['today','envois','dash','demandes','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes'];
+var TABS = ['today','envois','dash','demandes','reparations','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes'];
 
 function showTab(t) {
   TABS.forEach(function(x){ var el=$('t-'+x); if(el) el.classList.toggle('on',x===t); });
   syncNav(t);
   if(t==='today')    renderToday();
   if(t==='envois')   renderEnvois();
-  if(t==='demandes') renderDemandes();
+  if(t==='demandes' || t==='reparations') renderDemandes();
   if(t==='dash')     renderDash();
   if(t==='liste')    renderListe();
   if(t==='carnet')   renderCarnet();
@@ -5679,7 +5679,8 @@ function majBadgesNav() {
   };
   setB('envois', d.envois.length);
   setB('impayes', d.impayesTous);
-  setB('traiter', d.demandes.length + d.envois.length + d.impayes.length);
+  setB('reparations', d.reparations.length);
+  setB('traiter', d.demandes.length + d.reparations.length + d.envois.length + d.impayes.length);
 }
 
 // ── Écran « Aujourd'hui » (lecture seule) ──────────────────────
@@ -5702,7 +5703,8 @@ function donneesAujourdhui() {
   }).sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')); });
   return {
     rdvs: rdvs,
-    demandes: (_demandes || []).filter(function(d){ return d.statut === 'nouveau'; }),
+    demandes: (_demandes || []).filter(function(d){ return d.statut === 'nouveau' && !estReparation(d); }),
+    reparations: (_demandes || []).filter(function(d){ return d.statut === 'nouveau' && estReparation(d); }),
     impayes: impayes,
     impayesTous: impayesTous,
     envois: docs.filter(function(d){ return d.envoiPropose; })
@@ -5766,6 +5768,19 @@ function renderToday() {
   }).join('') + '</ul>' + (d.demandes.length > 8 ? '<div class="td-more">+ ' + (d.demandes.length - 8) + ' autre' + (d.demandes.length - 8 > 1 ? 's' : '') + '</div>' : '')
     : videAujourdhui('Aucune demande web en attente.');
 
+  // Nouveaux dossiers de réparation de boîtier
+  var repHtml = d.reparations.length ? '<ul class="td-list">' + d.reparations.slice(0, 8).map(function(x) {
+    var r = x.reparation || {};
+    var ref = escHtml(x.collection) + ':' + escHtml(x.id);
+    return '<li class="td-item">'
+      + '<div class="td-main"><div class="td-line1">' + escHtml(x.source === 'compte-pro' ? 'Compte pro — ' + ((x.pro && x.pro.societe) || x.nom) : (r.boitierNom || 'Boîtier')) + '</div>'
+        + '<div class="td-line2">' + escHtml([x.dossier, x.source === 'compte-pro' ? '' : x.nom, r.envoi === 'atelier' ? 'dépôt atelier' : r.envoi ? 'colis' : ''].filter(Boolean).join(' · ')) + '</div></div>'
+      + '<span class="td-meta">' + (x.quand ? escHtml(x.quand.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'})) : '') + '</span>'
+      + '<button class="btn-s btn-sm" onclick="todayOuvrirReparation(\'' + q(ref) + '\')">Ouvrir</button>'
+      + '</li>';
+  }).join('') + '</ul>' + (d.reparations.length > 8 ? '<div class="td-more">+ ' + (d.reparations.length - 8) + ' autre' + (d.reparations.length - 8 > 1 ? 's' : '') + '</div>' : '')
+    : (_demandesEtat === 'attente' ? '<div class="td-loading">Chargement…</div>' : videAujourdhui('Aucun nouveau dossier de réparation.'));
+
   // Factures impayées depuis plus de 15 jours
   var impHtml = d.impayes.length ? '<ul class="td-list">' + d.impayes.slice(0, 8).map(function(x) {
     var jours = Math.floor((new Date().setHours(0,0,0,0) - new Date(x.date)) / 86400000);
@@ -5793,6 +5808,7 @@ function renderToday() {
   el.innerHTML = '<div class="td-grid">'
     + carteAujourdhui('rdv', 'RDV du jour', 'calendar', d.rdvs.length, rdvHtml, '<button class="td-link" onclick="showTab(\'agenda\')">Agenda ' + icone('arrow') + '</button>')
     + carteAujourdhui('demandes', 'Demandes web à traiter', 'inbox', d.demandes.length, demHtml, '<button class="td-link" onclick="showTab(\'demandes\')">Toutes les demandes ' + icone('arrow') + '</button>')
+    + carteAujourdhui('reparations', 'Nouvelles réparations', 'wrench', d.reparations.length, repHtml, '<button class="td-link" onclick="showTab(\'reparations\')">Tous les dossiers ' + icone('arrow') + '</button>')
     + carteAujourdhui('impayes', 'Impayés &gt; ' + IMPAYE_JOURS + ' jours', 'card', d.impayes.length, impHtml, '<button class="td-link" onclick="navGo(document.querySelector(\'.nb[data-view=impayes]\'))">Tous les impayés ' + icone('arrow') + '</button>')
     + carteAujourdhui('envois', 'Envois à valider', 'send', d.envois.length, envHtml, d.envois.length ? '<button class="td-link" onclick="showTab(\'envois\')">Vue détaillée ' + icone('arrow') + '</button>' : '')
     + '</div>';
@@ -5838,6 +5854,7 @@ var QS_NAV = [
   { t:'Aujourd\'hui', s:'À traiter', tab:'today' },
   { t:'Tableau de bord', s:'À traiter', tab:'dash' },
   { t:'Demandes web', s:'À traiter', tab:'demandes' },
+  { t:'Réparations', s:'À traiter', tab:'reparations' },
   { t:'Envois à valider', s:'À traiter', tab:'envois' },
   { t:'Impayés', s:'À traiter', tab:'liste', view:'impayes' },
   { t:'Agenda', s:'Atelier', tab:'agenda' },
@@ -7256,19 +7273,23 @@ function paintDemandes() {
   var el = $('demandes-body');
   if (!el) return;
 
-  var nouveaux = _demandes.filter(function(d){ return d.statut === 'nouveau'; }).length;
-  var traites  = _demandes.length - nouveaux;
+  paintReparations();
+  // Les demandes de réparation de boîtier (et les ouvertures de compte pro
+  // de la même section) ont leur propre onglet « Réparations ».
+  var web = _demandes.filter(function(d){ return !estReparation(d); });
+  var nouveaux = web.filter(function(d){ return d.statut === 'nouveau'; }).length;
+  var traites  = web.length - nouveaux;
   if ($('dcount-nouveau')) $('dcount-nouveau').textContent = nouveaux;
   if ($('dcount-traite'))  $('dcount-traite').textContent  = traites;
-  if ($('dcount-'))        $('dcount-').textContent        = _demandes.length;
+  if ($('dcount-'))        $('dcount-').textContent        = web.length;
 
   var badge = $('dem-badge');
   if (badge) { badge.textContent = nouveaux; badge.hidden = nouveaux === 0; }
   refreshVuesLecture();
 
   var liste = _demFilter === ''
-    ? _demandes
-    : _demandes.filter(function(d){
+    ? web
+    : web.filter(function(d){
         return _demFilter === 'nouveau' ? d.statut === 'nouveau' : d.statut !== 'nouveau';
       });
 
@@ -7279,7 +7300,7 @@ function paintDemandes() {
   }
   el.innerHTML = liste.map(carteDemande).join('');
   // Ouverture depuis l'écran Aujourd'hui : amener la demande à l'écran
-  if (_demandeFocus) {
+  if (_demandeFocus && ongletCourant() === 'demandes') {
     var carte = el.querySelector('[data-ref="' + _demandeFocus.replace(/"/g, '') + '"]');
     _demandeFocus = null;
     if (carte) {
@@ -7311,12 +7332,18 @@ function majEtapeReparation(ref, etape) {
   var d = trouverDemande(ref);
   if (!d || !db || !d.reparation) return;
   var maj = { 'reparation.etape': etape, etapes: firebase.firestore.FieldValue.arrayUnion({ etape: etape, at: new Date().toISOString() }) };
+  if (etape !== 'enregistree' && d.statut === 'nouveau') maj.status = 'traite';
   if (etape === 'expediee') {
     var num = prompt('N° de suivi du colis retour (facultatif) :', d.reparation.suiviColis || '');
     if (num !== null) maj['reparation.suiviColis'] = num.trim().slice(0, 60);
   }
   db.collection(d.collection).doc(d.id).update(maj)
-    .then(function(){ d.reparation.etape = etape; if (maj['reparation.suiviColis'] !== undefined) d.reparation.suiviColis = maj['reparation.suiviColis']; paintDemandes(); })
+    .then(function(){
+      d.reparation.etape = etape;
+      if (maj.status) d.statut = maj.status;
+      if (maj['reparation.suiviColis'] !== undefined) d.reparation.suiviColis = maj['reparation.suiviColis'];
+      paintDemandes();
+    })
     .catch(function(e){ alert('Impossible de mettre à jour : ' + e.message); });
 }
 
@@ -7420,6 +7447,180 @@ function carteDemande(d) {
     + devisPreview
     + '<div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">' + contacts + actions + '</div>'
     + '</div>';
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RÉPARATIONS — dossiers « Confier un boîtier » (/reparation/demande)
+//  Mêmes documents `leads` que les Demandes web (source 'reparation',
+//  plus les ouvertures de compte pro 'compte-pro'), chargés par
+//  renderDemandes() mais affichés ici, rangés par étape de l'atelier.
+// ══════════════════════════════════════════════════════════════
+var _repFilter = 'actifs';
+var _repOuvert = null; // ref du dossier déplié
+
+function estReparation(d) { return d.source === 'reparation' || d.source === 'compte-pro'; }
+
+// Groupes d'étapes → filtres de l'onglet
+var REP_GROUPES = {
+  recevoir: ['enregistree'],
+  atelier:  ['recue', 'diagnostic', 'attente_accord', 'reparation'],
+  expedier: ['prete'],
+  termines: ['expediee', 'annulee']
+};
+// Étape suivante proposée en un clic (attente_accord reste au choix dans la liste)
+var REP_SUIVANTE = { enregistree: 'recue', recue: 'diagnostic', diagnostic: 'reparation', attente_accord: 'reparation', reparation: 'prete', prete: 'expediee' };
+
+function repEtape(d) { return (d.reparation && d.reparation.etape) || 'enregistree'; }
+function repLibelle(k) { var e = REP_ETAPES.filter(function(x){ return x[0] === k; })[0]; return e ? e[1] : k; }
+function repLibelleSuivante(d, k) {
+  if (k === 'recue') return d.reparation.envoi === 'atelier' ? 'Pièce déposée' : 'Colis reçu';
+  if (k === 'expediee') return d.reparation.envoi === 'atelier' ? 'Rendue au client' : 'Expédiée';
+  return repLibelle(k);
+}
+
+function repDansFiltre(d, f) {
+  if (f === 'comptes') return d.source === 'compte-pro';
+  if (d.source !== 'reparation') return false;
+  if (f === 'tous') return true;
+  if (f === 'actifs') return REP_GROUPES.termines.indexOf(repEtape(d)) < 0;
+  return (REP_GROUPES[f] || []).indexOf(repEtape(d)) >= 0;
+}
+
+function setRepFilter(f) {
+  _repFilter = f;
+  paintReparations();
+}
+
+function paintReparations() {
+  var el = $('rep-body');
+  var tous = (_demandes || []).filter(estReparation);
+  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes'].forEach(function(f) {
+    var c = $('rcount-' + f);
+    if (c) c.textContent = tous.filter(function(d){ return repDansFiltre(d, f); }).length;
+    var b = $('rchip-' + f);
+    if (b) b.classList.toggle('active', f === _repFilter);
+  });
+  if (!el) return;
+  if (_demandesEtat === 'attente' && !tous.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
+
+  var q = ($('rep-search') && $('rep-search').value || '').trim().toLowerCase();
+  var liste = tous.filter(function(d){ return repDansFiltre(d, _repFilter); });
+  if (q) liste = liste.filter(function(d) {
+    var r = d.reparation || {};
+    return [d.dossier, d.nom, d.email, d.tel, r.boitierNom, r.ref, r.vin, d.marque, d.modele, r.societe, r.suiviColis]
+      .join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  if (!liste.length) {
+    el.innerHTML = '<div class="rep-vide">' + (q ? 'Aucun dossier ne correspond à « ' + escHtml(q) + ' ».'
+      : _repFilter === 'comptes' ? 'Aucun compte pro ouvert.' : 'Aucun dossier ici. 👌') + '</div>';
+    return;
+  }
+  el.innerHTML = liste.map(function(d){ return d.source === 'compte-pro' ? ligneComptePro(d) : ligneReparation(d); }).join('');
+  if (_demandeFocus && ongletCourant() === 'reparations') {
+    var l = el.querySelector('[data-ref="' + _demandeFocus.replace(/"/g, '') + '"]');
+    _demandeFocus = null;
+    if (l) { l.classList.add('dem-focus'); try { l.scrollIntoView({ block: 'center' }); } catch(e) {} setTimeout(function(){ l.classList.remove('dem-focus'); }, 2400); }
+  }
+}
+
+function repInfo(label, valeur) {
+  if (!valeur) return '';
+  return '<div class="rep-info"><span>' + label + '</span><div>' + escHtml(valeur).replace(/\n/g, '<br>') + '</div></div>';
+}
+
+function ligneReparation(d) {
+  var r = d.reparation || {};
+  var ref = escHtml(d.collection) + ':' + escHtml(d.id);
+  var etape = repEtape(d);
+  var annulee = etape === 'annulee';
+  var ouvert = _repOuvert === d.collection + ':' + d.id;
+  var veh = [d.marque, d.modele, d.annee ? '(' + d.annee + ')' : ''].filter(Boolean).join(' ');
+  var prix = r.tarif
+    ? (r.tarif.aPartirDe ? 'dès ' : '') + (r.profil === 'pro' ? fmt(r.tarif.ht) + ' HT' : fmt(r.tarif.ttc) + ' TTC')
+    : 'à tarifer';
+
+  // Barre d'avancement (attente_accord n'apparaît que si le dossier y est passé)
+  var etapes = REP_ETAPES.filter(function(e){ return e[0] !== 'annulee' && (e[0] !== 'attente_accord' || etape === 'attente_accord'); });
+  var pos = etapes.map(function(e){ return e[0]; }).indexOf(etape);
+  var barre = '<div class="rep-barre' + (annulee ? ' is-annulee' : '') + '" title="' + escHtml(repLibelle(etape)) + '">'
+    + etapes.map(function(e, i){ return '<span class="' + (i < pos ? 'ok' : i === pos ? 'cur' : '') + '"></span>'; }).join('') + '</div>';
+
+  var suivante = REP_SUIVANTE[etape];
+  var btnSuivante = suivante
+    ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();majEtapeReparation(\'' + ref + '\',\'' + suivante + '\')">→ ' + escHtml(repLibelleSuivante(d, suivante)) + '</button>'
+    : '';
+
+  var detail = '';
+  if (ouvert) {
+    var ct = r.contact || {};
+    detail = '<div class="rep-detail" onclick="event.stopPropagation()">'
+      + '<div class="rep-cols"><div>'
+        + '<div class="rep-h">Boîtier &amp; panne</div>'
+        + repInfo('Boîtier', r.boitierNom) + repInfo('Référence', r.ref) + repInfo('Véhicule', veh) + repInfo('Moteur', d.moteur)
+        + repInfo('VIN', r.vin) + repInfo('Panne permanente', r.permanente) + repInfo('Codes défaut', r.codes) + repInfo('Symptômes', r.symptomes)
+      + '</div><div>'
+        + '<div class="rep-h">Client &amp; logistique</div>'
+        + repInfo('Client', d.nom) + repInfo('Profil', r.profil === 'pro' ? 'Pro — SIRET ' + r.siret + (r.tva ? ' · TVA ' + r.tva : '') : 'Particulier')
+        + repInfo('Adresse', ct.adresse ? ct.adresse + ', ' + ct.cp + ' ' + ct.ville + (ct.pays && ct.pays !== 'France' ? ', ' + ct.pays : '') : '')
+        + repInfo('Formule', r.envoi === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal')
+        + repInfo('Retour à', r.retour ? r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville : '')
+        + repInfo('Suivi colis', r.suiviColis) + repInfo('Tarif', prix)
+        + (d.clientNotified === false ? repInfo('Mail client', '⚠️ non envoyé — fiche et adresse d\'envoi à transmettre') : '')
+      + '</div></div>'
+      + '<div class="rep-actions">'
+        + '<label class="rep-etape">Étape <select onchange="majEtapeReparation(\'' + ref + '\', this.value)">'
+          + REP_ETAPES.map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
+        + '</select></label>'
+        + '<button class="btn-s btn-sm" onclick="demandeVersDevis(\'' + ref + '\')">' + (d.devisId ? '✏️ Ouvrir le devis' : '→ Créer le devis') + '</button>'
+        + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(d.tel) + '</a>' : '')
+        + (d.email ? '<a href="mailto:' + escHtml(d.email) + '?subject=' + encodeURIComponent('Dossier ' + (d.dossier || '')) + '" class="btn-s btn-sm">✉️ ' + escHtml(d.email) + '</a>' : '')
+      + '</div></div>';
+  }
+
+  return '<div class="rep-ligne' + (ouvert ? ' is-open' : '') + (d.statut === 'nouveau' ? ' is-new' : '') + (annulee ? ' is-annulee' : '') + '" data-ref="' + ref + '" onclick="toggleReparation(\'' + ref + '\')">'
+    + '<div class="rep-top">'
+      + '<div class="rep-id"><span class="rep-num">' + escHtml(d.dossier || '—') + '</span>'
+        + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
+        + (r.profil === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '')
+        + '<span class="rep-tag">' + (r.envoi === 'atelier' ? 'Dépôt' : 'Colis') + '</span>'
+        + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
+      + '<div class="rep-main"><div class="rep-boitier">' + escHtml(r.boitierNom || 'Boîtier') + (r.ref ? ' <span>· ' + escHtml(r.ref) + '</span>' : '') + '</div>'
+        + '<div class="rep-sub">' + escHtml([r.profil === 'pro' && r.societe ? r.societe : d.nom, veh].filter(Boolean).join(' · ')) + '</div></div>'
+      + '<div class="rep-prix">' + escHtml(prix) + '</div>'
+      + '<div class="rep-avance">' + barre + '<div class="rep-etat">' + escHtml(repLibelle(etape)) + '</div></div>'
+      + '<div class="rep-go">' + btnSuivante + '</div>'
+    + '</div>'
+    + detail
+    + '</div>';
+}
+
+function ligneComptePro(d) {
+  var ref = escHtml(d.collection) + ':' + escHtml(d.id);
+  var p = d.pro || {};
+  return '<div class="rep-ligne' + (d.statut === 'nouveau' ? ' is-new' : '') + '" data-ref="' + ref + '">'
+    + '<div class="rep-top">'
+      + '<div class="rep-id"><span class="rep-tag pro">Compte pro</span>' + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
+        + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
+      + '<div class="rep-main"><div class="rep-boitier">' + escHtml(p.societe || d.nom || '—') + '</div>'
+        + '<div class="rep-sub">' + escHtml([d.nom, p.siret && 'SIRET ' + p.siret, d.ville].filter(Boolean).join(' · ')) + '</div></div>'
+      + '<div class="rep-go">'
+        + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞</a>' : '')
+        + (d.email ? '<a href="mailto:' + escHtml(d.email) + '" class="btn-s btn-sm">✉️</a>' : '')
+        + (d.statut === 'nouveau' ? '<button class="btn-s btn-sm" onclick="marquerDemande(\'' + ref + '\',\'traite\')">✓ Vu</button>' : '')
+      + '</div>'
+    + '</div></div>';
+}
+
+function toggleReparation(ref) {
+  _repOuvert = _repOuvert === ref ? null : ref;
+  paintReparations();
+}
+
+function todayOuvrirReparation(ref) {
+  _demandeFocus = ref;
+  _repOuvert = ref;
+  _repFilter = 'tous';
+  showTab('reparations');
 }
 
 function trouverDemande(ref) {

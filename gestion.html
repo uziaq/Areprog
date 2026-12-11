@@ -23,7 +23,7 @@
 <script src="codages-data.js?v=20260824"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=20261208"/>
+<link rel="stylesheet" href="/gestion.css?v=202612112"/>
 </head>
 <body>
 
@@ -101,6 +101,7 @@
         <button class="nb" data-tab="today" onclick="navGo(this)">Aujourd'hui</button>
         <button class="nb" data-tab="dash" onclick="navGo(this)">Tableau de bord</button>
         <button class="nb" data-tab="demandes" onclick="navGo(this)">Demandes web <span id="dem-badge" class="dem-badge" hidden></span></button>
+        <button class="nb" data-tab="reparations" onclick="navGo(this)">Réparations <span class="dem-badge" data-badge="reparations" hidden></span></button>
         <button class="nb" data-tab="envois" onclick="navGo(this)">Envois à valider <span class="dem-badge" data-badge="envois" hidden></span></button>
         <button class="nb" data-tab="liste" data-view="impayes" onclick="navGo(this)">Impayés <span class="dem-badge dem-badge-warn" data-badge="impayes" hidden></span></button>
       </div>
@@ -844,6 +845,29 @@
       <div id="demandes-body"></div>
     </div>
 
+    <!-- ══ RÉPARATIONS (dossiers « Confier un boîtier ») ══ -->
+    <div class="tc" id="t-reparations">
+      <div class="sh">
+        <div class="sh-title">Réparations de boîtiers</div>
+        <div class="sh-actions" style="display:flex;gap:8px">
+          <button class="btn-s" onclick="renderDemandes()">↻ Rafraîchir</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <button class="filter-chip active" id="rchip-actifs" onclick="setRepFilter('actifs')">En cours <span class="filter-count" id="rcount-actifs"></span></button>
+        <button class="filter-chip" id="rchip-recevoir" onclick="setRepFilter('recevoir')">📦 À recevoir <span class="filter-count" id="rcount-recevoir"></span></button>
+        <button class="filter-chip" id="rchip-atelier" onclick="setRepFilter('atelier')">🔧 À l'atelier <span class="filter-count" id="rcount-atelier"></span></button>
+        <button class="filter-chip" id="rchip-expedier" onclick="setRepFilter('expedier')">🚚 À rendre <span class="filter-count" id="rcount-expedier"></span></button>
+        <button class="filter-chip" id="rchip-termines" onclick="setRepFilter('termines')">✅ Terminés <span class="filter-count" id="rcount-termines"></span></button>
+        <button class="filter-chip" id="rchip-tous" onclick="setRepFilter('tous')">Tous <span class="filter-count" id="rcount-tous"></span></button>
+        <button class="filter-chip" id="rchip-comptes" onclick="setRepFilter('comptes')">🏢 Comptes pro <span class="filter-count" id="rcount-comptes"></span></button>
+      </div>
+      <div class="fr"><input id="rep-search" type="search" placeholder="Rechercher : n° de dossier, client, boîtier, référence, VIN…" autocomplete="off" oninput="paintReparations()"/></div>
+
+      <div id="rep-body"></div>
+    </div>
+
   </div>
 </div>
 
@@ -1557,7 +1581,7 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=202612111"></script>
+<script src="/gestion.js?v=202612112"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {
