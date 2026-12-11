@@ -73,3 +73,19 @@
   .deb-table tbody th { width: auto; }
   .deb-signs { padding: 1.2rem 1.1rem 1rem; }
 }
+
+/* Photos de l'atelier */
+.deb-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+.deb-photo { margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; }
+.deb-photo img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
+.deb-photo figcaption { padding: .85rem 1rem 1rem; font-size: .88rem; line-height: 1.55; color: var(--text2); }
+.deb-photo figcaption strong { color: var(--text); font-weight: 600; }
+@media (max-width: 900px) {
+  .deb-photos { grid-template-columns: 1fr 1fr; }
+  .deb-photo:first-child { grid-column: 1 / -1; }
+  .deb-photo:first-child img { aspect-ratio: 4 / 3; }
+}
+@media (max-width: 600px) {
+  .deb-photos { grid-template-columns: 1fr; }
+  .deb-photo img, .deb-photo:first-child img { aspect-ratio: 4 / 3; }
+}
