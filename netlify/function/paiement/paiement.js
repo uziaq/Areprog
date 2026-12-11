@@ -69,7 +69,15 @@ async function stripe(chemin, params) {
     body,
   });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error('Stripe ' + res.status + ' : ' + ((j.error && j.error.message) || '').slice(0, 200));
+  if (!res.ok) {
+    const err = j.error || {};
+    const e = new Error('Stripe ' + res.status + ' : ' + (err.message || '').slice(0, 200));
+    // Code court affiché sur /paiement pour diagnostiquer sans accès aux journaux.
+    e.code = res.status === 401 ? 'stripe-cle-refusee'
+      : /publishable/i.test(err.message || '') ? 'stripe-cle-publique'
+      : 'stripe-' + String(err.code || err.type || res.status).replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
+    throw e;
+  }
   return j;
 }
 
@@ -80,11 +88,16 @@ async function payer(event) {
   const jeton = String(q.t || '');
   if (!id || !P.jetonValide(jeton)) return page('invalide');
   if (!P.actif()) return page('indisponible');
+  // Clé secrète attendue : sk_live_/sk_test_ (ou clé restreinte rk_), jamais la clé publique pk_.
+  if (!/^(sk|rk)_(live|test)_[A-Za-z0-9]+$/.test(process.env.STRIPE_SECRET_KEY.trim())) {
+    console.error('paiement : STRIPE_SECRET_KEY mal formée (préfixe ' + process.env.STRIPE_SECRET_KEY.trim().slice(0, 3) + ')');
+    return page('erreur', '&code=cle-mal-formee');
+  }
 
   initFirebase();
   const db = admin.firestore();
   const rl = await checkRateLimit(db, event, 'paiement', { max: 30, windowMs: 10 * 60 * 1000 });
-  if (rl.limited) return page('erreur');
+  if (rl.limited) return page('erreur', '&code=trop-de-tentatives');
 
   const snap = await db.collection('docs').doc(id).get();
   const d = snap.exists ? snap.data() : null;
@@ -95,7 +108,7 @@ async function payer(event) {
   if (d.statut === 'annulé') return page('annulee');
   const reste = P.resteDu(d);
   if (d.type !== 'facture' || reste <= 0) return page('deja', '&f=' + encodeURIComponent(d.num || ''));
-  if (reste < 0.5) return page('erreur'); // minimum Stripe
+  if (reste < 0.5) return page('erreur', '&code=montant-trop-faible'); // minimum Stripe
 
   const retour = `&f=${encodeURIComponent(d.num || '')}`;
   const session = await stripe('checkout/sessions', {
@@ -200,7 +213,7 @@ exports.handler = async (event) => {
   } catch (e) {
     console.error('paiement : erreur —', e.message);
     if (event.httpMethod === 'POST') return { statusCode: 500, body: JSON.stringify({ error: 'erreur interne' }) };
-    return page('erreur');
+    return page('erreur', '&code=' + encodeURIComponent(e.code || (/FIREBASE|Firebase/.test(e.message) ? 'firebase' : 'interne')));
   }
 };
 
