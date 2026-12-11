@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta name="referrer" content="no-referrer"/>
+  <title>Paiement en ligne — AREPROG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=20261211"/>
+  <style>
+    .pay { padding: calc(var(--nav-h) + clamp(3rem, 2rem + 5vw, 6rem)) 0 clamp(3rem, 2rem + 4vw, 6rem); min-height: 75vh; }
+    .pay__carte { max-width: 620px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1.75rem, 1rem + 3vw, 3rem); }
+    .pay__icone { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; margin-bottom: 1.25rem; background: #e8f0fa; color: var(--blue); }
+    .pay__icone--ok { background: #e3f4ec; color: var(--green); }
+    .pay__titre { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-h2); line-height: 1.05; text-transform: uppercase; margin: 0 0 .75rem; }
+    .pay__titre em { font-style: italic; font-weight: 300; color: var(--blue); }
+    .pay .c-lead { margin-bottom: 1.75rem; }
+    .pay__note { margin-top: 1.5rem; font-size: .9rem; color: var(--text-muted, #5b6270); }
+  </style>
+</head>
+<body data-page="paiement">
+  <div id="nav-container"></div>
+  <main id="contenu" tabindex="-1" class="pay">
+    <div class="l-container">
+      <div class="pay__carte" aria-live="polite">
+        <div class="pay__icone" id="p-icone" aria-hidden="true">€</div>
+        <h1 class="pay__titre" id="p-titre">Paiement <em>en ligne</em></h1>
+        <p class="c-lead" id="p-texte">Pour régler une facture, utilisez le lien reçu par e-mail ou le bouton de votre espace client.</p>
+        <div class="c-actions" id="p-actions">
+          <a href="/" class="c-btn c-btn--primary">Retour à l'accueil</a>
+          <a href="/contact" class="c-btn c-btn--ghost">Nous contacter</a>
+        </div>
+        <p class="pay__note">Paiement sécurisé par Stripe : vos données de carte ne transitent jamais par AREPROG. Une question ? <a href="tel:+33667924630">06 67 92 46 30</a></p>
+      </div>
+    </div>
+  </main>
+  <div id="footer-container"></div>
+  <script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var num = (q.get('f') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+    var fac = num ? 'la facture ' + num : 'votre facture';
+    var $ = function (id) { return document.getElementById(id); };
+    function afficher(titre, texte, actions, ok) {
+      $('p-titre').innerHTML = titre;
+      $('p-texte').textContent = texte;
+      if (actions) $('p-actions').innerHTML = actions;
+      if (ok) { $('p-icone').className = 'pay__icone pay__icone--ok'; $('p-icone').textContent = '✓'; }
+    }
+    var compte = '<a href="/reparation/compte" class="c-btn c-btn--primary">Mon espace client</a><a href="/" class="c-btn c-btn--ghost">Retour à l\'accueil</a>';
+    // Le lien de reprise n'accepte que la forme f=<chiffres>&t=<jeton>.
+    var r = q.get('r') || '';
+    var reprise = /^f=\d{1,20}&t=[A-Za-z0-9_-]{20,64}$/.test(r) ? '/payer?' + r : '';
+    switch (q.get('statut')) {
+      case 'ok':
+        afficher('Merci, paiement <em>reçu</em>', 'Votre règlement de ' + fac + ' est confirmé. Vous recevez un reçu de Stripe par e-mail, et la facture passe en « payée » chez nous automatiquement.', compte, true);
+        break;
+      case 'deja':
+        afficher('Facture <em>déjà réglée</em>', 'Il ne reste rien à payer sur ' + fac + '. Merci !', compte, true);
+        break;
+      case 'abandon':
+        afficher('Paiement <em>non effectué</em>', 'Vous avez quitté la page de paiement : rien n\'a été débité. Vous pouvez réessayer quand vous voulez.',
+          (reprise ? '<a href="' + reprise + '" class="c-btn c-btn--primary">Réessayer le paiement</a>' : '') + '<a href="/contact" class="c-btn c-btn--ghost">Nous contacter</a>');
+        break;
+      case 'annulee':
+        afficher('Facture <em>annulée</em>', 'Cette facture a été annulée : elle n\'est plus à régler. Contactez-nous en cas de doute.');
+        break;
+      case 'invalide':
+        afficher('Lien <em>invalide</em>', 'Ce lien de paiement est incomplet ou n\'est plus valable. Reprenez le lien complet de l\'e-mail, ou contactez-nous pour en recevoir un nouveau.');
+        break;
+      case 'indisponible':
+        afficher('Paiement en ligne <em>bientôt disponible</em>', 'Le paiement par carte en ligne n\'est pas encore ouvert. Vous pouvez régler par virement ou à l\'atelier.');
+        break;
+      case 'erreur':
+        afficher('Paiement <em>indisponible</em>', 'Le paiement n\'a pas pu démarrer. Réessayez dans quelques minutes ou contactez-nous.');
+        break;
+    }
+  })();
+  </script>
+  <script src="/nav.js?v=20261211"></script>
+  <script src="/whatsapp-widget.js?v=20261207"></script>
+</body>
+</html>

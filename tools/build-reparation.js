@@ -21,7 +21,7 @@ const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
-  css: '20261211',
+  css: '202612111',
   data: '20261211',
   nav: '20261211',
   wa: '20261207',
