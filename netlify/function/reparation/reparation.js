@@ -1,0 +1,505 @@
+// Netlify Function — section Réparation de calculateurs (/reparation)
+//
+//   POST {action:'demande', …} → demande de prise en charge d'un boîtier :
+//        enregistrée dans Firestore `leads` (source 'reparation', visible dans
+//        l'onglet Demandes de gestion et via le connecteur Claude), n° de
+//        dossier REP-AAMMJJ-XXXX, devis brouillon au tarif du catalogue
+//        reparation-data.js (recalculé ici, jamais repris du navigateur),
+//        fiche de prise en charge PDF renvoyée au navigateur et jointe aux
+//        e-mails client et atelier.
+//        Réservée à un client connecté : les coordonnées et le profil
+//        (particulier / pro, donc le tarif) viennent de son compte.
+//   Espace client (compte.js) — ouverture instantanée, sans validation :
+//     {action:'inscription'}  particulier ou pro (SIRET vérifié par clé de
+//                             Luhn), renvoie un jeton de session
+//     {action:'connexion'}    e-mail + mot de passe → jeton
+//     {action:'oubli'}        e-mail de réinitialisation (lien valable 1 h)
+//     {action:'reinit'}       nouveau mot de passe depuis ce lien
+//     {action:'moi'}          compte + dossiers de réparation et leur avancement
+//     {action:'profil'}       mise à jour des coordonnées
+//     {action:'fiche'}        fiche de prise en charge PDF d'un de ses dossiers
+//   Le jeton voyage dans l'en-tête Authorization: Bearer.
+//
+// Env vars : FIREBASE_SERVICE_ACCOUNT (requis), RESEND_API_KEY, RESEND_FROM,
+//            REPARATION_SECRET (signature des sessions ; à défaut, clé dérivée
+//            de MCP_OAUTH_SECRET), ADRESSE_ENVOI_CALCULATEUR (adresse
+//            d'expédition des colis ; « \n » ou « | » entre les lignes).
+
+const admin = require('firebase-admin');
+const { checkRateLimit } = require('../_lib/rate-limit');
+const { buildFiche } = require('./fiche');
+const C = require('./compte');
+const REP = require('../../../reparation-data.js');
+
+const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
+const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
+const NOTIF_TO_EMAIL = 'contact@areprog.fr';
+const SITE = 'https://areprog.fr';
+
+// Étapes d'un dossier, dans l'ordre (affichées dans l'espace client). `reparation.etape` vaut l'une de ces clés ;
+// l'atelier la fait avancer depuis l'onglet Demandes de gestion.
+const ETAPES = [
+  { k: 'enregistree', t: 'Demande enregistrée', d: 'Nous attendons votre colis.' },
+  { k: 'recue', t: 'Pièce reçue', d: 'Votre boîtier est arrivé à l\'atelier.' },
+  { k: 'diagnostic', t: 'Diagnostic en cours', d: 'Sauvegarde et tests du boîtier.' },
+  { k: 'attente_accord', t: 'Devis en attente de votre accord', d: 'La panne dépasse le forfait : un devis vous a été envoyé.', option: true },
+  { k: 'reparation', t: 'Réparation en cours', d: 'Intervention sur la carte et essais.' },
+  { k: 'prete', t: 'Réparée, en attente de règlement', d: 'La facture vous a été envoyée.' },
+  { k: 'expediee', t: 'Expédiée', d: 'Votre boîtier est en route.' },
+];
+const ANNULEE = { k: 'annulee', t: 'Dossier clos', d: 'Contactez-nous pour toute question.' };
+
+function initFirebase() {
+  if (admin.apps.length) return;
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT non configurée');
+  admin.initializeApp({ credential: admin.credential.cert(typeof raw === 'string' ? JSON.parse(raw) : raw) });
+}
+
+const texte = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+const emailValide = (e) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e);
+const escape = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const eur = (n) => n.toFixed(2).replace('.', ',') + ' €';
+
+function numeroDossier() {
+  const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
+  const p = (n) => String(n).padStart(2, '0');
+  const alea = require('crypto').randomBytes(3).toString('hex').toUpperCase().slice(0, 4);
+  return `REP-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${alea}`;
+}
+
+function adresseEnvoi() {
+  const brut = (process.env.ADRESSE_ENVOI_CALCULATEUR || '').trim();
+  return brut ? brut.split(/\\n|\n|\|/).map((l) => l.trim()).filter(Boolean) : [];
+}
+
+async function chargerTemplate() {
+  try {
+    const snap = await admin.firestore().collection('config').doc('template').get();
+    return snap.exists ? (snap.data() || {}) : {};
+  } catch (e) {
+    console.warn('reparation : modèle de document introuvable —', e.message);
+    return {};
+  }
+}
+
+async function envoyerMail({ to, subject, html, attachments, replyTo }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) { console.warn('reparation : RESEND_API_KEY absente, e-mail ignoré'); return false; }
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || NOTIF_TO_EMAIL, subject, html, attachments }),
+  });
+  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
+  return true;
+}
+
+// ── E-mails ─────────────────────────────────────────────────────────────
+function tableau(lignes) {
+  return '<table style="font-size:14px;border-collapse:collapse;margin:8px 0 18px">'
+    + lignes.filter((l) => l[1]).map(([k, v]) => `<tr><td style="padding:3px 14px 3px 0;color:#666;vertical-align:top">${escape(k)}</td><td style="padding:3px 0"><strong>${escape(v)}</strong></td></tr>`).join('')
+    + '</table>';
+}
+
+function recapLignes(r, lead) {
+  const v = lead.vehicle;
+  return [
+    ['N° de dossier', lead.dossier],
+    ['Boîtier', r.boitierNom],
+    ['Référence', r.ref],
+    ['Véhicule', [v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' ')],
+    ['Tarif', r.tarif ? (r.tarif.aPartirDe ? 'à partir de ' : '') + (r.profil === 'pro' ? eur(r.tarif.ht) + ' HT' : eur(r.tarif.ttc) + ' TTC') : 'Sur devis après diagnostic'],
+    ['Formule', r.envoi === 'postal' ? 'Envoi du colis' : 'Dépôt à l\'atelier de Biarritz'],
+  ];
+}
+
+function mailClient(lead) {
+  const r = lead.reparation;
+  const prenom = escape(r.contact.prenom);
+  const espace = `${SITE}/reparation/compte`;
+  let suite;
+  if (r.envoi === 'postal') {
+    const adr = adresseEnvoi();
+    suite = '<h3 style="font-size:16px;margin:18px 0 6px">1. Préparez le colis</h3>'
+      + '<ul style="padding-left:18px;margin:0 0 12px">'
+      + '<li><strong>N\'ouvrez pas le boîtier</strong> : envoyez-le tel quel, connecteurs propres.</li>'
+      + '<li>Placez-le dans un sachet antistatique (ou un sac plastique), puis dans un carton rigide calé.</li>'
+      + (r.instructions ? `<li>${escape(r.instructions)}</li>` : '')
+      + `<li>Imprimez la <strong>fiche de prise en charge</strong> jointe et glissez-la dans le colis (à défaut, une feuille avec le n° <strong>${escape(lead.dossier)}</strong>, votre nom et votre téléphone).</li>`
+      + '</ul>'
+      + '<h3 style="font-size:16px;margin:18px 0 6px">2. Expédiez-le en envoi suivi à</h3>'
+      + (adr.length
+        ? '<div style="background:#f4f5f7;border-left:4px solid #0d5baf;padding:12px 16px;margin:10px 0 16px;font-size:15px;line-height:1.5">' + adr.map(escape).join('<br>') + '</div>'
+        : '<p>L\'adresse d\'expédition vous est communiquée par e-mail ou SMS très rapidement.</p>')
+      + '<h3 style="font-size:16px;margin:18px 0 6px">3. Nous nous occupons du reste</h3>'
+      + `<p>${escape(REP.CONFIG.DELAI)}. Si la panne dépasse le forfait, vous recevez un devis avant toute intervention. `
+      + 'Une fois la réparation faite, vous recevez la facture (virement ou carte bancaire par lien) et le boîtier repart en envoi suivi'
+      + (REP.CONFIG.RETOUR_INCLUS ? ', retour compris' : '') + '.</p>';
+  } else {
+    suite = '<p>Nous vous appelons très vite pour fixer votre rendez-vous de dépôt à l\'atelier de Biarritz.</p>';
+  }
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
+    + `<p>Bonjour ${prenom},</p>`
+    + '<p>Votre demande de <strong>prise en charge</strong> est bien enregistrée. Voici votre récapitulatif :</p>'
+    + tableau(recapLignes(r, lead)) + suite
+    + `<p style="margin-top:18px;background:#eef7f2;border-radius:8px;padding:12px 16px"><strong>L'avancement de la réparation</strong> s'affiche dans votre espace client, mis à jour à chaque étape : <a href="${espace}">${SITE.replace('https://', '')}/reparation/compte</a></p>`
+    + '<p style="margin-top:20px">Une question ? Répondez simplement à cet e-mail ou appelez-nous au <a href="tel:+33667924630">06 67 92 46 30</a>.</p>'
+    + '<p>À très vite,<br><strong>AREPROG</strong> — Réparation électronique automobile · Biarritz<br><a href="https://areprog.fr">areprog.fr</a></p>'
+    + '</div>';
+}
+
+function mailAtelier(lead) {
+  const r = lead.reparation;
+  const c = r.contact;
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'
+    + tableau([
+      ...recapLignes(r, lead),
+      ['Profil', r.profil === 'pro' ? `Pro — ${r.societe} (SIRET ${r.siret}${r.tva ? ', TVA ' + r.tva : ''})` : 'Particulier'],
+      ['Nom', c.prenom + ' ' + c.nom], ['Téléphone', c.tel], ['E-mail', c.email],
+      ['Adresse', `${c.adresse}, ${c.cp} ${c.ville}, ${c.pays}`],
+      ['Retour', r.retour ? `${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ''],
+      ['VIN', r.vin], ['Panne permanente', r.permanente], ['Codes défaut', r.codes], ['Symptômes', r.symptomes],
+    ])
+    + `<p>Mail client : ${lead.clientNotified ? 'envoyé' : '<strong>non envoyé</strong> — instructions à transmettre'}</p>`
+    + '</div>';
+}
+
+// ── Espace client ───────────────────────────────────────────────────────
+const comptes = () => admin.firestore().collection(C.COLLECTION);
+
+function lireCoordonnees(src) {
+  return {
+    prenom: texte(src.prenom, 60), nom: texte(src.nom, 60), tel: texte(src.tel, 30),
+    adresse: texte(src.adresse, 160), cp: texte(src.cp, 10), ville: texte(src.ville, 80), pays: texte(src.pays, 40) || 'France',
+    societe: texte(src.societe, 120), tva: texte(src.tva, 20).toUpperCase().replace(/\s/g, ''),
+  };
+}
+
+function erreurCoordonnees(c, type) {
+  if (!c.prenom || !c.nom || !c.tel || !c.adresse || !c.cp || !c.ville) return 'Coordonnées incomplètes (nom, téléphone et adresse)';
+  if (type === 'pro' && !c.societe) return 'Raison sociale requise pour un compte professionnel';
+  return '';
+}
+
+async function session(event) {
+  const h = event.headers.authorization || event.headers.Authorization || '';
+  const p = C.lireJeton(h.replace(/^Bearer\s+/i, ''), 'session');
+  if (!p) return null;
+  const snap = await comptes().doc(p.c).get();
+  if (!snap.exists) return null;
+  const c = snap.data();
+  if (C.empreinte(c.mdp) !== p.v) return null; // mot de passe changé depuis
+  return { id: p.c, c };
+}
+
+const NON_CONNECTE = { status: 401, body: { error: 'Session expirée : reconnectez-vous à votre espace client.', session: false } };
+
+function mailBienvenue(c) {
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
+    + `<p>Bonjour ${escape(c.prenom)},</p>`
+    + `<p>Votre espace client AREPROG est ouvert${c.type === 'pro' ? ` pour <strong>${escape(c.societe)}</strong>, avec le tarif professionnel (−${REP.CONFIG.REMISE_PRO} % sur le HT) appliqué automatiquement` : ''}.</p>`
+    + '<p>Depuis votre espace, vous confiez un boîtier en quelques clics et suivez chaque réparation étape par étape.</p>'
+    + `<p><a href="${SITE}/reparation/compte" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Accéder à mon espace</a></p>`
+    + `<p style="color:#666;font-size:13px">Identifiant : ${escape(c.email)}. Vous n'êtes pas à l'origine de cette inscription ? Répondez à cet e-mail.</p>`
+    + '<p>À très vite,<br><strong>AREPROG</strong> — Réparation électronique automobile · Biarritz<br><a href="tel:+33667924630">06 67 92 46 30</a></p></div>';
+}
+
+async function inscription(body, event) {
+  const type = body.type === 'pro' ? 'pro' : 'part';
+  const email = texte(body.email, 120).toLowerCase();
+  const mdp = typeof body.motDePasse === 'string' ? body.motDePasse : '';
+  const co = lireCoordonnees(body);
+  const siret = type === 'pro' ? texte(body.siret, 20).replace(/\s/g, '') : '';
+  if (!emailValide(email)) return { status: 400, body: { error: 'Adresse e-mail invalide' } };
+  if (mdp.length < C.MDP_MIN || mdp.length > 200) return { status: 400, body: { error: `Mot de passe : ${C.MDP_MIN} caractères minimum` } };
+  const err = erreurCoordonnees(co, type);
+  if (err) return { status: 400, body: { error: err } };
+  if (type === 'pro' && !C.siretValide(siret)) return { status: 400, body: { error: 'SIRET invalide : vérifiez les 14 chiffres' } };
+
+  const id = C.idCompte(email);
+  const compte = {
+    ...co, email, type, siret, societe: type === 'pro' ? co.societe : '', tva: type === 'pro' ? co.tva : '',
+    mdp: await C.hacher(mdp),
+    createdAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  };
+  try {
+    await comptes().doc(id).create(compte);
+  } catch (e) {
+    if (e.code === 6 || /already exists/i.test(e.message)) return { status: 409, body: { error: 'Un espace client existe déjà avec cet e-mail : connectez-vous (ou « mot de passe oublié »).' } };
+    throw e;
+  }
+
+  try { await envoyerMail({ to: email, subject: 'Votre espace client AREPROG est ouvert', html: mailBienvenue(compte) }); } catch (e) { console.error('reparation : mail de bienvenue échoué —', e.message); }
+  if (type === 'pro') {
+    // Ouvert sans attendre ; l'atelier est simplement prévenu (fiche dans les Demandes de gestion).
+    try {
+      await admin.firestore().collection('leads').add({
+        source: 'compte-pro', status: 'nouveau',
+        name: `${co.prenom} ${co.nom} (${co.societe})`, phone: co.tel, email, city: `${co.cp} ${co.ville}`,
+        message: 'Compte professionnel ouvert automatiquement (SIRET au format valide).', vehicle: {},
+        prestations: ['Compte professionnel — réparation de calculateurs'],
+        pro: { societe: co.societe, siret, tva: co.tva, prenom: co.prenom, nom: co.nom, email, tel: co.tel, adresse: co.adresse, cp: co.cp, ville: co.ville },
+        page: texte(body.page, 200), userAgent: texte(event.headers['user-agent'], 200),
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      await envoyerMail({ to: NOTIF_TO_EMAIL, replyTo: email, subject: `Nouveau compte pro — ${co.societe}`,
+        html: '<div style="font-family:Arial,sans-serif;font-size:14px"><p>Compte professionnel ouvert automatiquement :</p>' + tableau([
+          ['Société', co.societe], ['SIRET', siret], ['TVA', co.tva], ['Contact', `${co.prenom} ${co.nom}`], ['Téléphone', co.tel], ['E-mail', email],
+          ['Adresse', `${co.adresse}, ${co.cp} ${co.ville}`],
+        ]) + `<p>Contrôle facultatif : <a href="https://annuaire-entreprises.data.gouv.fr/etablissement/${encodeURIComponent(siret)}">annuaire-entreprises.data.gouv.fr</a></p></div>` });
+    } catch (e) { console.error('reparation : notification compte pro échouée —', e.message); }
+  }
+  return { status: 200, body: { ok: true, jeton: C.jetonSession(id, compte.mdp), compte: C.publicCompte(id, compte) } };
+}
+
+async function connexion(body) {
+  const email = texte(body.email, 120).toLowerCase();
+  const mdp = typeof body.motDePasse === 'string' ? body.motDePasse.slice(0, 200) : '';
+  const refus = { status: 401, body: { error: 'E-mail ou mot de passe incorrect' } };
+  if (!emailValide(email) || !mdp) return refus;
+  const id = C.idCompte(email);
+  const snap = await comptes().doc(id).get();
+  if (!snap.exists) { await C.hacher(mdp); return refus; } // même durée qu'un vrai essai
+  const c = snap.data();
+  if (!(await C.verifier(mdp, c.mdp))) return refus;
+  return { status: 200, body: { ok: true, jeton: C.jetonSession(id, c.mdp), compte: C.publicCompte(id, c) } };
+}
+
+async function oubli(body) {
+  const email = texte(body.email, 120).toLowerCase();
+  const ok = { status: 200, body: { ok: true } }; // même réponse que le compte existe ou non
+  if (!emailValide(email)) return ok;
+  const id = C.idCompte(email);
+  const snap = await comptes().doc(id).get();
+  if (!snap.exists) return ok;
+  const c = snap.data();
+  const lien = `${SITE}/reparation/compte?reinit=${encodeURIComponent(C.jetonReset(id, c.mdp))}`;
+  try {
+    await envoyerMail({ to: email, subject: 'Nouveau mot de passe — espace client AREPROG',
+      html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
+        + `<p>Bonjour ${escape(c.prenom)},</p><p>Pour choisir un nouveau mot de passe, suivez ce lien (valable 1 heure, une seule fois) :</p>`
+        + `<p><a href="${lien}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Choisir un nouveau mot de passe</a></p>`
+        + '<p style="color:#666;font-size:13px">Vous n\'avez rien demandé ? Ignorez cet e-mail : votre mot de passe actuel reste valable.</p>'
+        + '<p><strong>AREPROG</strong> — Biarritz</p></div>' });
+  } catch (e) { console.error('reparation : mail de réinitialisation échoué —', e.message); }
+  return ok;
+}
+
+async function reinit(body) {
+  const p = C.lireJeton(body.jeton, 'reset');
+  const mdp = typeof body.motDePasse === 'string' ? body.motDePasse : '';
+  const perime = { status: 400, body: { error: 'Ce lien n\'est plus valable : demandez-en un nouveau.' } };
+  if (!p) return perime;
+  if (mdp.length < C.MDP_MIN || mdp.length > 200) return { status: 400, body: { error: `Mot de passe : ${C.MDP_MIN} caractères minimum` } };
+  const ref = comptes().doc(p.c);
+  const snap = await ref.get();
+  if (!snap.exists || C.empreinte(snap.data().mdp) !== p.v) return perime; // déjà utilisé
+  const hash = await C.hacher(mdp);
+  await ref.update({ mdp: hash, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  const c = { ...snap.data(), mdp: hash };
+  return { status: 200, body: { ok: true, jeton: C.jetonSession(p.c, hash), compte: C.publicCompte(p.c, c) } };
+}
+
+function avancement(doc) {
+  const r = doc.reparation || {};
+  const etape = r.etape || 'enregistree';
+  const passees = {};
+  (doc.etapes || []).forEach((e) => { passees[e.etape] = e.at; });
+  // L'étape « devis en attente » n'apparaît que si le dossier y est passé.
+  const liste = etape === 'annulee'
+    ? [...ETAPES.filter((e) => passees[e.k]), ANNULEE]
+    : ETAPES.filter((e) => !e.option || passees[e.k] || e.k === etape);
+  const v = doc.vehicle || {};
+  return {
+    dossier: doc.dossier, boitier: r.boitierNom || '', slug: r.boitier || '', ref: r.ref || '', envoi: r.envoi || 'postal', etape,
+    vehicule: [v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' '),
+    tarif: r.tarif || null, profil: r.profil || 'part',
+    creeLe: doc.createdAt && doc.createdAt.toDate ? doc.createdAt.toDate().toISOString() : null,
+    etapes: liste.map((e) => ({ k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
+    suiviColis: r.suiviColis || '',
+  };
+}
+
+async function moi(s) {
+  const snap = await admin.firestore().collection('leads').where('reparation.compteId', '==', s.id).get();
+  const dossiers = snap.docs.map((d) => avancement(d.data()))
+    .sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || '')));
+  return { status: 200, body: { ok: true, compte: C.publicCompte(s.id, s.c), dossiers } };
+}
+
+async function profil(s, body) {
+  const co = lireCoordonnees(body);
+  if (s.c.type !== 'pro') { co.societe = ''; co.tva = ''; }
+  const err = erreurCoordonnees(co, s.c.type);
+  if (err) return { status: 400, body: { error: err } };
+  await comptes().doc(s.id).update({ ...co, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  return { status: 200, body: { ok: true, compte: C.publicCompte(s.id, { ...s.c, ...co }) } };
+}
+
+async function trouverDossier(s, numero) {
+  const dossier = String(numero || '').trim().toUpperCase();
+  if (!/^REP-\d{6}-[0-9A-F]{4}$/.test(dossier)) return null;
+  const snap = await admin.firestore().collection('leads').where('dossier', '==', dossier).limit(1).get();
+  const doc = snap.empty ? null : snap.docs[0].data();
+  return doc && doc.source === 'reparation' && doc.reparation && doc.reparation.compteId === s.id ? doc : null;
+}
+
+async function fichePdf(r, dossier, vehicle) {
+  const tpl = await chargerTemplate();
+  return buildFiche({ ...r, dossier, vehicule: { marque: vehicle.brand, modele: vehicle.model, annee: vehicle.year, vin: r.vin } }, tpl,
+    { adresseEnvoi: adresseEnvoi(), retourInclus: REP.CONFIG.RETOUR_INCLUS });
+}
+
+async function fiche(s, body) {
+  const doc = await trouverDossier(s, body.dossier);
+  if (!doc) return { status: 404, body: { error: 'Dossier introuvable' } };
+  return { status: 200, body: { ok: true, dossier: doc.dossier, pdf: await fichePdf(doc.reparation, doc.dossier, doc.vehicle || {}) } };
+}
+
+// ── Demande de prise en charge ──────────────────────────────────────────
+async function demande(s, body, event) {
+  const v = body.vehicule || {};
+  const compte = s.c;
+  const profilClient = compte.type === 'pro' ? 'pro' : 'part';
+  const b = REP.trouver(texte(body.boitier, 80));
+  const symptomesCoches = Array.isArray(body.symptomesCoches) ? body.symptomesCoches.map((x) => texte(x, 200)).filter(Boolean).slice(0, 20) : [];
+  const r = {
+    compteId: s.id,
+    profil: profilClient,
+    societe: compte.societe || '', siret: compte.siret || '', tva: compte.tva || '',
+    boitier: b ? b.slug : 'autre',
+    boitierNom: b ? b.nom : 'Boîtier électronique (à identifier)',
+    ref: texte(body.ref, 80),
+    vin: texte(v.vin, 17).toUpperCase(),
+    symptomes: [symptomesCoches.join(' ; '), texte(body.symptomes, 1500)].filter(Boolean).join('\n'),
+    codes: texte(body.codes, 300),
+    permanente: ['oui', 'non'].includes(body.permanente) ? body.permanente : '',
+    envoi: body.envoi === 'atelier' ? 'atelier' : 'postal',
+    contact: {
+      prenom: compte.prenom, nom: compte.nom, email: compte.email, tel: compte.tel,
+      adresse: compte.adresse, cp: compte.cp, ville: compte.ville, pays: compte.pays || 'France',
+    },
+    retour: null,
+    tarif: b ? REP.tarif(b, profilClient) : null,
+    instructions: b ? b.envoi : '',
+    etape: 'enregistree',
+  };
+  if (r.envoi === 'postal' && body.retour && typeof body.retour === 'object') {
+    const rt = body.retour;
+    r.retour = { nom: texte(rt.nom, 120), adresse: texte(rt.adresse, 160), cp: texte(rt.cp, 10), ville: texte(rt.ville, 80) };
+    if (!r.retour.nom || !r.retour.adresse || !r.retour.cp || !r.retour.ville) return { status: 400, body: { error: 'Adresse de retour incomplète' } };
+  }
+  const ct = r.contact;
+  if (!texte(v.marque, 60) || !texte(v.modele, 80)) return { status: 400, body: { error: 'Marque et modèle du véhicule requis' } };
+  if (!b && !r.ref) return { status: 400, body: { error: 'Indiquez la référence ou le nom du boîtier' } };
+  if (body.cgv !== true) return { status: 400, body: { error: 'Merci d\'accepter les conditions de prise en charge' } };
+
+  const dossier = numeroDossier();
+  const ht = r.tarif ? r.tarif.ht : 0;
+  const lead = {
+    source: 'reparation',
+    name: `${ct.prenom} ${ct.nom}`.trim() + (r.societe ? ` (${r.societe})` : ''),
+    phone: ct.tel,
+    email: ct.email,
+    city: `${ct.cp} ${ct.ville}`,
+    message: [r.symptomes, r.codes && 'Codes : ' + r.codes].filter(Boolean).join('\n'),
+    vehicle: { brand: texte(v.marque, 60), model: texte(v.modele, 80), year: texte(v.annee, 10), engine: texte(v.moteur, 60), km: '', plate: '' },
+    prestations: ['Réparation ' + r.boitierNom + (r.ref ? ' (réf. ' + r.ref + ')' : '')],
+    status: 'nouveau',
+    dossier,
+    reparation: r,
+    etapes: [{ etape: 'enregistree', at: new Date().toISOString() }],
+    devisDraft: {
+      lignes: [{
+        label: 'FORFAIT RÉPARATION BOITIER ÉLECTRONIQUE — ' + r.boitierNom,
+        qte: 1, pu: ht, ref: '', remise: 0, remiseType: 'pct',
+        desc: [!ht && 'À tarifer', r.tarif && r.tarif.aPartirDe && 'prix de départ, à confirmer', `Dossier ${dossier}`, r.ref && `réf. ${r.ref}`, profilClient === 'pro' && `tarif pro −${REP.CONFIG.REMISE_PRO} %`].filter(Boolean).join(' · '),
+      }],
+      total: ht, aTarifer: ht ? 0 : 1,
+    },
+    page: texte(body.page, 200),
+    userAgent: texte(event.headers['user-agent'], 200),
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  };
+
+  const ref = await admin.firestore().collection('leads').add(lead);
+
+  // La demande est en base : la suite (PDF, e-mails) ne doit jamais la
+  // transformer en erreur côté visiteur.
+  let pdf = null;
+  try { pdf = await fichePdf(r, dossier, lead.vehicle); } catch (e) { console.error('reparation : fiche PDF échouée —', e.message); }
+  const pj = pdf ? [{ filename: `prise-en-charge-${dossier}.pdf`, content: pdf }] : undefined;
+
+  let clientNotified = false;
+  try {
+    clientNotified = await envoyerMail({ to: ct.email, subject: `Votre demande de prise en charge ${dossier}`, html: mailClient(lead), attachments: pj });
+  } catch (e) { console.error('reparation : mail client échoué —', e.message); }
+  lead.clientNotified = clientNotified;
+  try {
+    await envoyerMail({ to: NOTIF_TO_EMAIL, replyTo: ct.email, subject: `Réparation ${dossier} — ${r.boitierNom} — ${lead.name}`, html: mailAtelier(lead), attachments: pj });
+  } catch (e) { console.error('reparation : notification atelier échouée —', e.message); }
+  try { await ref.update({ clientNotified }); } catch (e) { console.warn('reparation : clientNotified non enregistré —', e.message); }
+
+  return { status: 200, body: { ok: true, dossier, clientNotified, pdf } };
+}
+
+exports.ETAPES = ETAPES;
+
+// Débit par famille d'actions (par IP, fenêtre de 10 min).
+const LIMITES = {
+  connexion: ['reparation-auth', 10], inscription: ['reparation-auth', 10], oubli: ['reparation-auth', 10], reinit: ['reparation-auth', 10],
+  demande: ['reparation', 8], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60],
+};
+
+exports.handler = async (event) => {
+  const origin = event.headers.origin || event.headers.Origin || '';
+  const headers = {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Cache-Control': 'no-store',
+  };
+  const out = (status, body) => ({ statusCode: status, headers, body: JSON.stringify(body) });
+
+  if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' };
+  if (event.httpMethod !== 'POST') return out(405, { error: 'Method Not Allowed' });
+  if (origin && !ALLOWED_ORIGINS.includes(origin) && !/^https:\/\/deploy-preview-\d+--areprog\.netlify\.app$/.test(origin)) return out(403, { error: 'Origine non autorisée' });
+
+  let body = {};
+  try { body = JSON.parse(event.body || '{}'); } catch (e) { return out(400, { error: 'JSON invalide' }); }
+  if (body.website) return out(200, { ok: true }); // champ leurre
+  const limite = LIMITES[body.action];
+  if (!limite) return out(400, { error: 'Action inconnue' });
+
+  try { initFirebase(); C.cle(); } catch (e) {
+    console.error('reparation : configuration —', e.message);
+    return out(500, { error: 'Configuration serveur invalide.' });
+  }
+
+  const db = admin.firestore();
+  const rl = await checkRateLimit(db, event, limite[0], { max: limite[1], windowMs: 10 * 60 * 1000 });
+  if (rl.limited) return out(429, { error: 'Trop de demandes depuis cette connexion. Merci de réessayer dans quelques minutes.' });
+
+  try {
+    let res;
+    const a = body.action;
+    if (a === 'inscription') res = await inscription(body, event);
+    else if (a === 'connexion') res = await connexion(body);
+    else if (a === 'oubli') res = await oubli(body);
+    else if (a === 'reinit') res = await reinit(body);
+    else {
+      const s = await session(event);
+      if (!s) res = NON_CONNECTE;
+      else if (a === 'moi') res = await moi(s);
+      else if (a === 'profil') res = await profil(s, body);
+      else if (a === 'fiche') res = await fiche(s, body);
+      else res = await demande(s, body, event);
+    }
+    return out(res.status, res.body);
+  } catch (e) {
+    console.error('reparation : erreur —', e.message);
+    return out(500, { error: 'L\'opération a échoué. Réessayez ou appelez-nous au 06 67 92 46 30.' });
+  }
+};

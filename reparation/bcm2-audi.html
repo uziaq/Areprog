@@ -55,6 +55,12 @@
         {
           "@type": "ListItem",
           "position": 2,
+          "name": "Réparation de calculateurs",
+          "item": "https://areprog.fr/reparation"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
           "name": "Réparation BCM2 Audi",
           "item": "https://areprog.fr/reparation/bcm2-audi"
         }
@@ -92,7 +98,7 @@
           "name": "Combien coûte la réparation d'un BCM2 Audi ?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Le prix dépend de la panne trouvée sur la carte. AREPROG réalise d'abord un diagnostic ODIS et une inspection du module, puis remet un devis avant toute réparation."
+            "text": "La réparation du module BCM2 est proposée au forfait de 264,00 € TTC (198,00 € HT pour les professionnels), retour en envoi suivi compris. Si la carte présente un dommage hors forfait, vous recevez un devis avant toute intervention."
           }
         }
       ]
@@ -116,6 +122,7 @@
     <nav class="c-breadcrumb" aria-label="Fil d'Ariane">
       <ol>
         <li><a href="/">Accueil</a></li>
+        <li><a href="/reparation">Réparation de calculateurs</a></li>
         <li aria-current="page">Réparation BCM2 Audi</li>
       </ol>
     </nav>
@@ -132,9 +139,10 @@
           Votre Audi ne s'ouvre plus, ne reconnaît plus ses clés ou affiche l'antidémarrage ? Le coupable est souvent le <strong>BCM2</strong>, le calculateur confort <strong>J393</strong>. À l'atelier de Biarritz, nous le diagnostiquons avec l'outil officiel <strong>ODIS</strong>, puis nous <strong>réparons la carte électronique</strong> plutôt que de remplacer le module.
         </p>
         <div class="tool-actions">
-          <a href="/contact?service=bcm2" class="btn btn-primary">Demander un devis</a>
+          <a href="/reparation/demande?b=bcm2-audi" class="btn btn-primary">Demander une prise en charge</a>
           <a href="tel:+33667924630" class="btn btn-blue-outline">06 67 92 46 30</a>
         </div>
+        <p class="rep-price-note" style="margin-top:1rem;font-size:.95rem;color:var(--muted)"><strong style="color:var(--green)">Forfait réparation 264,00 € TTC</strong> · professionnels 198,00 € HT · envoi postal partout en France ou dépôt à l'atelier de Biarritz</p>
       </div>
       <div class="odis-visual">
         <figure class="odis-real-fig bcm-hero-fig">
@@ -219,6 +227,26 @@
         </div>
       </div>
     </section>
+
+    <!-- CODES DÉFAUT (exemples, cf. CODES_DEFAUT dans reparation-data.js) -->
+    <section class="odis-real" id="codes-defaut">
+      <div class="section-tag">Codes défaut</div>
+      <h2 class="section-title">Codes défaut<br><em>souvent relevés</em></h2>
+      <div class="odis-real-grid">
+        <div class="odis-real-text">
+          <ul class="odis-real-list">
+            <li><strong>U0140</strong> — Perte de communication avec le module de carrosserie</li>
+            <li><strong>P0513</strong> — Clé d'antidémarrage non valide</li>
+            <li>Calculateur central confort J393 : défaut interne</li>
+            <li>Antidémarrage : clé non autorisée</li>
+          </ul>
+        </div>
+        <div class="odis-real-text">
+          <p>Ces codes orientent vers le module, sans le condamner à eux seuls : une alimentation, un faisceau ou un autre calculateur peuvent produire les mêmes. Notez ceux que vous avez relevés dans votre demande, nous vous disons avant l'envoi si le boîtier est probablement en cause.</p>
+        </div>
+      </div>
+    </section>
+
 
     <!-- MÉTHODE -->
     <section class="odis-adv">
@@ -327,7 +355,7 @@
         </details>
         <details>
           <summary>Combien coûte la réparation d'un BCM2 Audi ?</summary>
-          <p>Le prix dépend de la panne trouvée sur la carte. AREPROG réalise d'abord un diagnostic ODIS et une inspection du module, puis remet un devis avant toute réparation.</p>
+          <p>La réparation du module BCM2 est proposée au forfait de 264,00 € TTC (198,00 € HT pour les professionnels), retour en envoi suivi compris. Si la carte présente un dommage hors forfait, vous recevez un devis avant toute intervention.</p>
         </details>
       </div>
     </section>
@@ -338,7 +366,7 @@
       <h2 class="section-title">Votre Audi<br><em>ne s'ouvre plus ?</em></h2>
       <p>Diagnostic ODIS, réparation de la carte BCM2 et contrôle complet. En atelier, à Biarritz — Pays Basque.</p>
       <div class="cta-row">
-        <a href="/contact?service=bcm2" class="btn btn-primary">Demander un devis</a>
+        <a href="/reparation/demande?b=bcm2-audi" class="btn btn-primary">Demander une prise en charge</a>
         <a href="/rdv" class="btn btn-outline">Prendre rendez-vous</a>
       </div>
     </div>
@@ -359,7 +387,7 @@
   </main>
 
   <div id="footer-container"></div>
-  <script src="/nav.js?v=20261207"></script>
+  <script src="/nav.js?v=20261209"></script>
   <script src="/whatsapp-widget.js?v=20261207"></script>
   <!-- Barre appel mobile -->
   <a href="tel:+33667924630" class="mobile-call-bar" aria-label="Appeler AREPROG">

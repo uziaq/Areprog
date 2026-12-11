@@ -13,6 +13,7 @@
 /package.json                       /404.html                           404!
 /package-lock.json                  /404.html                           404!
 /netlify.toml                       /404.html                           404!
+/tools/*                            /404.html                           404!
 
 # ── Serveur MCP (connecteur Claude) + OAuth — netlify/function/mcp ─────
 /.well-known/oauth-protected-resource      /.netlify/functions/mcp/prm         200!
@@ -41,12 +42,53 @@
 /diagnostic                                  /diagnostic/index.html                           200
 /diagnostic/vag                              /diagnostic/vag.html                             200
 /diagnostic/bmw                              /diagnostic/bmw.html                             200
+# REPARATION:START (tools/build-reparation.js)
+/reparation                                  /reparation/index.html                           200
+/reparation/cas3-bmw-mini                    /reparation/cas3-bmw-mini.html                   200
 /reparation/bcm2-audi                        /reparation/bcm2-audi.html                       200
-/reparation/cas3-bmw-mini                     /reparation/cas3-bmw-mini.html                   200
+/reparation/elv-esl-mercedes                 /reparation/elv-esl-mercedes.html                200
+/reparation/bsi-peugeot-citroen              /reparation/bsi-peugeot-citroen.html             200
+/reparation/frm-bmw-mini                     /reparation/frm-bmw-mini.html                    200
+/reparation/uch-renault                      /reparation/uch-renault.html                     200
+/reparation/tcu-7g-tronic-mercedes           /reparation/tcu-7g-tronic-mercedes.html          200
+/reparation/mecatronique-dq200-dsg7          /reparation/mecatronique-dq200-dsg7.html         200
+/reparation/calculateur-moteur-bosch-edc17-med17 /reparation/calculateur-moteur-bosch-edc17-med17.html 200
+/reparation/verrou-colonne-renault           /reparation/verrou-colonne-renault.html          200
+/reparation/ezs-mercedes-w164                /reparation/ezs-mercedes-w164.html               200
+/reparation/antidemarrage-volvo-cem          /reparation/antidemarrage-volvo-cem.html         200
+/reparation/jbe-bmw                          /reparation/jbe-bmw.html                         200
+/reparation/zke-bmw                          /reparation/zke-bmw.html                         200
+/reparation/bcm-vag-pq35                     /reparation/bcm-vag-pq35.html                    200
+/reparation/bcm-vag-pq25                     /reparation/bcm-vag-pq25.html                    200
+/reparation/blue-and-me-fiat                 /reparation/blue-and-me-fiat.html                200
+/reparation/compteur-bmw-serie-3-e90         /reparation/compteur-bmw-serie-3-e90.html        200
+/reparation/compteur-audi-a3-8p              /reparation/compteur-audi-a3-8p.html             200
+/reparation/virtual-cockpit-vw               /reparation/virtual-cockpit-vw.html              200
+/reparation/tcu-dc4-renault                  /reparation/tcu-dc4-renault.html                 200
+/reparation/tcu-multitronic-vl300            /reparation/tcu-multitronic-vl300.html           200
+/reparation/tcu-easytronic-opel              /reparation/tcu-easytronic-opel.html             200
+/reparation/tcu-722-7-mercedes               /reparation/tcu-722-7-mercedes.html              200
+/reparation/tcu-dq381-dsg7                   /reparation/tcu-dq381-dsg7.html                  200
+/reparation/ism-dsm-mercedes                 /reparation/ism-dsm-mercedes.html                200
+/reparation/calculateur-moteur-edc16c34      /reparation/calculateur-moteur-edc16c34.html     200
+/reparation/calculateur-moteur-edc15         /reparation/calculateur-moteur-edc15.html        200
+/reparation/calculateur-pompe-vp44-vp30      /reparation/calculateur-pompe-vp44-vp30.html     200
+/reparation/bloc-abs-ate-mk60                /reparation/bloc-abs-ate-mk60.html               200
+/reparation/bloc-abs-bosch-5-3               /reparation/bloc-abs-bosch-5-3.html              200
+/reparation/bloc-sbc-mercedes                /reparation/bloc-sbc-mercedes.html               200
+/reparation/frein-parking-scenic-2           /reparation/frein-parking-scenic-2.html          200
+/reparation/direction-assistee-fiat-500-punto /reparation/direction-assistee-fiat-500-punto.html 200
+/reparation/direction-assistee-c3-207        /reparation/direction-assistee-c3-207.html       200
+/reparation/direction-assistee-opel-corsa-d  /reparation/direction-assistee-opel-corsa-d.html 200
+/reparation/calculateur-airbag-crash         /reparation/calculateur-airbag-crash.html        200
+/reparation/reservoir-adblue-psa             /reparation/reservoir-adblue-psa.html            200
+/reparation/demande                          /reparation/demande.html                         200
+/reparation/compte                           /reparation/compte.html                          200
+/reparation/pro                              /reparation/pro.html                             200
+# REPARATION:END
 /entretien/vidange-boite-automatique         /entretien/vidange-boite-automatique.html        200
 /activation/carplay                          /activation/carplay.html                         200
-# Pas encore de page hub pour ces trois univers : renvoi vers leur unique page.
-/reparation                                  /reparation/bcm2-audi                            302
+# Pas encore de page hub pour ces deux univers : renvoi vers leur unique page.
 /entretien                                   /entretien/vidange-boite-automatique             302
 /activation                                  /activation/carplay                              302
 
@@ -151,6 +193,8 @@
 /activation-carplay                       /activation/carplay                           301
 /activation-carplay.html                  /activation/carplay                           301
 # Réparation BCM2 sortie de l'univers Diagnostic (déc. 2026)
+/reparation/suivi                         /reparation/compte                            301
+/reparation/suivi.html                    /reparation/compte                            301
 /diagnostic/reparation-bcm2-audi          /reparation/bcm2-audi                         301
 /diagnostic/reparation-bcm2-audi.html     /reparation/bcm2-audi                         301
 /reprogrammation.html                     /reprogrammation                              301

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Demande de prise en charge — Réparation de calculateur | AREPROG</title>
+  <meta name="description" content="Confiez votre calculateur ou boîtier électronique à AREPROG : choisissez le boîtier, décrivez la panne, recevez aussitôt la fiche à joindre au colis. Prix affiché avant l'envoi."/>
+  <link rel="canonical" href="https://areprog.fr/reparation/demande"/>
+  <meta name="robots" content="noindex, follow"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=202612071"/>
+  <link rel="stylesheet" href="/vehicule-select.css?v=20261206"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261211"/>
+</head>
+<body data-page="reparation" data-universe="reparation">
+  <div id="nav-container"></div>
+  <main class="page-wrap" id="contenu">
+    <div class="rd-page">
+      <nav class="rep-crumbs" aria-label="Fil d'Ariane"><a href="/">Accueil</a> / <a href="/reparation">Réparations</a> / <span aria-current="page">Confier un boîtier</span></nav>
+
+      <header class="rd-tete" id="rd-tete">
+        <h1>Confier un boîtier<br><em>à l'atelier</em></h1>
+        <p class="rep-lead">Quatre questions, puis vous recevez la fiche à glisser dans le colis. Le prix s'affiche à droite avant toute validation.</p>
+      </header>
+
+      <div id="rd-form" class="rd-grid">
+        <div class="rd-main">
+          <!-- 1. Boîtier -->
+          <section class="rd-bloc" id="b-boitier" aria-labelledby="t-boitier">
+            <h2 id="t-boitier"><span class="rd-num">1</span>Quel boîtier ?</h2>
+            <div id="rd-choix-boitier">
+              <label class="rd-label" for="q">Nom, référence de l'étiquette ou code défaut</label>
+              <div class="rd-recherche">
+                <input id="q" class="rc-input" type="search" autocomplete="off" placeholder="ex. CAS3, 0 281 015 029, DQ200, P0606…" aria-controls="q-res" aria-autocomplete="list"/>
+                <ul id="q-res" class="rd-res" role="listbox" hidden></ul>
+              </div>
+              <p class="rd-aide">Pas sûr ? <button type="button" class="rc-lien" id="b-autre">Mon boîtier n'est pas dans la liste</button></p>
+            </div>
+            <div id="rd-boitier" class="rd-boitier" hidden>
+              <div><b id="rb-nom"></b><span id="rb-refs"></span></div>
+              <button type="button" class="rc-lien" id="b-changer">Changer</button>
+            </div>
+            <div class="rc-fg rd-ref">
+              <label for="f-ref" id="l-ref">Référence lue sur l'étiquette</label>
+              <input id="f-ref" class="rc-input" maxlength="80" placeholder="ex. 9 135 963 - 01"/>
+              <small class="rc-aide" id="aide-ref">Facultative si vous l'ignorez : elle nous aide à confirmer la compatibilité.</small>
+            </div>
+          </section>
+
+          <!-- 2. Véhicule -->
+          <section class="rd-bloc" aria-labelledby="t-veh" data-vehicule-picker data-marque="f-marque" data-modele="f-modele" data-annee="f-annee" data-moteur="f-moteur" data-required="true">
+            <h2 id="t-veh"><span class="rd-num">2</span>Sur quel véhicule ?</h2>
+            <div class="rc-row">
+              <div class="rc-fg"><label for="f-marque">Marque <i aria-hidden="true">*</i></label><input id="f-marque" class="rc-input" maxlength="60" autocomplete="off" required/></div>
+              <div class="rc-fg"><label for="f-modele">Modèle <i aria-hidden="true">*</i></label><input id="f-modele" class="rc-input" maxlength="80" autocomplete="off" required/></div>
+            </div>
+            <div class="rc-row rd-row-3">
+              <div class="rc-fg"><label for="f-annee">Année</label><input id="f-annee" class="rc-input" maxlength="10" inputmode="numeric" placeholder="ex. 2011"/></div>
+              <div class="rc-fg"><label for="f-moteur">Motorisation</label><input id="f-moteur" class="rc-input" maxlength="60" placeholder="ex. 2.0 TDI"/></div>
+              <div class="rc-fg"><label for="f-vin">N° de châssis (VIN)</label><input id="f-vin" class="rc-input" maxlength="17" placeholder="17 caractères" autocapitalize="characters"/></div>
+            </div>
+          </section>
+
+          <!-- 3. Panne -->
+          <section class="rd-bloc" aria-labelledby="t-panne">
+            <h2 id="t-panne"><span class="rd-num">3</span>Que se passe-t-il ?</h2>
+            <fieldset class="rd-sympt" id="sympt" hidden>
+              <legend class="rd-label">Cochez ce que vous constatez</legend>
+              <div id="sympt-liste"></div>
+            </fieldset>
+            <div class="rc-fg"><label for="f-symptomes">Décrivez la panne en quelques mots</label>
+              <textarea id="f-symptomes" class="rc-input" rows="3" maxlength="1500" placeholder="Depuis quand, dans quelles conditions, ce qui a déjà été essayé…"></textarea></div>
+            <div class="rc-fg"><label for="f-codes">Codes défaut relevés</label>
+              <input id="f-codes" class="rc-input" maxlength="300" placeholder="ex. P0606, U0100"/>
+              <div class="rd-codes" id="codes-ex" hidden><span>Souvent relevés sur ce boîtier :</span><div id="codes-liste"></div></div>
+              <small class="rc-aide">Pas de diagnostic ? Laissez vide, nous lisons les défauts à réception.</small></div>
+            <div class="rd-seg" role="radiogroup" aria-label="La panne est-elle permanente ?">
+              <span class="rd-label">La panne est…</span>
+              <label><input type="radio" name="permanente" value="oui"/><span>permanente</span></label>
+              <label><input type="radio" name="permanente" value="non"/><span>intermittente</span></label>
+            </div>
+          </section>
+
+          <!-- 4. Aller-retour -->
+          <section class="rd-bloc" aria-labelledby="t-envoi">
+            <h2 id="t-envoi"><span class="rd-num">4</span>Comment le boîtier voyage ?</h2>
+            <div class="rd-tuiles">
+              <label class="rd-tuile"><input type="radio" name="envoi" value="postal" checked/><span><b>Je l'envoie par colis</b><small>Partout en France. Vous recevez l'adresse et la fiche à joindre.</small></span></label>
+              <label class="rd-tuile"><input type="radio" name="envoi" value="atelier"/><span><b>Je le dépose à Biarritz</b><small>À l'atelier, sur rendez-vous. Nous vous appelons pour le fixer.</small></span></label>
+            </div>
+            <div id="retour-bloc">
+              <label class="rd-check"><input type="checkbox" id="f-autre-retour"/><span>Renvoyer le boîtier réparé à une autre adresse que celle de mon espace</span></label>
+              <div id="retour-champs" hidden>
+                <div class="rc-fg"><label for="f-r-nom">Destinataire <i aria-hidden="true">*</i></label><input id="f-r-nom" class="rc-input" maxlength="120"/></div>
+                <div class="rc-fg"><label for="f-r-adresse">Adresse <i aria-hidden="true">*</i></label><input id="f-r-adresse" class="rc-input" maxlength="160"/></div>
+                <div class="rc-row rc-row-cp">
+                  <div class="rc-fg"><label for="f-r-cp">Code postal <i aria-hidden="true">*</i></label><input id="f-r-cp" class="rc-input" maxlength="10"/></div>
+                  <div class="rc-fg"><label for="f-r-ville">Ville <i aria-hidden="true">*</i></label><input id="f-r-ville" class="rc-input" maxlength="80"/></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5. Espace client (si non connecté) -->
+          <section class="rd-bloc" id="b-compte" aria-labelledby="t-espace" hidden>
+            <h2 id="t-espace"><span class="rd-num">5</span>Votre espace client</h2>
+            <p class="rd-aide" style="margin-top:0">Il garde vos coordonnées et affiche l'avancement de la réparation. Ouverture immédiate.</p>
+            <div id="acces"></div>
+          </section>
+        </div>
+
+        <!-- Récapitulatif -->
+        <aside class="rd-ticket" aria-label="Récapitulatif">
+          <div class="rd-ticket-in">
+            <p class="rd-ticket-tag">Votre réparation</p>
+            <p class="rd-t-boitier" id="t-boitier-nom">Boîtier à choisir</p>
+            <p class="rd-t-veh" id="t-veh-txt"></p>
+            <div class="rd-t-prix" id="t-prix"><span>Prix</span><b>—</b></div>
+            <p class="rd-t-note" id="t-prix-note"></p>
+            <ul class="rd-t-inclus">
+              <li>Diagnostic sous 24 h ouvrées après réception</li>
+              <li>Retour en envoi suivi offert</li>
+              <li>Garantie 12 mois sur la réparation</li>
+              <li>Devis avant tout travail hors forfait</li>
+            </ul>
+            <div class="rd-t-compte" id="t-compte"></div>
+            <label class="rd-check rd-cgv"><input type="checkbox" id="f-cgv"/><span>J'accepte les <a href="#conditions" id="lien-cond">conditions de prise en charge</a> <i aria-hidden="true">*</i></span></label>
+            <div id="conditions" class="rd-cond" hidden>
+              <p>Le boîtier est sauvegardé avant toute intervention. Si la panne dépasse le forfait, un devis vous est envoyé et rien n'est fait sans votre accord. Un boîtier jugé irréparable vous est renvoyé (frais de retour seuls). Le colis aller voyage sous la responsabilité de l'expéditeur. Le boîtier réparé repart après règlement de la facture.</p>
+            </div>
+            <input type="text" name="website" id="f-website" tabindex="-1" autocomplete="off" class="rd-leurre" aria-hidden="true"/>
+            <p class="rc-err" role="alert" id="rd-err"></p>
+            <button type="button" class="btn btn-primary rd-go" id="rd-go">Valider et recevoir ma fiche</button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Confirmation -->
+      <section id="rd-ok" class="rd-ok" hidden tabindex="-1">
+        <div class="rd-ok-badge" aria-hidden="true">✓</div>
+        <h1>C'est enregistré</h1>
+        <p class="rd-ok-num">Dossier <b id="ok-dossier"></b></p>
+        <ol class="rd-ok-suite" id="ok-suite"></ol>
+        <div class="rd-ok-actions">
+          <button type="button" class="btn btn-primary" id="btn-pdf" hidden>Télécharger la fiche (PDF)</button>
+          <a class="btn btn-blue-outline" id="ok-espace" href="/reparation/compte">Suivre dans mon espace</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+  <script src="/reparation-data.js?v=20261211"></script>
+  <script src="/reparation-compte.js?v=20261209"></script>
+  <script src="/vehicules-data.js?v=20261209"></script>
+  <script src="/vehicule-select.js?v=20261207"></script>
+  <script>
+  (function () {
+    var REP = window.REPARATION, R = window.RepCompte;
+    var $ = function (id) { return document.getElementById(id); };
+    var params = new URLSearchParams(location.search);
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var eur = function (n) { return n.toFixed(2).replace('.', ',') + ' €'; };
+    var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var compact = function (s) { return norm(s).replace(/ /g, ''); };
+    var boitier = null;     // entrée du catalogue, ou 'autre'
+    var dossier = null, pdfB64 = null;
+
+    // ── 1. Boîtier : recherche nom / référence / code défaut / véhicule ──
+    var index = REP.BOITIERS.map(function (b) {
+      return { b: b, nom: norm(b.nom + ' ' + b.court), refs: b.refs.map(compact),
+        codes: (b.codes || []).map(function (c) { return compact(c.c); }).filter(Boolean),
+        reste: norm(b.marques.join(' ') + ' ' + b.vehicules.join(' ') + ' ' + (b.codes || []).map(function (c) { return c.d; }).join(' ')) };
+    });
+    function chercher(q) {
+      var n = norm(q), c = compact(q);
+      if (n.length < 2) return [];
+      var mots = n.split(' ');
+      return index.map(function (x) {
+        var s = 0, pourquoi = '';
+        x.refs.forEach(function (r, i) { if (c.length >= 3 && r.indexOf(c) !== -1) { s = Math.max(s, r === c ? 120 : 90); pourquoi = 'réf. ' + x.b.refs[i]; } });
+        x.codes.forEach(function (k, i) { if (c.length >= 4 && k.indexOf(c) === 0) { s = Math.max(s, 70); pourquoi = 'code ' + x.b.codes.filter(function (z) { return z.c; })[i].c; } });
+        var tous = mots.every(function (m) { return x.nom.indexOf(m) !== -1 || x.reste.indexOf(m) !== -1; });
+        if (tous) s += mots.reduce(function (a, m) { return a + (x.nom.indexOf(m) !== -1 ? 20 : 6); }, 0);
+        return { b: x.b, s: s, pourquoi: pourquoi };
+      }).filter(function (r) { return r.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 7);
+    }
+    var res = $('q-res'), actif = -1, resultats = [];
+    function prix(b) { var p = REP.tarif(b, profil()); return p ? (p.aPartirDe ? 'dès ' : '') + (p.affiche === 'ht' ? eur(p.ht) + ' HT' : eur(p.ttc) + ' TTC') : 'sur devis'; }
+    function afficherRes() {
+      if (!resultats.length) { res.innerHTML = '<li class="rd-res-vide">Aucun boîtier trouvé. Essayez la référence complète, ou choisissez « pas dans la liste ».</li>'; res.hidden = false; return; }
+      res.innerHTML = resultats.map(function (r, i) {
+        return '<li role="option" id="opt-' + i + '" aria-selected="' + (i === actif) + '" data-i="' + i + '"><b>' + esc(r.b.nom) + '</b>'
+          + '<span>' + esc(r.pourquoi || r.b.marques.join(', ')) + ' · ' + esc(prix(r.b)) + '</span></li>';
+      }).join('');
+      res.hidden = false;
+    }
+    $('q').addEventListener('input', function () { resultats = chercher(this.value); actif = -1; if (norm(this.value).length < 2) { res.hidden = true; return; } afficherRes(); });
+    $('q').addEventListener('keydown', function (e) {
+      if (res.hidden || !resultats.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); actif = (actif + (e.key === 'ArrowDown' ? 1 : -1) + resultats.length) % resultats.length; afficherRes(); this.setAttribute('aria-activedescendant', 'opt-' + actif); }
+      else if (e.key === 'Enter') { e.preventDefault(); choisir(resultats[actif >= 0 ? actif : 0].b); }
+      else if (e.key === 'Escape') res.hidden = true;
+    });
+    res.addEventListener('mousedown', function (e) { var li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); choisir(resultats[+li.getAttribute('data-i')].b); } });
+    $('q').addEventListener('blur', function () { setTimeout(function () { res.hidden = true; }, 150); });
+
+    function choisir(b) {
+      boitier = b;
+      res.hidden = true;
+      $('rd-choix-boitier').hidden = true;
+      $('rd-boitier').hidden = false;
+      if (b === 'autre') {
+        $('rb-nom').textContent = 'Boîtier à identifier';
+        $('rb-refs').textContent = 'Indiquez sa référence ci-dessous : nous confirmons la compatibilité et le prix avant l\'envoi.';
+        $('l-ref').innerHTML = 'Référence lue sur l\'étiquette <i aria-hidden="true">*</i>';
+        $('aide-ref').textContent = 'Recopiez la référence principale (constructeur ou fabricant : Bosch, Continental, Siemens…).';
+      } else {
+        $('rb-nom').textContent = b.nom;
+        $('rb-refs').textContent = 'Réf. ' + b.refs.slice(0, 6).join(', ') + (b.refs.length > 6 ? '…' : '');
+        $('l-ref').textContent = 'Référence lue sur l\'étiquette';
+        $('aide-ref').textContent = 'Facultative si vous l\'ignorez : elle nous aide à confirmer la compatibilité.';
+      }
+      symptomes(); codesExemples(); recap();
+    }
+    $('b-changer').addEventListener('click', function () { boitier = null; $('rd-boitier').hidden = true; $('rd-choix-boitier').hidden = false; $('q').value = ''; $('q').focus(); symptomes(); codesExemples(); recap(); });
+    $('b-autre').addEventListener('click', function () { choisir('autre'); $('f-ref').focus(); });
+
+    // ── 3. Symptômes et codes proposés selon le boîtier ──
+    function symptomes() {
+      var liste = boitier && boitier !== 'autre' ? boitier.symptomes : [];
+      $('sympt').hidden = !liste.length;
+      $('sympt-liste').innerHTML = liste.map(function (s, i) {
+        return '<label class="rd-check"><input type="checkbox" value="' + esc(s) + '" id="sy-' + i + '"/><span>' + esc(s) + '</span></label>';
+      }).join('');
+    }
+    function codesExemples() {
+      var codes = boitier && boitier !== 'autre' ? (boitier.codes || []).filter(function (c) { return c.c; }) : [];
+      $('codes-ex').hidden = !codes.length;
+      $('codes-liste').innerHTML = codes.map(function (c) {
+        return '<button type="button" class="rd-code" data-c="' + esc(c.c) + '" title="' + esc(c.d) + '"><code>' + esc(c.c) + '</code> ' + esc(c.d) + '</button>';
+      }).join('');
+    }
+    $('codes-liste').addEventListener('click', function (e) {
+      var b = e.target.closest('.rd-code'); if (!b) return;
+      var c = b.getAttribute('data-c'), champ = $('f-codes');
+      var deja = champ.value.split(/[,;\s]+/).filter(Boolean);
+      if (deja.indexOf(c) === -1) champ.value = deja.concat(c).join(', ');
+      b.classList.add('rd-code-on');
+    });
+
+    // ── 4. Aller-retour ──
+    function envoi() { return document.querySelector('input[name="envoi"]:checked').value; }
+    document.querySelectorAll('input[name="envoi"]').forEach(function (r) { r.addEventListener('change', function () { $('retour-bloc').hidden = envoi() !== 'postal'; recap(); }); });
+    $('f-autre-retour').addEventListener('change', function () { $('retour-champs').hidden = !this.checked; });
+
+    // ── Compte ──
+    function profil() { var c = R.connecte() && R.compte(); return c && c.type === 'pro' ? 'pro' : 'part'; }
+    function blocCompte() {
+      var c = R.connecte() && R.compte();
+      $('b-compte').hidden = !!c;
+      if (c) {
+        $('t-compte').innerHTML = '<span>Au nom de</span><b>' + esc(c.prenom + ' ' + c.nom) + (c.type === 'pro' ? ' · ' + esc(c.societe) : '') + '</b>'
+          + '<small>' + esc(c.adresse + ', ' + c.cp + ' ' + c.ville) + '</small><button type="button" class="rc-lien" id="b-sortir">Ce n\'est pas moi</button>';
+        $('b-sortir').addEventListener('click', function () { R.deconnecter(); blocCompte(); recap(); });
+      } else {
+        $('t-compte').innerHTML = '<span>Espace client</span><b>À créer ou à ouvrir (étape 5)</b>';
+        R.monterAcces($('acces'), {
+          typeInitial: params.get('profil') === 'pro' ? 'pro' : 'part',
+          onConnecte: function () { blocCompte(); recap(); $('rd-err').textContent = ''; $('t-compte').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+        });
+      }
+    }
+
+    // ── Récapitulatif ──
+    function recap() {
+      var nom = boitier === 'autre' ? 'Boîtier à identifier' : boitier ? boitier.nom : 'Boîtier à choisir';
+      $('t-boitier-nom').textContent = nom;
+      var veh = [$('f-marque').value, $('f-modele').value, $('f-annee').value && '(' + $('f-annee').value + ')'].filter(Boolean).join(' ');
+      $('t-veh-txt').textContent = veh;
+      var p = boitier && boitier !== 'autre' ? REP.tarif(boitier, profil()) : null;
+      var connu = R.connecte() && R.compte();
+      if (p) {
+        var principal = p.affiche === 'ht' ? eur(p.ht) + ' HT' : eur(p.ttc) + ' TTC';
+        $('t-prix').innerHTML = '<span>' + (p.aPartirDe ? 'À partir de' : 'Forfait') + '</span><b>' + principal + '</b>';
+        var pro = REP.tarif(boitier, 'pro');
+        $('t-prix-note').textContent = (boitier.prixNote ? boitier.prixNote + ' ' : '')
+          + (connu ? (p.affiche === 'ht' ? 'Tarif professionnel appliqué (−' + REP.CONFIG.REMISE_PRO + ' % sur le HT).' : '')
+            : 'Professionnel : ' + eur(pro.ht) + ' HT avec un compte pro.');
+      } else {
+        $('t-prix').innerHTML = '<span>Prix</span><b>' + (boitier === 'autre' ? 'Sur devis' : '—') + '</b>';
+        $('t-prix-note').textContent = boitier === 'autre' ? 'Confirmé avant l\'envoi, après vérification de la référence.' : '';
+      }
+    }
+    ['f-marque', 'f-modele', 'f-annee'].forEach(function (id) { $(id).addEventListener('change', recap); $(id).addEventListener('input', recap); });
+    document.querySelector('[data-vehicule-picker]').addEventListener('change', function () { setTimeout(recap, 0); });
+
+    $('lien-cond').addEventListener('click', function (e) { e.preventDefault(); $('conditions').hidden = !$('conditions').hidden; });
+
+    // ── Envoi ──
+    function erreur(msg, el) {
+      $('rd-err').textContent = msg;
+      if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el.focus) setTimeout(function () { el.focus({ preventScroll: true }); }, 300); }
+      return false;
+    }
+    function cible(id) { return (window.AreprogVehicule && window.AreprogVehicule.cible) ? window.AreprogVehicule.cible(id) : $(id); }
+    // Pas de <form> englobant : le formulaire d'accès au compte (étape 5) en contient déjà.
+    $('rd-go').addEventListener('click', function () {
+      $('rd-err').textContent = '';
+      if (!boitier) return erreur('Choisissez le boîtier (étape 1).', $('q'));
+      if (boitier === 'autre' && !$('f-ref').value.trim()) return erreur('Indiquez la référence du boîtier (étape 1).', $('f-ref'));
+      if (!$('f-marque').value.trim()) return erreur('Indiquez la marque du véhicule (étape 2).', cible('f-marque'));
+      if (!$('f-modele').value.trim()) return erreur('Indiquez le modèle du véhicule (étape 2).', cible('f-modele'));
+      var autre = envoi() === 'postal' && $('f-autre-retour').checked;
+      if (autre && ['f-r-nom', 'f-r-adresse', 'f-r-cp', 'f-r-ville'].some(function (id) { return !$(id).value.trim(); })) return erreur('Complétez l\'adresse de retour (étape 4).', $('f-r-nom'));
+      if (!R.connecte()) return erreur('Créez votre espace client ou connectez-vous (étape 5) : la fiche est établie à votre nom.', $('b-compte'));
+      if (!$('f-cgv').checked) return erreur('Merci d\'accepter les conditions de prise en charge.', $('f-cgv'));
+
+      var btn = $('rd-go'); btn.disabled = true; btn.textContent = 'Enregistrement…';
+      var perm = document.querySelector('input[name="permanente"]:checked');
+      R.api('demande', {
+        boitier: boitier === 'autre' ? 'autre' : boitier.slug,
+        ref: $('f-ref').value.trim(),
+        vehicule: { marque: $('f-marque').value.trim(), modele: $('f-modele').value.trim(), annee: $('f-annee').value.trim(), moteur: $('f-moteur').value.trim(), vin: $('f-vin').value.trim() },
+        symptomesCoches: Array.prototype.map.call(document.querySelectorAll('#sympt-liste input:checked'), function (i) { return i.value; }),
+        symptomes: $('f-symptomes').value.trim(), codes: $('f-codes').value.trim(), permanente: perm ? perm.value : '',
+        envoi: envoi(),
+        retour: autre ? { nom: $('f-r-nom').value.trim(), adresse: $('f-r-adresse').value.trim(), cp: $('f-r-cp').value.trim(), ville: $('f-r-ville').value.trim() } : null,
+        cgv: true, website: $('f-website').value,
+        page: location.pathname + location.search,
+      }).then(function (j) {
+        dossier = j.dossier; pdfB64 = j.pdf || null;
+        var postal = envoi() === 'postal';
+        $('rd-form').hidden = true; $('rd-tete').hidden = true;
+        $('ok-dossier').textContent = dossier;
+        $('ok-suite').innerHTML = postal
+          ? '<li><b>Imprimez la fiche</b> et glissez-la dans le colis' + (j.clientNotified ? ' (elle est aussi dans votre boîte mail, avec l\'adresse d\'expédition)' : '') + '.</li>'
+            + '<li><b>Emballez le boîtier</b> sans l\'ouvrir : sachet antistatique ou plastique, carton rigide calé.' + (boitier !== 'autre' && boitier.envoi ? ' ' + esc(boitier.envoi) : '') + '</li>'
+            + '<li><b>Expédiez-le en envoi suivi</b> et gardez le numéro.</li>'
+            + '<li><b>Suivez la réparation</b> dans votre espace client : chaque étape y est datée.</li>'
+          : '<li><b>Nous vous appelons</b> pour fixer le rendez-vous de dépôt à l\'atelier de Biarritz.</li><li><b>Suivez la réparation</b> dans votre espace client.</li>';
+        $('btn-pdf').hidden = !pdfB64;
+        $('ok-espace').href = '/reparation/compte?dossier=' + encodeURIComponent(dossier);
+        $('rd-ok').hidden = false; $('rd-ok').focus();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, function (e) {
+        btn.disabled = false; btn.textContent = 'Valider et recevoir ma fiche';
+        if (e.session === false) { blocCompte(); recap(); return erreur('Votre session a expiré : reconnectez-vous (étape 5).', $('b-compte')); }
+        erreur(e.message && e.message !== 'Failed to fetch' ? e.message : 'L\'envoi a échoué. Réessayez ou appelez-nous au 06 67 92 46 30.');
+      });
+    });
+
+    $('btn-pdf').addEventListener('click', function () {
+      if (!pdfB64) return;
+      var bin = atob(pdfB64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      var a = document.createElement('a'); a.href = url; a.download = 'prise-en-charge-' + dossier + '.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    });
+
+    // ── Pré-remplissage (?b=slug&ref=…) ──
+    var pre = params.get('b') && REP.trouver(params.get('b'));
+    if (pre) choisir(pre);
+    if (params.get('ref')) $('f-ref').value = params.get('ref');
+    blocCompte(); recap();
+    // Le sélecteur véhicule remplit les champs après coup : on resynchronise le récapitulatif.
+    setTimeout(recap, 0);
+  })();
+  </script>
+  <script src="/nav.js?v=20261209"></script>
+  <script src="/whatsapp-widget.js?v=20261207"></script>
+</body>
+</html>

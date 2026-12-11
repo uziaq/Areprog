@@ -64,8 +64,12 @@ const SITE_MAP = [
         { label: 'Diagnostic BMW · MINI', href: '/diagnostic/bmw', badge: 'ISTA' },
       ] },
       { label: 'Réparation électronique', items: [
-        { label: 'Réparation BCM2 Audi (J393)', href: '/reparation/bcm2-audi' },
+        { label: 'Tous les boîtiers réparés', href: '/reparation', badge: 'new' },
         { label: 'Réparation CAS3 BMW · MINI', href: '/reparation/cas3-bmw-mini' },
+        { label: 'Réparation BCM2 Audi (J393)', href: '/reparation/bcm2-audi' },
+        { label: 'Confier un boîtier', href: '/reparation/demande' },
+        { label: 'Mon espace client', href: '/reparation/compte' },
+        { label: 'Compte professionnel', href: '/reparation/pro' },
       ] },
       { label: 'Activations', items: [
         { label: 'Activation CarPlay', href: '/activation/carplay' },
@@ -73,6 +77,7 @@ const SITE_MAP = [
     ],
     foot: [
       { label: 'Diagnostic : toutes marques →', href: '/diagnostic' },
+      { label: 'Réparation : tous les boîtiers →', href: '/reparation' },
       { label: 'Tarifs →', href: '/tarifs' },
     ] },
   { id: 'tarifs', label: 'Tarifs', href: '/tarifs', match: ['/tarifs'] },
