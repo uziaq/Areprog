@@ -233,6 +233,13 @@ textarea.rc-input { resize: vertical; min-height: 5.5rem; }
 .rc-jauge li.encours span { background: repeating-linear-gradient(-45deg, var(--blue), var(--blue) 6px, #3d84d1 6px, #3d84d1 12px); }
 .rc-fini .rc-jauge li.encours span { background: var(--green); }
 .rc-colis { margin-top: .8rem; font-size: .88rem; }
+/* Factures du dossier + paiement en ligne */
+.rc-facts { list-style: none; margin-top: .9rem; display: grid; gap: .5rem; }
+.rc-fact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem .85rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface2, #f8f9fb); font-size: .88rem; }
+.rc-fact b { font-variant-numeric: tabular-nums; }
+.rc-fact--due { border-color: var(--blue); background: #eef4fb; }
+.rc-fact--ok span::before { content: '✓ '; color: var(--green); font-weight: 700; }
+.rc-fact .btn { padding: .55rem 1rem; font-size: .9rem; }
 .rc-dossier details { margin-top: 1rem; border-top: 1px dashed var(--border); padding-top: .8rem; }
 .rc-dossier summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--blue); }
 .rc-histo { list-style: none; margin-top: .8rem; display: grid; gap: .55rem; }

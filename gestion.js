@@ -1536,6 +1536,45 @@ function openPaiementModal(docId) {
   $('paiement-modal').classList.add('open');
 }
 
+// ── Paiement en ligne (Stripe, fonction netlify/function/paiement) ──
+// Chaque facture payable reçoit un jeton aléatoire `payToken` ; le lien
+// https://areprog.fr/payer?f=<id>&t=<jeton> mène à la page de paiement Stripe
+// pour le reste dû (recalculé côté serveur), et le règlement s'ajoute tout seul
+// à doc.paiements[] (mode « Carte bancaire (en ligne) ») via le webhook Stripe.
+function docPayableEnLigne(doc) {
+  // La facture doit être enregistrée : le serveur la relit dans Firestore.
+  return !!doc && doc.type === 'facture' && doc.statut !== 'annulé' && docResteDu(doc) > 0
+    && loadDocs().some(function(d) { return d.id === doc.id; });
+}
+
+function lienPaiementDoc(doc) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(doc.payToken || '')) {
+    var b = new Uint8Array(18);
+    crypto.getRandomValues(b);
+    var jeton = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var docs = loadDocs();
+    var idx = docs.findIndex(function(d) { return d.id === doc.id; });
+    if (idx >= 0) {
+      docs[idx].payToken = jeton;
+      saveDocs(docs);
+    }
+    doc.payToken = jeton;
+  }
+  return 'https://areprog.fr/payer?f=' + encodeURIComponent(doc.id) + '&t=' + encodeURIComponent(doc.payToken);
+}
+
+function copierLienPaiement() {
+  var doc = loadDocs().find(function(d) { return d.id === _paieDocId; });
+  if (!docPayableEnLigne(doc)) { alert('Rien à régler en ligne sur cette facture.'); return; }
+  var lien = lienPaiementDoc(doc);
+  var ok = function() { showNotifBanner('🔗', 'Lien de paiement copié', fmt(docResteDu(doc)) + ' — ' + (doc.num || '')); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lien).then(ok, function() { prompt('Lien de paiement à envoyer au client :', lien); });
+  } else {
+    prompt('Lien de paiement à envoyer au client :', lien);
+  }
+}
+
 function closePaiementModal() {
   $('paiement-modal').classList.remove('open');
   _paieDocId = null;
@@ -1547,6 +1586,7 @@ function renderPaiementModal(doc) {
   $('paie-encaisse').textContent = fmt(docEncaisse(doc));
   $('paie-reste').textContent = fmt(reste);
   $('paie-reste').style.color = reste > 0.005 ? 'var(--orange)' : 'var(--green)';
+  $('paie-lien-btn').style.display = reste > 0.005 && doc.statut !== 'annulé' ? '' : 'none';
   var regl = docReglements(doc);
   $('paie-list').innerHTML = regl.length
     ? regl.map(function(p) {
@@ -4341,6 +4381,8 @@ function populateSendEmailModal(doc) {
   $('send-opt-pj').checked = true;
   $('send-opt-avis').checked = true;
   $('send-opt-avis-row').style.display = type === 'Facture' ? 'flex' : 'none';
+  $('send-opt-paie').checked = true;
+  $('send-opt-paie-row').style.display = docPayableEnLigne(doc) ? 'flex' : 'none';
 
   var lastInfo = $('send-last-info');
   if (doc.lastEmailAt) {
@@ -4449,6 +4491,13 @@ function buildDocEmailHtml(doc, tpl, type, message, opts) {
         + '<p style="margin:0 0 18px;font-size:14px;color:#111;line-height:1.6">' + escHtml(message).replace(/\n/g, '<br>') + '</p>'
         + (opts.recap ? '<div style="background:#f9fafb;border:1px solid #eef0f2;border-radius:8px;padding:14px 18px;margin:0 0 18px">' + recap + '</div>' : '')
         + (opts.pj ? '<p style="margin:0' + (type === 'Facture' ? ' 0 22px' : '') + ';font-size:13px;color:#374151">📎 Vous trouverez ' + docTypeArticle(type) + ' en pièce jointe, au format PDF.</p>' : '')
+        + (opts.lienPaiement
+          ? '<div style="text-align:center;padding:18px 0 20px;border-top:1px solid #eef0f2">'
+            + '<p style="margin:0 0 12px;font-size:13px;color:#374151">Réglez ' + (opts.resteDu < (doc.ttc || 0) ? 'le reste dû (' + fmt(opts.resteDu) + ')' : 'cette facture') + ' en ligne par carte bancaire, en toute sécurité :</p>'
+            + '<a href="' + escHtml(opts.lienPaiement) + '" style="display:inline-block;background:#0b7a52;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:8px">💳 Payer ' + fmt(opts.resteDu) + ' par carte</a>'
+            + '<p style="margin:10px 0 0;font-size:11px;color:#9ca3af">Paiement sécurisé par Stripe. Vous pouvez aussi régler par virement.</p>'
+          + '</div>'
+          : '')
         + (type === 'Facture' && opts.avis
           ? '<div style="text-align:center;padding-top:18px;border-top:1px solid #eef0f2">'
             + '<p style="margin:0 0 12px;font-size:13px;color:#374151">Si vous êtes satisfait(e) de notre intervention, un avis Google nous aiderait beaucoup à nous faire connaître :</p>'
@@ -4529,6 +4578,10 @@ async function confirmSendEmail() {
       pj:    $('send-opt-pj').checked,
       avis:  $('send-opt-avis').checked,
     };
+    if ($('send-opt-paie').checked && docPayableEnLigne(doc)) {
+      opts.lienPaiement = lienPaiementDoc(doc);
+      opts.resteDu = docResteDu(doc);
+    }
     var html = buildDocEmailHtml(doc, tpl, type, message, opts);
 
     await envoyerEmail(toEmail, subject, html, NOTIF_EMAIL, attachments);
@@ -4985,6 +5038,7 @@ function duplicateDoc(docId) {
   copy.ech = ech.toISOString().split('T')[0];
   copy.statut = 'créé';
   copy.paiements = [];
+  delete copy.payToken; // nouveau lien de paiement pour la copie
   copy.tvaRate = TVA_RATE;
   copy.tva = (copy.ht || 0) * TVA_RATE / 100;
   copy.ttc = (copy.ht || 0) + copy.tva;

@@ -15,7 +15,8 @@
 //     {action:'connexion'}    e-mail + mot de passe → jeton
 //     {action:'oubli'}        e-mail de réinitialisation (lien valable 1 h)
 //     {action:'reinit'}       nouveau mot de passe depuis ce lien
-//     {action:'moi'}          compte + dossiers de réparation et leur avancement
+//     {action:'moi'}          compte + dossiers de réparation, leur avancement et
+//                             leurs factures (reste dû, lien de paiement en ligne)
 //     {action:'profil'}       mise à jour des coordonnées
 //     {action:'fiche'}        fiche de prise en charge PDF d'un de ses dossiers
 //   Le jeton voyage dans l'en-tête Authorization: Bearer.
@@ -29,6 +30,7 @@ const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const { buildFiche } = require('./fiche');
 const C = require('./compte');
+const PAY = require('../_lib/paiement');
 const REP = require('../../../reparation-data.js');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
@@ -321,10 +323,34 @@ function avancement(doc) {
   };
 }
 
+// Factures émises pour un dossier (posées sur le devis créé depuis la demande via
+// `demandeRef`, recopié sur la facture) : montant, reste dû et lien de paiement en ligne.
+async function factures(leadId, etape) {
+  const prete = etape === 'prete' || etape === 'expediee';
+  const db = admin.firestore();
+  const snap = await db.collection('docs').where('demandeRef', '==', 'leads:' + leadId).get();
+  const out = [];
+  for (const x of snap.docs) {
+    const d = x.data();
+    // Une facture « créée » mais pas encore envoyée peut être un brouillon : on ne la
+    // montre qu'une fois le boîtier réparé (étape « prête » ou « expédiée »).
+    if (d.type !== 'facture' || d.statut === 'annulé' || (d.statut === 'créé' && !prete)) continue;
+    const reste = PAY.resteDu(d);
+    out.push({
+      num: d.num || '', date: d.date || '', ttc: PAY.round2(d.ttc), reste,
+      lien: reste > 0 && PAY.actif() ? await PAY.assurerLien(db, d) : '',
+    });
+  }
+  return out;
+}
+
 async function moi(s) {
   const snap = await admin.firestore().collection('leads').where('reparation.compteId', '==', s.id).get();
-  const dossiers = snap.docs.map((d) => avancement(d.data()))
-    .sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || '')));
+  const dossiers = (await Promise.all(snap.docs.map(async (x) => {
+    const a = avancement(x.data());
+    try { a.factures = await factures(x.id, a.etape); } catch (e) { console.warn('reparation : factures —', e.message); a.factures = []; }
+    return a;
+  }))).sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || '')));
   return { status: 200, body: { ok: true, compte: C.publicCompte(s.id, s.c), dossiers } };
 }
 
