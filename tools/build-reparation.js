@@ -20,10 +20,10 @@ const SITE = 'https://areprog.fr';
 const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
-  shared: '202612071',
+  shared: '20261211',
   css: '202612111',
   data: '20261211',
-  nav: '20261209',
+  nav: '20261211',
   wa: '20261207',
 };
 const TODAY = new Date().toISOString().slice(0, 10);

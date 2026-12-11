@@ -56,20 +56,12 @@ const SITE_MAP = [
       { label: 'Toutes les prestations →', href: '/reprogrammation' },
       { label: 'Tarifs →', href: '/tarifs' },
     ] },
-  { id: 'diagnostic', label: 'Diagnostic & Réparation', href: '/diagnostic', match: ['/diagnostic', '/reparation', '/activation'],
+  { id: 'diagnostic', label: 'Diagnostic', hubLabel: 'Diagnostic multimarque', href: '/diagnostic', match: ['/diagnostic', '/activation'],
     groups: [
       { label: 'Diagnostic', items: [
         { label: 'Diagnostic multimarque', href: '/diagnostic' },
         { label: 'Diagnostic VAG', href: '/diagnostic/vag', badge: 'ODIS' },
         { label: 'Diagnostic BMW · MINI', href: '/diagnostic/bmw', badge: 'ISTA' },
-      ] },
-      { label: 'Réparation électronique', items: [
-        { label: 'Tous les boîtiers réparés', href: '/reparation', badge: 'new' },
-        { label: 'Réparation CAS3 BMW · MINI', href: '/reparation/cas3-bmw-mini' },
-        { label: 'Réparation BCM2 Audi (J393)', href: '/reparation/bcm2-audi' },
-        { label: 'Confier un boîtier', href: '/reparation/demande' },
-        { label: 'Mon espace client', href: '/reparation/compte' },
-        { label: 'Compte professionnel', href: '/reparation/pro' },
       ] },
       { label: 'Activations', items: [
         { label: 'Activation CarPlay', href: '/activation/carplay' },
@@ -77,8 +69,34 @@ const SITE_MAP = [
     ],
     foot: [
       { label: 'Diagnostic : toutes marques →', href: '/diagnostic' },
-      { label: 'Réparation : tous les boîtiers →', href: '/reparation' },
       { label: 'Tarifs →', href: '/tarifs' },
+    ] },
+  // Réparation : un lien par catégorie du hub (#cat-<clé> de reparation-data.js),
+  // jamais un lien par boîtier.
+  { id: 'reparation', label: 'Réparation', hubLabel: 'Tous les boîtiers réparés', href: '/reparation', match: ['/reparation'],
+    groups: [
+      { label: 'Par type de boîtier', items: [
+        { label: 'Compteurs & cockpits', href: '/reparation#cat-compteur' },
+        { label: 'Calculateurs moteur', href: '/reparation#cat-moteur' },
+        { label: 'BCM, BSI & confort', href: '/reparation#cat-confort' },
+        { label: 'Antidémarrage & accès', href: '/reparation#cat-acces' },
+        { label: 'Boîtes de vitesses', href: '/reparation#cat-boite' },
+      ] },
+      { label: ' ', items: [
+        { label: 'ABS, ESP & freinage', href: '/reparation#cat-freinage' },
+        { label: 'Direction assistée', href: '/reparation#cat-direction' },
+        { label: 'Airbag', href: '/reparation#cat-securite' },
+        { label: 'AdBlue', href: '/reparation#cat-antipollution' },
+      ] },
+      { label: 'Votre réparation', items: [
+        { label: 'Confier un boîtier', href: '/reparation/demande' },
+        { label: 'Mon espace client', href: '/reparation/compte' },
+        { label: 'Compte professionnel', href: '/reparation/pro' },
+      ] },
+    ],
+    foot: [
+      { label: 'Tous les boîtiers réparés →', href: '/reparation' },
+      { label: 'Recherche par référence ou code défaut →', href: '/reparation#rep-q' },
     ] },
   { id: 'tarifs', label: 'Tarifs', href: '/tarifs', match: ['/tarifs'] },
   { id: 'atelier', label: 'Atelier', href: '/about', match: ['/about', '/rdv', '/faq', '/blog', '/guide-reprogrammation-moteur', '/contact', '/simulateur'],
@@ -101,7 +119,7 @@ const SITE_MAP = [
 const FOOTER_COLS = [
   { title: 'Reprogrammation', from: 'reprogrammation' },
   { title: 'Diagnostic', from: 'diagnostic', group: 'Diagnostic', extra: [{ label: 'Activation CarPlay', href: '/activation/carplay' }],
-    sub: { title: 'Réparation', from: 'diagnostic', group: 'Réparation électronique' } },
+    sub: { title: 'Réparation', from: 'reparation', group: 'Votre réparation', extra: [{ label: 'Tous les boîtiers réparés', href: '/reparation' }] } },
   { title: 'Atelier', links: [
     { label: 'Biarritz · Pays Basque', href: '/rdv' },
     { label: 'Sur rendez-vous, lun.–sam.', href: '/rdv' },
@@ -171,8 +189,8 @@ function buildMobileNav() {
  <details class="nm-group" data-section="${sec.id}">
   <summary>${esc(sec.label)}</summary>
   <div class="nm-panel">
-   <a href="${sec.href}" class="nm-hub">${sec.id === 'reprogrammation' ? 'Toutes les prestations' : 'Diagnostic multimarque'} →</a>
-   ${sec.groups.map(g => `<div class="nm-label">${esc(g.label)}</div>${
+   <a href="${sec.href}" class="nm-hub">${esc(sec.hubLabel || 'Toutes les prestations')} →</a>
+   ${sec.groups.map(g => `${g.label.trim() ? `<div class="nm-label">${esc(g.label)}</div>` : ''}${
      g.items.filter(it => it.href !== sec.href).map(it => `<a href="${it.href}">${esc(it.label)}${badgeHTML(it.badge, 'nm-badge')}</a>`).join('')
    }`).join('')}
   </div>
@@ -207,7 +225,7 @@ function buildFooter() {
     let html = `<div class="footer-col"><p class="footer-col-title">${esc(c.title)}</p>`;
     html += links(c.links || byGroup(c.from, c.group));
     if (c.extra) html += links(c.extra);
-    if (c.sub) html += `<p class="footer-col-title">${esc(c.sub.title)}</p>` + links(byGroup(c.sub.from, c.sub.group));
+    if (c.sub) html += `<p class="footer-col-title">${esc(c.sub.title)}</p>` + links((c.sub.extra || []).concat(byGroup(c.sub.from, c.sub.group)));
     return html + '</div>';
   }).join('');
   return `
