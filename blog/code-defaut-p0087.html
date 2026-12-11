@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+  <meta name="robots" content="index, follow"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="referrer" content="strict-origin-when-cross-origin"/>
+  <title>Code défaut P0087 : pression de rail trop basse | AREPROG</title>
+  <meta name="description" content="Code P0087 : pression de carburant trop basse dans la rampe. Symptômes, causes fréquentes (filtre, prise d'air, régulateur, injecteurs) et diagnostic avant de changer la pompe."/>
+  <link rel="canonical" href="https://areprog.fr/blog/code-defaut-p0087"/>
+  <meta property="og:title" content="Code défaut P0087 : pression de rail trop basse | AREPROG"/>
+  <meta property="og:description" content="Code P0087 : pression de carburant trop basse dans la rampe. Symptômes, causes fréquentes (filtre, prise d'air, régulateur, injecteurs) et diagnostic avant de changer la pompe."/>
+  <meta property="og:type" content="article"/>
+  <meta property="og:url" content="https://areprog.fr/blog/code-defaut-p0087"/>
+  <meta property="og:site_name" content="AREPROG"/>
+  <meta property="og:image" content="https://areprog.fr/og-image.jpg"/>
+  <meta property="og:image:width" content="1200"/>
+  <meta property="og:image:height" content="630"/>
+  <meta property="og:locale" content="fr_FR"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Code défaut P0087 : pression de rail trop basse | AREPROG"/>
+  <meta name="twitter:description" content="Code P0087 : pression de carburant trop basse dans la rampe. Symptômes, causes fréquentes (filtre, prise d'air, régulateur, injecteurs) et diagnostic avant de changer la pompe."/>
+  <meta name="twitter:image" content="https://areprog.fr/og-image.jpg"/>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Code défaut P0087 : pression de rail trop basse, causes et solutions", "description": "Code P0087 : pression de carburant trop basse dans la rampe. Symptômes, causes fréquentes (filtre, prise d'air, régulateur, injecteurs) et diagnostic avant de changer la pompe.", "image": "https://areprog.fr/og-image.jpg", "inLanguage": "fr-FR", "mainEntityOfPage": "https://areprog.fr/blog/code-defaut-p0087", "author": {"@type": "Organization", "@id": "https://areprog.fr/#organisation", "name": "AREPROG", "url": "https://areprog.fr/", "logo": {"@type": "ImageObject", "url": "https://areprog.fr/favicon-512.png", "width": 512, "height": 512}}, "publisher": {"@type": "Organization", "@id": "https://areprog.fr/#organisation", "name": "AREPROG", "url": "https://areprog.fr/", "logo": {"@type": "ImageObject", "url": "https://areprog.fr/favicon-512.png", "width": 512, "height": 512}}, "datePublished": "2026-12-11", "dateModified": "2026-12-11", "about": {"@id": "https://areprog.fr/diagnostic#service"}}
+  </script>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://areprog.fr/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://areprog.fr/blog"}, {"@type": "ListItem", "position": 3, "name": "Code défaut P0087 : pression de rail trop basse, causes et solutions", "item": "https://areprog.fr/blog/code-defaut-p0087"}]}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=202612071"/>
+  <link rel="stylesheet" href="/guide-reprogrammation-moteur.css?v=20261206"/>
+  <link rel="stylesheet" href="/blog.css?v=20261206"/>
+</head>
+<body data-page="blog">
+  <div id="nav-container"></div>
+  <main class="page-wrap" id="contenu" tabindex="-1">
+
+    <div class="blog-breadcrumb" role="navigation" aria-label="Fil d'Ariane">
+      <a href="/">Accueil</a> <span aria-hidden="true">›</span> <a href="/blog">Blog</a> <span aria-hidden="true">›</span> <span>Diagnostic</span>
+    </div>
+
+    <header class="guide-header">
+      <div class="section-tag">Diagnostic</div>
+      <h1 class="section-title">Code défaut P0087&nbsp;:<br><em>pression de rail trop basse</em></h1>
+      <p>Démarrage difficile, trous à l'accélération, moteur qui cale ou passe en mode dégradé : votre lecteur OBD affiche P0087. On pense tout de suite à la pompe haute pression, une pièce chère. Elle est rarement la première coupable. Voici ce que veut dire ce code, ses causes les plus fréquentes et comment trouver la bonne.</p>
+      <div class="guide-meta">
+        <span class="guide-meta-item">Décembre 2026</span>
+        <span class="guide-meta-item">6 min de lecture</span>
+        <span class="guide-meta-item">AREPROG · Atelier de Biarritz</span>
+      </div>
+    </header>
+
+    <div class="guide-toc">
+      <div class="toc-title">Sommaire</div>
+      <div class="toc-list">
+        <a href="#definition" class="toc-link">Ce que signifie le code P0087</a>
+        <a href="#symptomes" class="toc-link">Les symptômes</a>
+        <a href="#causes" class="toc-link">Les causes les plus fréquentes</a>
+        <a href="#diagnostic" class="toc-link">Comment on le diagnostique</a>
+        <a href="#rouler" class="toc-link">Peut-on continuer à rouler ?</a>
+        <a href="#faq" class="toc-link">Questions fréquentes</a>
+      </div>
+    </div>
+
+    <div class="guide-body">
+      <article class="guide-content">
+
+        <section class="guide-section" id="definition">
+          <h2>Ce que signifie<br><em>le code P0087</em></h2>
+<p>P0087 est un code défaut générique OBD, identique sur toutes les marques. Son libellé officiel : <strong>« Fuel Rail/System Pressure – Too Low »</strong>, soit « pression de la rampe ou du système de carburant trop basse ».</p>
+<p>Il concerne les moteurs à <strong>injection directe</strong> : les diesels à rampe commune (common rail) et les moteurs essence à injection directe. Sur ces moteurs, une pompe haute pression remplit une rampe qui alimente les injecteurs. Un capteur mesure la pression dans cette rampe. Le calculateur moteur compare cette mesure à sa <strong>consigne</strong>. Si la pression reste trop longtemps en dessous, il enregistre P0087, allume le voyant et limite souvent la puissance.</p>
+<p>À retenir : <strong>P0087 décrit un manque de pression, pas une pièce</strong>. Le calculateur voit que la pression ne suit pas. Il ne sait pas pourquoi.</p>
+        </section>
+
+        <section class="guide-section" id="symptomes">
+          <h2>Les symptômes<br><em>qui accompagnent P0087</em></h2>
+<ul>
+<li>Voyant moteur allumé, parfois avec un message de défaut d'injection ou d'antipollution selon la marque.</li>
+<li>Démarrage long, ou impossible, surtout après une nuit ou moteur chaud.</li>
+<li>Perte de puissance et passage en <strong>mode dégradé</strong>, en particulier en charge (montée, dépassement).</li>
+<li>À-coups, trous à l'accélération, ralenti instable.</li>
+<li>Moteur qui <strong>cale</strong>, y compris en roulant.</li>
+</ul>
+<p>Ces symptômes ressemblent à ceux d'un défaut de turbo. La différence se fait à la lecture des valeurs, pas à l'oreille. Si c'est la suralimentation qui est en cause, voyez plutôt notre article sur le <a href="/blog/code-defaut-p0299">code défaut P0299</a>.</p>
+        </section>
+
+        <section class="guide-section" id="causes">
+          <h2>Les causes<br><em>les plus fréquentes</em></h2>
+<p>Le circuit de carburant a deux étages. La <strong>basse pression</strong> amène le carburant du réservoir à la pompe haute pression, en passant par le filtre. La <strong>haute pression</strong> va de la pompe à la rampe puis aux injecteurs. Un problème sur l'un ou l'autre étage donne le même code.</p>
+<div class="table-scroll">
+<table class="gains-table">
+<thead><tr><th>Cause</th><th>Ce qu'on observe</th></tr></thead>
+<tbody>
+<tr><td>Filtre à carburant colmaté</td><td>Défaut en charge, fréquent à fort kilométrage ou avec un filtre ancien</td></tr>
+<tr><td>Prise d'air ou circuit mal purgé (raccord, joint, boîtier de filtre)</td><td>Démarrage long, défaut apparu juste après un changement de filtre</td></tr>
+<tr><td>Pompe de gavage faible (dans le réservoir, sur les moteurs qui en ont une)</td><td>Pression d'alimentation trop basse avant même la pompe haute pression</td></tr>
+<tr><td>Régulateur de débit ou de pression grippé (impuretés, eau dans le carburant)</td><td>Pression instable, défaut intermittent, parfois avec P0089 ou P0093</td></tr>
+<tr><td>Injecteur diesel en fuite interne</td><td>Retour de carburant excessif, la pompe ne parvient plus à tenir la pression</td></tr>
+<tr><td>Capteur de pression de rail ou connectique défaillant</td><td>Valeur incohérente, souvent accompagnée de P0190 ou P0191</td></tr>
+<tr><td>Pompe haute pression usée</td><td>Pression insuffisante alors que tout le reste est sain</td></tr>
+<tr><td>Réservoir presque vide, conduite pincée ou écrasée</td><td>Défaut en virage ou en côte avec peu de carburant</td></tr>
+</tbody>
+</table></div>
+<h3>Diesel ou essence : ce qui change</h3>
+<p>Sur un diesel, la qualité du gazole compte beaucoup. De l'eau ou des impuretés peuvent gripper le régulateur monté sur la pompe. Un injecteur usé qui renvoie trop de carburant au retour peut aussi faire chuter la pression de toute la rampe.</p>
+<p>Sur un essence à injection directe, la pompe haute pression est en général entraînée par une came de l'arbre à cames, via un poussoir. Sur certains moteurs, l'usure de ce poussoir ou de la came réduit la course de la pompe et fait chuter la pression. C'est un cas documenté par Volkswagen sur des 2.0 essence de la fin des années 2000, par exemple.</p>
+        </section>
+
+        <section class="guide-section" id="diagnostic">
+          <h2>Comment on diagnostique<br><em>un P0087 à l'atelier</em></h2>
+<p>L'erreur classique : lire P0087 et changer la pompe haute pression. Si la vraie cause est un filtre colmaté ou une prise d'air, le défaut revient au prochain trajet. Et le même code peut cacher un problème bien moins cher. Notre méthode :</p>
+<ol>
+<li><strong>Lecture de tous les calculateurs</strong> et des conditions d'apparition enregistrées (régime, température, niveau de carburant). Les codes voisins comme P0088, P0089, P0093, P0190 ou P0191 orientent souvent directement vers la cause.</li>
+<li><strong>Mesures en temps réel</strong> : pression de rail consigne et réelle, au démarrage, au ralenti et en charge pendant un essai. Une pression qui décroche seulement en charge n'a pas la même origine qu'une pression déjà faible au démarrage.</li>
+<li><strong>Contrôle de la basse pression</strong> : pression ou dépression d'alimentation, état du filtre, recherche de bulles d'air dans le circuit.</li>
+<li><strong>Tests d'actionneurs</strong> : on pilote les régulateurs depuis l'outil pour vérifier qu'ils répondent correctement.</li>
+<li><strong>Diesel : contrôle des retours d'injecteurs</strong>. On mesure le carburant renvoyé par chaque injecteur. Un injecteur qui renvoie nettement plus que les autres est usé à l'intérieur.</li>
+<li><strong>Capteur et faisceau</strong>, puis seulement l'état de la pompe haute pression.</li>
+</ol>
+<div class="info-box"><p>Pour le groupe Volkswagen (VW, Audi, Seat, Skoda, Porsche), nous travaillons avec l'outil constructeur officiel : voir notre page <a href="/diagnostic/vag">diagnostic VAG avec ODIS</a>. Pour BMW et MINI, le <a href="/diagnostic/bmw">diagnostic BMW avec ISTA</a>. Pour les autres marques, notre <a href="/diagnostic">diagnostic électronique multimarque</a>.</p></div>
+        </section>
+
+        <section class="guide-section" id="rouler">
+          <h2>Peut-on continuer<br><em>à rouler ?</em></h2>
+<p>Mieux vaut éviter. Avec P0087, le moteur peut caler sans prévenir, y compris à vitesse élevée ou en pleine insertion. Le mode dégradé vous laisse souvent rejoindre un garage en roulant calmement, mais ne prévoyez pas de long trajet.</p>
+<div class="warning-box"><p>⚠️ Arrêtez-vous dès que possible en sécurité si le moteur cale ou broute, si vous sentez une odeur de carburant ou si vous voyez une fuite sous la voiture : une fuite de carburant près d'un moteur chaud présente un risque d'incendie.</p></div>
+<p>Autre piège : sur un diesel, une pompe haute pression qui se dégrade peut envoyer de la limaille dans tout le circuit. Dans ce cas, changer la pompe seule ne suffit pas : rampe, conduites et injecteurs sont à contrôler aussi. Raison de plus pour ne pas laisser traîner.</p>
+<p>Et comme pour tout <a href="/blog/voyant-moteur-allume">voyant moteur allumé</a>, effacer le code sans chercher la cause ne règle rien.</p>
+<h3>Et avant une reprogrammation ?</h3>
+<p>Un circuit de carburant qui tient tout juste la pression d'origine ne supportera pas une demande plus forte. C'est pour cela qu'à l'atelier, un diagnostic complet est réalisé avant chaque <a href="/reprogrammation/stage1">reprogrammation Stage 1</a> : un moteur qui a déjà un défaut d'alimentation se répare d'abord.</p>
+        </section>
+
+        <section class="guide-section" id="faq">
+          <h2>Questions<br><em>fréquentes</em></h2>
+          <div class="c-faq">
+            <div class="c-faq__item">
+              <h3 class="c-faq__q"><button type="button" aria-expanded="false">Le code P0087 veut-il dire que la pompe haute pression est HS ?</button></h3>
+              <div class="c-faq__a"><div><p>Non, pas forcément. P0087 signale seulement que la pression de la rampe reste sous la consigne. Un filtre colmaté, une prise d'air, un régulateur grippé, un injecteur en fuite ou un capteur faux donnent le même code. La pompe se vérifie en dernier, une fois le reste écarté.</p></div></div>
+            </div>
+            <div class="c-faq__item">
+              <h3 class="c-faq__q"><button type="button" aria-expanded="false">Le défaut est apparu juste après un changement de filtre : pourquoi ?</button></h3>
+              <div class="c-faq__a"><div><p>C'est un cas fréquent. Un circuit mal purgé, un joint mal placé ou un raccord qui prend l'air suffisent à faire chuter la pression. Des impuretés tombées dans le circuit pendant le remplacement peuvent aussi gêner le régulateur. On commence donc par contrôler le montage du filtre et la purge.</p></div></div>
+            </div>
+            <div class="c-faq__item">
+              <h3 class="c-faq__q"><button type="button" aria-expanded="false">Quelle différence entre P0087 et P0088 ?</button></h3>
+              <div class="c-faq__a"><div><p>P0087 signale une pression de rampe trop basse, P0088 une pression trop haute. Les deux se diagnostiquent en comparant consigne et pression réelle, mais les causes ne sont pas les mêmes : un P0088 oriente plutôt vers la régulation ou le capteur.</p></div></div>
+            </div>
+            <div class="c-faq__item">
+              <h3 class="c-faq__q"><button type="button" aria-expanded="false">Combien coûte la réparation d'un P0087 ?</button></h3>
+              <div class="c-faq__a"><div><p>Tout dépend de la cause : un filtre ou un raccord n'a rien à voir avec une pompe haute pression ou un jeu d'injecteurs. C'est tout l'intérêt d'un diagnostic préalable. Décrivez-nous votre véhicule et ses symptômes via le formulaire de contact : nous vous répondons avec un devis gratuit sous 24 h.</p></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="guide-section" id="contact">
+          <h2>Un P0087<br><em>sur votre voiture ?</em></h2>
+<p>Nous recherchons la cause d'un défaut de pression de carburant à l'atelier de Biarritz, sur rendez-vous : lecture complète, mesures en temps réel, tests d'actionneurs, puis devis clair avant toute réparation. <a href="/contact?service=diagnostic">Demandez un devis gratuit</a>, <a href="/rdv">réservez un créneau en ligne</a> ou appelez-nous au <a href="tel:+33667924630">06 67 92 46 30</a>.</p>
+        </section>
+
+      </article>
+
+      <aside class="guide-sidebar">
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Code P0087 ?</div>
+          <p class="blog-sidebar-text">Diagnostic dans notre atelier de Biarritz, sur rendez-vous. Devis gratuit sous 24h.</p>
+          <a href="/contact?service=diagnostic" class="sidebar-cta-btn">Demander un devis →</a>
+          <a href="tel:+33667924630" class="sidebar-cta-btn outline">06 67 92 46 30</a>
+        </div>
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Prestations liées</div>
+          <a href="/diagnostic" class="sidebar-link">Diagnostic multimarque <span>→</span></a>
+          <a href="/diagnostic/vag" class="sidebar-link">Diagnostic VAG (ODIS) <span>→</span></a>
+          <a href="/diagnostic/bmw" class="sidebar-link">Diagnostic BMW (ISTA) <span>→</span></a>
+          <a href="/rdv" class="sidebar-link">Prendre RDV <span>→</span></a>
+        </div>
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Le blog</div>
+          <a href="/blog" class="sidebar-link">Tous les articles <span>→</span></a>
+          <a href="/guide-reprogrammation-moteur" class="sidebar-link">Guide reprogrammation <span>→</span></a>
+        </div>
+      </aside>
+    </div>
+
+    <section class="blog-related">
+      <div class="section-tag">À lire aussi</div>
+      <div class="blog-grid">
+      <a href="/blog/code-defaut-p0299" class="blog-card">
+        <span class="blog-card-cat">Diagnostic</span>
+        <span class="blog-card-title">Code défaut P0299 : turbo en sous-pression, causes et solutions</span>
+        <span class="blog-card-desc">Perte de puissance et mode dégradé : ce que signifie le code P0299, ses causes fréquentes et comment trouver la bonne avant de changer le turbo.</span>
+        <span class="blog-card-meta">6 min de lecture · Lire l'article →</span>
+      </a>
+      <a href="/blog/voyant-moteur-allume" class="blog-card">
+        <span class="blog-card-cat">Diagnostic</span>
+        <span class="blog-card-title">Voyant moteur allumé : que faire et que vérifier ?</span>
+        <span class="blog-card-desc">Voyant moteur orange fixe ou clignotant : ce qu&#x27;il signifie, s&#x27;il faut s&#x27;arrêter, les causes les plus fréquentes et pourquoi un diagnostic électronique s&#x27;impose.</span>
+        <span class="blog-card-meta">5 min de lecture · Lire l'article →</span>
+      </a>
+      </div>
+    </section>
+
+  </main>
+  <div id="footer-container"></div>
+  <script src="/nav.js?v=20261207"></script>
+  <script src="/whatsapp-widget.js?v=20261207"></script>
+</body>
+</html>
