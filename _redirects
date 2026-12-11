@@ -23,6 +23,11 @@
 /mcp                                       /.netlify/functions/mcp             200!
 /mcp/*                                     /.netlify/functions/mcp/:splat      200!
 
+# ── Paiement en ligne des factures (Stripe) — netlify/function/paiement ──
+/payer/webhook                             /.netlify/functions/paiement/webhook 200!
+/payer                                     /.netlify/functions/paiement        200!
+/paiement                                  /paiement.html                      200
+
 # ── Admin (anciennement Netlify Identity — migré vers Firebase Auth) ─────
 /admin                              /gestion.html                       301
 /perf                                /perf.html                          200

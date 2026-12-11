@@ -1007,6 +1007,7 @@
       <label>Mode de paiement</label>
       <select id="paie-mode">
         <option value="Carte bancaire">Carte bancaire</option>
+        <option value="Carte bancaire (en ligne)">Carte bancaire (en ligne, Stripe)</option>
         <option value="Virement bancaire">Virement bancaire</option>
         <option value="Espèces">Espèces</option>
         <option value="Chèque">Chèque</option>
@@ -1023,6 +1024,7 @@
       <input type="text" id="paie-note" placeholder="ex. payé par le conjoint, solde après acompte…"/>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+      <button class="btn-s" id="paie-lien-btn" onclick="copierLienPaiement()" title="Lien à envoyer au client pour payer le reste dû par carte (Stripe). Le paiement s'enregistre ici tout seul.">🔗 Copier le lien de paiement</button>
       <button class="btn-s" onclick="closePaiementModal()">Fermer</button>
       <button class="btn-g" onclick="ajouterPaiement()">✓ Enregistrer le paiement</button>
     </div>
@@ -1308,6 +1310,7 @@ Cordialement, AREPROG"></textarea>
       <div style="display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--text-dim);margin-top:4px">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="send-opt-recap" checked/> Récapitulatif (référence, montant, validité)</label>
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="send-opt-pj" checked/> Mention « document en pièce jointe »</label>
+        <label id="send-opt-paie-row" style="display:none;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="send-opt-paie" checked/> Bouton « Payer par carte » (reste dû, paiement en ligne Stripe)</label>
         <label id="send-opt-avis-row" style="display:none;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="send-opt-avis" checked/> Bloc « Laisser un avis Google » (facture)</label>
       </div>
     </div>
@@ -1554,7 +1557,7 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=20261209"></script>
+<script src="/gestion.js?v=202612111"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {

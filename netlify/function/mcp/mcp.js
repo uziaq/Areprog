@@ -39,6 +39,7 @@ const crypto = require('crypto');
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const { buildDocPdf } = require('./pdf');
+const PAY = require('../_lib/paiement');
 
 const BASE = 'https://areprog.fr';
 const RESOURCE = BASE + '/mcp';
@@ -545,7 +546,7 @@ function defaultMessage(d, tpl) {
 }
 
 // Même gabarit que buildDocEmailHtml (gestion.js), blocs récap + PJ (+ avis Google sur facture).
-function docEmailHtml(d, tpl, message) {
+function docEmailHtml(d, tpl, message, lienPaiement) {
   const color = /^#[0-9a-fA-F]{6}$/.test(tpl.color) ? tpl.color : '#2196F3';
   const type = typeLabel(d);
   const row = (label, val, accent) => val ? '<tr><td style="padding:5px 0;color:#6b7280;font-size:13px">' + label + '</td>'
@@ -560,6 +561,10 @@ function docEmailHtml(d, tpl, message) {
     + '<div style="padding:26px 28px"><p style="margin:0 0 18px;font-size:14px;color:#111;line-height:1.6">' + escHtml(message).replace(/\n/g, '<br>') + '</p>'
     + '<div style="background:#f9fafb;border:1px solid #eef0f2;border-radius:8px;padding:14px 18px;margin:0 0 18px">' + recap + '</div>'
     + '<p style="margin:0' + (type === 'Facture' ? ' 0 22px' : '') + ';font-size:13px;color:#374151">📎 Vous trouverez ' + article + ' en pièce jointe, au format PDF.</p>'
+    + (lienPaiement ? '<div style="text-align:center;padding:18px 0 20px;border-top:1px solid #eef0f2"><p style="margin:0 0 12px;font-size:13px;color:#374151">Réglez '
+      + (docResteDu(d) < round2(d.ttc) ? 'le reste dû (' + eur(docResteDu(d)) + ')' : 'cette facture') + ' en ligne par carte bancaire, en toute sécurité :</p>'
+      + '<a href="' + escHtml(lienPaiement) + '" style="display:inline-block;background:#0b7a52;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:8px">💳 Payer ' + eur(docResteDu(d)) + ' par carte</a>'
+      + '<p style="margin:10px 0 0;font-size:11px;color:#9ca3af">Paiement sécurisé par Stripe. Vous pouvez aussi régler par virement.</p></div>' : '')
     + (type === 'Facture' ? '<div style="text-align:center;padding-top:18px;border-top:1px solid #eef0f2"><p style="margin:0 0 12px;font-size:13px;color:#374151">Si vous êtes satisfait(e) de notre intervention, un avis Google nous aiderait beaucoup à nous faire connaître :</p>'
       + '<a href="' + GOOGLE_REVIEW_URL + '" style="display:inline-block;background:' + color + ';color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px">★★★★★ Laisser un avis Google</a></div>' : '')
     + '</div><div style="background:#f9fafb;border-top:1px solid #eef0f2;padding:16px 28px;font-size:11px;color:#9ca3af;line-height:1.7">' + escHtml(tpl.footer || '').replace(/\n/g, '<br>') + '</div>'
@@ -1166,7 +1171,9 @@ const TOOLS = [
       }
       const { tpl } = await loadTemplate();
       const pdfB64 = await buildDocPdf(d, tpl);
-      const html = docEmailHtml(d, tpl, envoi.message);
+      // Facture avec un reste dû : bouton « Payer par carte » (Stripe) si le paiement en ligne est configuré.
+      const lienPaiement = PAY.actif() && PAY.payable(d) ? await PAY.assurerLien(db(), d) : '';
+      const html = docEmailHtml(d, tpl, envoi.message, lienPaiement);
       const sent = await resendSend({
         from: process.env.RESEND_FROM || RESEND_FROM,
         to: [envoi.to],
@@ -1229,6 +1236,21 @@ const TOOLS = [
       if (docResteDu(d) <= 0 && d.statut !== 'annulé') upd.statut = d.statut = 'payé';
       await db().collection('docs').doc(String(d.id)).update(upd);
       return { ok: true, paiement: p, facture: resumeDoc(d) };
+    },
+  },
+  {
+    name: 'lien_paiement_facture',
+    description: 'Donne le lien de paiement en ligne par carte (Stripe) d\'une facture, pour le reste dû. Le client paie sur une page sécurisée et le règlement s\'enregistre tout seul sur la facture (mode « Carte bancaire (en ligne) »). Ne rien envoyer au client sans l\'accord de l\'utilisateur.',
+    inputSchema: { type: 'object', properties: { id: { type: ['number', 'string'] }, num: { type: 'string' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    async run(a) {
+      const d = await findDoc(a);
+      if (!d) throw new Error('facture introuvable');
+      if (d.type !== 'facture') throw new Error('le paiement en ligne se fait sur une facture');
+      if (d.statut === 'annulé') throw new Error('facture annulée');
+      if (!PAY.payable(d)) return { lien: null, resteDu: 0, message: 'rien à régler sur cette facture' };
+      if (!PAY.actif()) throw new Error('paiement en ligne non configuré (STRIPE_SECRET_KEY absente sur Netlify)');
+      return { lien: await PAY.assurerLien(db(), d), resteDu: docResteDu(d), facture: resumeDoc(d) };
     },
   },
   {
@@ -1379,7 +1401,7 @@ const TOOLS = [
       const type = DOC_TYPES.includes(a.type) ? a.type : orig.type;
       Object.assign(c, {
         id: Date.now(), type, num: genNum(DOC_PREFIX[type], docs), date: todayParis(), ech: todayParis(30), statut: 'créé',
-        paiements: [], acompte: null, envoiPropose: null, lastEmailAt: null, lastEmailTo: null, avisEmailAt: null, refDevis: null, source: 'claude',
+        paiements: [], acompte: null, payToken: null, envoiPropose: null, lastEmailAt: null, lastEmailTo: null, avisEmailAt: null, refDevis: null, source: 'claude',
       }, computeTotals(c.lines || [], c.remiseGlobale, TVA_RATE), { tvaRate: TVA_RATE });
       await db().collection('docs').doc(String(c.id)).set(c);
       return { ok: true, copie: resumeDoc(c), origine: orig.num };
