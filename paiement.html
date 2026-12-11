@@ -79,7 +79,8 @@
         afficher('Paiement en ligne <em>bientôt disponible</em>', 'Le paiement par carte en ligne n\'est pas encore ouvert. Vous pouvez régler par virement ou à l\'atelier.');
         break;
       case 'erreur':
-        afficher('Paiement <em>indisponible</em>', 'Le paiement n\'a pas pu démarrer. Réessayez dans quelques minutes ou contactez-nous.');
+        var code = (q.get('code') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 50);
+        afficher('Paiement <em>indisponible</em>', 'Le paiement n\'a pas pu démarrer. Réessayez dans quelques minutes ou contactez-nous.' + (code ? ' (code : ' + code + ')' : ''));
         break;
     }
   })();
