@@ -322,6 +322,8 @@ a { color: var(--blue); }
 .nav-mega-foot a:hover { text-decoration: underline; }
 /* Dernier menu (Atelier) : ancré à droite pour ne pas sortir de l'écran. */
 .nav-links > li:last-child .nav-dropdown-menu { left: auto; right: 0; }
+/* Menus des rubriques de droite (Réparation, Atelier) : ancrés à droite pour ne pas sortir de l'écran vers 1024 px. */
+.nav-links > li:nth-last-child(-n+3) .nav-mega { left: auto; right: 0; }
 
 .nav-right { display: flex; align-items: center; gap: .5rem; margin-left: auto; flex-shrink: 0; }
 .nav-tel {
