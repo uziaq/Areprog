@@ -392,6 +392,39 @@
       prixNote: 'Remplacement de l\'écran LCD en supplément si nécessaire, annoncé avant intervention.',
       faq: [{ q: 'Pouvez-vous modifier le kilométrage ?', a: 'Non. Le compteur revient avec son kilométrage d\'origine : nous ne modifions jamais un kilométrage.' }],
     },
+    {
+      slug: 'virtual-cockpit-vw',
+      nom: 'Virtual Cockpit VW (Active Info Display) Golf 7, Tiguan 2, Passat B8',
+      court: 'Virtual Cockpit VW',
+      marques: ['Volkswagen'],
+      categorie: 'compteur',
+      refs: ['5NA920790', '5NA920791', '5G0920790', '5G1920790', '3G0920790', '3G0920791', 'Active Info Display', 'B200041'],
+      vehicules: ['Volkswagen Golf 7 et 7.5 (2013-2020)', 'Volkswagen Tiguan 2 / Allspace (2016-2023)', 'Volkswagen Passat B8 (2014-2019)'],
+      symptomes: ['Message « Défaut : combiné d\'instruments. Atelier ! »', 'Plus de son du clignotant ni de l\'alarme de ceinture', 'Front Assist ou autres aides à la conduite indisponibles', 'Écran noir, figé ou qui scintille', 'Code défaut B200041 relevé au diagnostic'],
+      role: 'Le Virtual Cockpit (Active Info Display) remplace les compteurs à aiguilles par un écran entièrement numérique. Il affiche vitesse, régime, navigation et messages, génère les sons du tableau de bord (clignotants, ceinture, alertes) et dialogue avec les aides à la conduite. Quand son électronique interne flanche, il enregistre le défaut B200041 et une partie de ces fonctions disparaît.',
+      travaux: ['Lecture des défauts et sauvegarde des données du combiné', 'Réparation de la carte électronique du combiné d\'origine', 'Contrôle des sons, de l\'affichage et de la communication avec les aides à la conduite', 'Kilométrage et codage d\'origine conservés'],
+      resume: 'Défaut combiné d\'instruments, code B200041, plus de son clignotant : réparation du Virtual Cockpit d\'origine des Golf 7, Tiguan 2 et Passat B8.',
+      envoi: 'Envoyez le combiné seul, écran protégé (papier bulle, sans adhésif sur la vitre). Ou déposez le véhicule à l\'atelier de Biarritz : nous déposons et reposons le combiné.',
+      prixTTC: 264,
+      prixNote: 'Remplacement de l\'écran en supplément si nécessaire, annoncé avant intervention.',
+      faq: [
+        { q: 'Que veut dire le code B200041 ?', a: 'B200041 signale un défaut interne du combiné d\'instruments (erreur de contrôle de sa mémoire). Le combiné continue souvent d\'afficher, mais il perd des fonctions : sons du clignotant et de la ceinture, messages d\'aide à la conduite. Effacer le défaut ne suffit pas, il revient.' },
+        { q: 'Pourquoi Front Assist est-il indisponible ?', a: 'Les aides à la conduite vérifient que le combiné peut afficher leurs alertes. Si le combiné est en défaut, elles se désactivent par sécurité. Une fois le combiné réparé, elles redeviennent disponibles.' },
+        { q: 'Pouvez-vous modifier le kilométrage ?', a: 'Non. Le combiné revient avec son kilométrage d\'origine : nous ne modifions jamais un kilométrage.' },
+      ],
+      realisations: [{
+        date: '2026-12-11',
+        titre: 'Volkswagen Tiguan 2 : Virtual Cockpit en défaut B200041',
+        vehicule: 'Volkswagen Tiguan 2 (Active Info Display, commun à la Golf 7)',
+        panne: 'Message « Défaut : combiné d\'instruments. Atelier ! », code B200041, plus de son du clignotant ni de l\'alarme de ceinture, Front Assist indisponible.',
+        resultat: 'Combiné d\'origine réparé à l\'atelier de Biarritz : plus aucun message de défaut, sons du clignotant et de la ceinture revenus, kilométrage d\'origine conservé.',
+        photos: [
+          { src: '/realisations/virtual-cockpit-tiguan-avant-defaut', avant: true, alt: 'Virtual Cockpit d\'un Volkswagen Tiguan affichant « Défaut : combiné d\'instruments. Atelier ! » avant réparation' },
+          { src: '/realisations/virtual-cockpit-tiguan-avant-front-assist', avant: true, alt: 'Même combiné avant réparation : message « Front Assist indisponible » et voyants allumés' },
+          { src: '/realisations/virtual-cockpit-tiguan-apres', avant: false, alt: 'Virtual Cockpit du Tiguan après réparation à l\'atelier AREPROG : affichage normal, plus de message de défaut' },
+        ],
+      }],
+    },
     // ── Boîte de vitesses (suite) ────────────────────────────────────
     {
       slug: 'tcu-dc4-renault',
@@ -787,6 +820,10 @@
       { c: 'U0155', d: 'Perte de communication avec le combiné d\'instruments' },
       { c: '', d: 'Combiné (J285) : défaut interne, afficheur ou aiguilles' },
       { c: '', d: 'Antidémarrage géré par le combiné : clé non reconnue' }],
+    'virtual-cockpit-vw': [
+      { c: 'B200041', d: 'Combiné d\'instruments : défaut interne (erreur de contrôle mémoire)' },
+      { c: 'U0155', d: 'Perte de communication avec le combiné d\'instruments' },
+      { c: '', d: 'Front Assist / Lane Assist indisponibles, combiné en défaut' }],
     'tcu-dc4-renault': [
       { c: 'P0700', d: 'Système de commande de boîte : défaut signalé' },
       { c: 'P0613', d: 'Processeur du calculateur de boîte' },

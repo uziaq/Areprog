@@ -21,8 +21,8 @@ const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '202612071',
-  css: '20261209',
-  data: '20261209',
+  css: '20261211',
+  data: '20261211',
   nav: '20261209',
   wa: '20261207',
 };
@@ -42,7 +42,8 @@ function fonts() {
   <noscript><link rel="stylesheet" href="${url}"/></noscript>`;
 }
 
-function head({ title, description, canonical, ogTitle, schemas, robots }) {
+function head({ title, description, canonical, ogTitle, schemas, robots, image }) {
+  const img = image || `${SITE}/og-image.jpg`;
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -61,13 +62,13 @@ function head({ title, description, canonical, ogTitle, schemas, robots }) {
   <meta property="og:description" content="${esc(description)}"/>
   <meta property="og:type" content="website"/>
   <meta property="og:url" content="${canonical}"/>
-  <meta property="og:image" content="${SITE}/og-image.jpg"/>
+  <meta property="og:image" content="${img}"/>
   <meta property="og:locale" content="fr_FR"/>
   <meta property="og:site_name" content="AREPROG"/>
   <meta name="twitter:card" content="summary_large_image"/>
   <meta name="twitter:title" content="${esc(ogTitle || title)}"/>
   <meta name="twitter:description" content="${esc(description)}"/>
-  <meta name="twitter:image" content="${SITE}/og-image.jpg"/>
+  <meta name="twitter:image" content="${img}"/>
 ${schemas.map((s) => `  <script type="application/ld+json">\n${json(s)}\n  </script>`).join('\n')}
 ${fonts()}
   <link rel="stylesheet" href="/shared.css?v=${V.shared}"/>
@@ -149,6 +150,39 @@ function faqSchema(items) {
   return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) };
 }
 
+// ── Réalisations (avant / après, photos de l'atelier) ─────────────────
+const dateFr = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
+
+function realisationsHTML(b) {
+  if (!b.realisations || !b.realisations.length) return '';
+  return `      <section class="rep-section" id="realisations">
+        <div class="section-tag">Réalisé à l'atelier</div>
+        <h2 class="section-title">Avant / après :<br><em>un cas réel</em></h2>
+${b.realisations.map((r) => `        <article class="rep-real">
+          <header class="rep-real-head">
+            <h3>${esc(r.titre)}</h3>
+            <time datetime="${r.date}">${esc(dateFr(r.date))}</time>
+          </header>
+          <div class="rep-real-grid">
+${r.photos.map((ph, i) => `            <figure class="rep-real-fig ${ph.avant ? 'avant' : 'apres'}">
+              <picture>
+                <source srcset="${ph.src}.webp" type="image/webp"/>
+                <img src="${ph.src}.jpg" alt="${esc(ph.alt)}" width="1200" height="900" loading="lazy" decoding="async"/>
+              </picture>
+              <figcaption>${ph.avant ? 'Avant' : 'Après'}</figcaption>
+            </figure>`).join('\n')}
+          </div>
+          <dl class="rep-real-info">
+            <div><dt>Véhicule</dt><dd>${esc(r.vehicule)}</dd></div>
+            <div><dt>Panne</dt><dd>${esc(r.panne)}</dd></div>
+            <div><dt>Résultat</dt><dd>${esc(r.resultat)}</dd></div>
+          </dl>
+        </article>`).join('\n')}
+      </section>
+
+`;
+}
+
 // ── Fiche boîtier ─────────────────────────────────────────────────────
 function fiche(b) {
   const cat = CATEGORIES[b.categorie];
@@ -196,7 +230,10 @@ function fiche(b) {
   <script>document.body.classList.add('has-rep-sticky');</script>
 `;
 
-  return `${head({ title, description, canonical: url, ogTitle: `Réparation ${b.court} | AREPROG`, schemas })}
+  const r0 = (b.realisations || [])[0];
+  const image = r0 ? SITE + (r0.photos.find((p) => !p.avant) || r0.photos[0]).src + '.jpg' : undefined;
+
+  return `${head({ title, description, canonical: url, ogTitle: `Réparation ${b.court} | AREPROG`, schemas, image })}
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
   <div class="page-wrap" id="contenu">
@@ -278,7 +315,7 @@ ${b.codes.map((c) => `            <tr><td>${c.c ? `<code>${esc(c.c)}</code>` : '
         </table>
       </section>
 
-` : ''}      <section class="rep-section">
+` : ''}${realisationsHTML(b)}      <section class="rep-section">
         <div class="section-tag">Références</div>
         <h2 class="section-title">Références et<br><em>véhicules compatibles</em></h2>
         <table class="rep-table">

@@ -363,3 +363,23 @@ textarea.rc-input { resize: vertical; min-height: 5.5rem; }
 .rep-codes thead th { width: auto; }
 .rep-codes td:first-child { width: 9.5rem; white-space: nowrap; }
 .rep-codes-sans { font-size: .78rem; color: var(--muted); font-style: italic; }
+
+/* Réalisations avant / après (fiches boîtier, champ realisations de reparation-data.js) */
+.rep-real { margin-top: 1.8rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.4rem; }
+.rep-real-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+.rep-real-head h3 { font-family: 'Barlow Condensed', sans-serif; font-size: 1.35rem; font-weight: 700; margin: 0; }
+.rep-real-head time { font-size: .85rem; color: var(--muted); }
+.rep-real-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .9rem; }
+.rep-real-fig { position: relative; margin: 0; border-radius: 8px; overflow: hidden; background: #111; }
+.rep-real-fig img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.rep-real-fig figcaption { position: absolute; top: .6rem; left: .6rem; padding: .2rem .6rem; border-radius: 3px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #fff; }
+.rep-real-fig.avant figcaption { background: #b3261e; }
+.rep-real-fig.apres figcaption { background: var(--green); }
+.rep-real-info { display: grid; gap: .7rem; margin: 1.2rem 0 0; }
+.rep-real-info div { display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; }
+.rep-real-info dt { font-weight: 600; color: var(--text); }
+.rep-real-info dd { margin: 0; color: var(--text2); line-height: 1.6; }
+@media (max-width: 700px) {
+  .rep-real { padding: 1rem; }
+  .rep-real-info div { grid-template-columns: 1fr; gap: .2rem; }
+}
