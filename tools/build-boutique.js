@@ -224,7 +224,7 @@ function fiche(p) {
               <span class="bt-option-go">Commander vierge →</span>
             </a>
           </div>
-          <p class="bt-port">Envoi suivi ${euro(CONFIG.LIVRAISON_TTC)} TTC, ou retrait gratuit à l'atelier de Biarritz. Paiement par carte sécurisé (Stripe).${CONFIG.GARANTIE_MOIS ? ` Garantie ${CONFIG.GARANTIE_MOIS} mois.` : ''}</p>
+          <p class="bt-port">Envoi suivi ${euro(CONFIG.LIVRAISON_TTC)} TTC, ou retrait gratuit à l'atelier de Biarritz. Paiement par carte sécurisé (Stripe). Rétractation 14 jours pour les particuliers (calculateur non cloné), voir les <a href="/conditions-generales-de-vente">CGV</a>.${CONFIG.GARANTIE_MOIS ? ` Garantie ${CONFIG.GARANTIE_MOIS} mois.` : ''}</p>
         </div>
       </div>
     </div>
@@ -489,7 +489,7 @@ function commande() {
             <div class="rd-t-prix" id="t-maintenant"></div>
             <div class="rd-t-note" id="t-plustard"></div>
             <div class="rd-t-compte" id="t-compte"></div>
-            <label class="rd-check rd-cond"><input type="checkbox" id="f-cgv"/><span>J'accepte les <a href="/mentions-legales" target="_blank" rel="noopener">conditions de vente</a> et je confirme avoir vérifié la famille de mon calculateur.</span></label>
+            <label class="rd-check rd-cond"><input type="checkbox" id="f-cgv"/><span>J'accepte les <a href="/conditions-generales-de-vente" target="_blank" rel="noopener">conditions générales de vente</a> et je confirme avoir vérifié la famille de mon calculateur.</span></label>
             <input type="text" id="f-website" class="rd-leurre" tabindex="-1" autocomplete="off" aria-hidden="true"/>
             <button type="button" class="btn btn-primary rd-go" id="b-payer">Payer par carte</button>
             <p class="rc-err" id="t-err" role="alert"></p>

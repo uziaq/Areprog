@@ -138,6 +138,7 @@ const FOOTER_COLS = [
 ];
 const LEGAL_LINKS = [
   { label: 'Mentions légales', href: '/mentions-legales' },
+  { label: 'CGV boutique', href: '/conditions-generales-de-vente' },
   { label: 'Confidentialité', href: '/politique-confidentialite' },
   { label: 'Plan du site', href: '/sitemap-visuel' },
 ];
