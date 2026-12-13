@@ -1581,11 +1581,39 @@ body.qs-open{overflow:hidden}
 }
 
 /* Stock de la boutique (onglet Réparations, filtre « Boutique ») */
-.btq-stock{background:var(--surface,#fff);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin:0 0 12px}
-.btq-stock summary{cursor:pointer;font-weight:600;font-size:13px}
-.btq-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px;margin-top:10px}
-.btq-grille label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
-.btq-grille label span{display:flex;flex-direction:column}
-.btq-grille small{color:var(--text-muted);font-size:11px}
-.btq-grille input{width:64px;text-align:right}
 .btq-note{font-size:12px;margin:8px 0 0}
+
+/* ── Onglet Boutique ── */
+.btq-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.btq-kpi{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.btq-kpi b{font-family:var(--fm);font-size:18px;color:var(--text)}
+.btq-kpi span{font-size:12px;color:var(--muted)}
+.btq-kpi.warn{border-color:var(--amber)}
+.btq-kpi.warn b{color:var(--amber)}
+.btq-stock-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px}
+.btq-st{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.btq-st.is-out{border-color:var(--amber)}
+.btq-st img{width:56px;height:56px;border-radius:6px;object-fit:cover;flex-shrink:0;background:var(--bg3)}
+.btq-st-nom{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.btq-st-nom small{font-size:11.5px;color:var(--muted)}
+.btq-st.is-out .btq-st-etat{color:var(--amber);font-weight:700}
+.btq-st-qte{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.btq-st-qte input{width:52px;text-align:center;padding:5px 4px}
+.btq-st-qte .btn-sm{min-width:32px;justify-content:center}
+.sc-box{max-width:520px;width:100%}
+.sc-dest{display:flex;flex-direction:column;gap:2px;font-size:13px;background:var(--bg3);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.sc-dest span{font-size:11.5px;color:var(--muted)}
+.sc-poids{display:flex;gap:8px}
+.sc-poids input{max-width:120px}
+.sc-options{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;margin:6px 0}
+.sc-opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;font-size:13px}
+.sc-opt:has(input:checked){border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.sc-opt span{flex:1;display:flex;flex-direction:column}
+.sc-opt small{color:var(--muted);font-size:11.5px}
+.sc-opt em{font-style:normal;font-family:var(--fm);white-space:nowrap}
+.sc-err{color:var(--red,#c0392b);font-size:12.5px;min-height:1em;margin:4px 0}
+.sc-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+@media (max-width:768px){
+  .btq-kpis{grid-template-columns:1fr 1fr}
+  .btq-stock-liste{grid-template-columns:1fr}
+}
