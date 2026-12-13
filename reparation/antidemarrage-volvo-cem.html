@@ -82,7 +82,7 @@
     {
       "@type": "PropertyValue",
       "name": "Codes défaut fréquents",
-      "value": "P0513, P0633, U0140"
+      "value": "P0513, P0633, U0140, ECM-C326"
     }
   ]
 }
@@ -220,6 +220,9 @@
             <li>Démarrage impossible après le remplacement du calculateur moteur ou du CEM</li>
             <li>Message « système antidémarrage » ou clé non reconnue</li>
             <li>Le démarreur tourne, le moteur ne démarre pas</li>
+            <li>Code antidémarrage perdu dans le calculateur moteur</li>
+            <li>Panne apparue après une batterie faible ou un remplacement de batterie</li>
+            <li>Clé reconnue mais moteur qui refuse de démarrer</li>
           </ul>
           <div>
             <p>Ces symptômes peuvent aussi venir d'une batterie faible, d'un faisceau abîmé ou d'un autre calculateur. Indiquez-nous les codes défaut relevés au diagnostic dans votre demande : nous vous disons avant l'envoi si le boîtier est probablement en cause.</p>
@@ -239,6 +242,7 @@
             <tr><td><code>P0633</code></td><td>Clé d'antidémarrage non programmée dans le calculateur moteur</td></tr>
             <tr><td><code>U0140</code></td><td>Perte de communication avec le module central (CEM)</td></tr>
             <tr><td><span class="rep-codes-sans">sans code normalisé</span></td><td>Immobiliseur : synchronisation CEM / ECM refusée</td></tr>
+            <tr><td><code>ECM-C326</code></td><td>Code Volvo (calculateur moteur) : signal de communication du CEM absent</td></tr>
           </tbody>
         </table>
       </section>
