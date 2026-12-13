@@ -26,7 +26,7 @@ const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   nav: '20261213',
   wa: '20261207',
 };
-const TODAY = new Date().toISOString().slice(0, 10);
+const { ecrirePage, lastmodsActuels, lastmod } = require('./sitemap-lastmod');
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -516,13 +516,16 @@ function remplacerBloc(fichier, debut, fin, contenu) {
 
 function main() {
   const dir = path.join(ROOT, 'reparation');
-  fs.writeFileSync(path.join(dir, 'index.html'), hub());
+  const anciens = lastmodsActuels(ROOT);
+  // URL → la page a-t-elle changé ? (pages custom et /pro : écrites à la
+  // main, absentes ici → elles gardent leur lastmod)
+  const change = { '/reparation': ecrirePage(path.join(dir, 'index.html'), hub()) };
   const generes = BOITIERS.filter((b) => b.page !== 'custom');
-  generes.forEach((b) => fs.writeFileSync(path.join(dir, b.slug + '.html'), fiche(b)));
+  generes.forEach((b) => { change[urlBoitier(b)] = ecrirePage(path.join(dir, b.slug + '.html'), fiche(b)); });
 
   const urls = ['/reparation', ...BOITIERS.map(urlBoitier), '/reparation/pro'];
   remplacerBloc('sitemap.xml', '<!-- REPARATION:START (tools/build-reparation.js) -->', '  <!-- REPARATION:END -->',
-    urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n') + '\n');
+    urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${lastmod(anciens, SITE + u, change[u])}</lastmod></url>`).join('\n') + '\n');
 
   const pages = ['index', ...BOITIERS.map((b) => b.slug), 'demande', 'compte', 'pro'];
   const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));
@@ -531,7 +534,7 @@ function main() {
       ? pad('/reparation', 45) + pad('/reparation/index.html', 49) + '200'
       : pad('/reparation/' + s, 45) + pad('/reparation/' + s + '.html', 49) + '200').join('\n') + '\n');
 
-  console.log(`hub + ${generes.length} fiches générées, ${urls.length} URL dans le sitemap`);
+  console.log(`hub + ${generes.length} fiches générées (${Object.values(change).filter(Boolean).length} modifiées), ${urls.length} URL dans le sitemap`);
 }
 
 main();

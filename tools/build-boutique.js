@@ -30,7 +30,7 @@ const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   nav: '20261213',
   wa: '20261207',
 };
-const TODAY = new Date().toISOString().slice(0, 10);
+const { ecrirePage, lastmodsActuels, lastmod } = require('./sitemap-lastmod');
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -544,18 +544,19 @@ function remplacerBloc(fichier, debut, fin, contenu) {
 function main() {
   const dir = path.join(ROOT, 'boutique');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'index.html'), hub());
-  fs.writeFileSync(path.join(dir, 'commande.html'), commande());
+  const anciens = lastmodsActuels(ROOT);
+  const change = { '/boutique': ecrirePage(path.join(dir, 'index.html'), hub()) };
+  ecrirePage(path.join(dir, 'commande.html'), commande());   // noindex, hors sitemap
   PRODUITS.forEach((p) => {
     for (const ext of ['.jpg', '.webp', '-600.webp']) {
       if (!fs.existsSync(path.join(ROOT, p.image + ext))) throw new Error(`visuel manquant : ${p.image}${ext}`);
     }
-    fs.writeFileSync(path.join(dir, p.slug + '.html'), fiche(p));
+    change[url(p)] = ecrirePage(path.join(dir, p.slug + '.html'), fiche(p));
   });
 
   const urls = ['/boutique', ...PRODUITS.map(url)];
   remplacerBloc('sitemap.xml', '<!-- BOUTIQUE:START (tools/build-boutique.js) -->', '  <!-- BOUTIQUE:END -->',
-    urls.map((x) => `  <url><loc>${SITE}${x}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n') + '\n');
+    urls.map((x) => `  <url><loc>${SITE}${x}</loc><lastmod>${lastmod(anciens, SITE + x, change[x])}</lastmod></url>`).join('\n') + '\n');
 
   const pages = ['index', ...PRODUITS.map((p) => p.slug), 'commande'];
   const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));
@@ -564,7 +565,7 @@ function main() {
       ? pad('/boutique', 45) + pad('/boutique/index.html', 49) + '200'
       : pad('/boutique/' + s, 45) + pad('/boutique/' + s + '.html', 49) + '200').join('\n') + '\n');
 
-  console.log(`hub + commande + ${PRODUITS.length} fiches générées, ${urls.length} URL dans le sitemap`);
+  console.log(`hub + commande + ${PRODUITS.length} fiches générées (${Object.values(change).filter(Boolean).length} modifiées), ${urls.length} URL dans le sitemap`);
 }
 
 main();
