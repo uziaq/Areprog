@@ -1579,3 +1579,13 @@ body.qs-open{overflow:hidden}
   .modal-inner{box-shadow:none!important;border-radius:0!important;width:100%!important;max-width:100%!important;zoom:1!important}
   .pdf-newpage{break-before:page;page-break-before:always;margin-top:0;border-top:none;padding-top:44px}
 }
+
+/* Stock de la boutique (onglet Réparations, filtre « Boutique ») */
+.btq-stock{background:var(--surface,#fff);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin:0 0 12px}
+.btq-stock summary{cursor:pointer;font-weight:600;font-size:13px}
+.btq-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px;margin-top:10px}
+.btq-grille label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.btq-grille label span{display:flex;flex-direction:column}
+.btq-grille small{color:var(--text-muted);font-size:11px}
+.btq-grille input{width:64px;text-align:right}
+.btq-note{font-size:12px;margin:8px 0 0}

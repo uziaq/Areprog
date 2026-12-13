@@ -129,8 +129,11 @@
       </table></div>
       <p>Le formulaire de devis a deux effets : il ouvre WhatsApp avec votre message pré-rempli, <strong>et il enregistre votre demande dans notre base de données</strong> (Google Cloud Firestore), afin que nous puissions y répondre même si le message WhatsApp n'est finalement pas envoyé. Le formulaire du simulateur enregistre uniquement votre adresse e-mail et le véhicule que vous indiquez.</p>
 
+      <h3>Espace client, réparations et boutique</h3>
+      <p>Pour une réparation de boîtier ou une commande sur la boutique (<a href="/boutique">areprog.fr/boutique</a>), nous traitons en plus : vos identifiants de compte (e-mail, mot de passe chiffré), votre adresse postale et, le cas échéant, une adresse de livraison, le numéro de châssis (VIN) et les références de votre calculateur, le suivi de votre dossier et vos paiements. Finalité : exécution de la commande ou de la réparation, livraison, facturation et service après-vente. Base légale : exécution du contrat et obligations légales (facturation).</p>
+
       <h2>Durée de conservation</h2>
-      <p>Les demandes de devis sont conservées <strong>3 ans à compter du dernier contact</strong>, conformément à la recommandation de la CNIL en matière de prospection commerciale, puis supprimées. Les données transmises via WhatsApp restent par ailleurs dans l'historique de messagerie conformément aux conditions de Meta.</p>
+      <p>Les demandes de devis sont conservées <strong>3 ans à compter du dernier contact</strong>, conformément à la recommandation de la CNIL en matière de prospection commerciale, puis supprimées. Les données d'un espace client sont conservées tant que le compte est actif, puis 3 ans après la dernière commande ou le dernier dossier ; les factures sont conservées 10 ans (obligation comptable). Les données transmises via WhatsApp restent par ailleurs dans l'historique de messagerie conformément aux conditions de Meta.</p>
 
       <h2>Partage des données</h2>
       <p>Vos données ne sont jamais vendues ni cédées à des tiers à des fins commerciales. Elles peuvent être partagées uniquement avec :</p>
@@ -138,6 +141,9 @@
         <li><strong>Meta (WhatsApp)</strong> — pour la transmission du message de devis (voir la <a href="https://www.whatsapp.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">politique de confidentialité de WhatsApp</a>)</li>
         <li><strong>Google Ireland Ltd</strong> — hébergement des demandes de devis (Firebase Firestore), en qualité de sous-traitant (voir la <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">politique de confidentialité de Firebase</a>)</li>
         <li><strong>Resend</strong> — acheminement de l'e-mail de notification qui nous prévient d'une nouvelle demande (voir la <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">politique de confidentialité de Resend</a>)</li>
+        <li><strong>Netlify, Inc.</strong> — hébergement du site et des fonctions serveur</li>
+        <li><strong>Stripe Payments Europe</strong> — paiement par carte ; AREPROG n'a jamais accès aux données de votre carte (voir la <a href="https://stripe.com/fr/privacy" target="_blank" rel="noopener noreferrer">politique de confidentialité de Stripe</a>)</li>
+        <li><strong>Sendcloud</strong> — préparation des envois et suivi des colis (nom, adresse, téléphone, e-mail du destinataire), ainsi que le transporteur choisi pour la livraison</li>
         <li><strong>Umami Software</strong> — mesure d'audience anonyme, sans cookie ni donnée personnelle</li>
       </ul>
 
@@ -179,7 +185,7 @@
   </main>
 
   <div id="footer-container"></div>
-  <script src="nav.js?v=20261211"></script>
+  <script src="nav.js?v=20261213"></script>
   <script src="whatsapp-widget.js?v=20261207"></script>
 </body>
 </html>

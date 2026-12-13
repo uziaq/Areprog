@@ -140,7 +140,9 @@
       var idx = d.etapes.map(function (e) { return e.k; }).indexOf(d.etape);
       var courant = d.etapes[idx] || d.etapes[0];
       var close = d.etape === 'annulee', fini = d.etape === 'expediee';
-      var prix = d.tarif ? (d.tarif.aPartirDe ? 'dès ' : '') + (d.profil === 'pro' ? eur(d.tarif.ht) + ' HT' : eur(d.tarif.ttc) + ' TTC') : 'sur devis';
+      var btq = d.boutique;
+      var prix = btq && btq.prix ? eur(btq.prix.maintenant) + ' TTC' + (btq.prix.plusTard ? ' + clonage ' + eur(btq.prix.plusTard) : '')
+        : d.tarif ? (d.tarif.aPartirDe ? 'dès ' : '') + (d.profil === 'pro' ? eur(d.tarif.ht) + ' HT' : eur(d.tarif.ttc) + ' TTC') : 'sur devis';
       var cases = d.etapes.map(function (e, i) {
         return '<li class="' + (i < idx ? 'fait' : i === idx ? 'encours' : '') + '" title="' + esc(e.titre) + '"><span></span></li>';
       }).join('');
@@ -150,16 +152,19 @@
       return '<article class="rc-dossier' + (fini ? ' rc-fini' : '') + (close ? ' rc-clos' : '') + '" id="d-' + esc(d.dossier) + '">'
         + '<div class="rc-d-tete"><div><span class="rc-d-num">' + esc(d.dossier) + '</span><h3>' + esc(d.boitier) + '</h3>'
         + '<p>' + esc([d.vehicule, d.ref && 'réf. ' + d.ref].filter(Boolean).join(' · ')) + '</p></div>'
-        + '<div class="rc-d-prix"><b>' + esc(prix) + '</b><small>Déposé le ' + esc(date(d.creeLe)) + '</small></div></div>'
+        + '<div class="rc-d-prix"><b>' + esc(prix) + '</b><small>' + (btq ? 'Commandé' : 'Déposé') + ' le ' + esc(date(d.creeLe)) + '</small></div></div>'
         + '<div class="rc-d-etat"><strong>' + esc(courant.titre) + '</strong><span>' + esc(courant.desc) + '</span></div>'
         + (close ? '' : '<ol class="rc-jauge" aria-label="Étape ' + (idx + 1) + ' sur ' + d.etapes.length + '">' + cases + '</ol>')
-        + (d.suiviColis ? '<p class="rc-colis">N° de suivi du retour : <b>' + esc(d.suiviColis) + '</b></p>' : '')
+        + (d.suiviColis ? '<p class="rc-colis">N° de suivi ' + (btq ? 'du colis' : 'du retour') + ' : <b>' + esc(d.suiviColis) + '</b>'
+          + (d.etatColis ? ' · ' + esc(d.etatColis) : '')
+          + (d.suiviUrl ? ' · <a href="' + esc(d.suiviUrl) + '" target="_blank" rel="noopener">Suivre le colis</a>' : '') + '</p>' : '')
         + factures(d.factures)
         + '<details' + (ouvert === d.dossier ? ' open' : '') + '><summary>Historique et documents</summary>'
         + '<ul class="rc-histo">' + histo + '</ul>'
         + '<div class="rc-d-liens">'
         + (d.envoi === 'postal' && !fini && !close ? '<button type="button" class="btn btn-blue-outline rc-pdf" data-dossier="' + esc(d.dossier) + '">Fiche de prise en charge (PDF)</button>' : '')
-        + (d.slug && d.slug !== 'autre' ? '<a href="/reparation/' + esc(d.slug) + '">Fiche du boîtier</a>' : '')
+        + (btq && d.slug ? '<a href="/boutique/' + esc(d.slug) + '">Fiche du calculateur</a>'
+          : d.slug && d.slug !== 'autre' ? '<a href="/reparation/' + esc(d.slug) + '">Fiche du boîtier</a>' : '')
         + '<a href="tel:+33667924630">Une question ? 06 67 92 46 30</a></div>'
         + '</details></article>';
     }
@@ -212,7 +217,21 @@
     function espace() {
       montrer('v-espace');
       var c = R.compte(); if (c) entete(c);
-      R.api('moi').then(function (j) { entete(j.compte); dossiers(j.dossiers); }, function (e) {
+      R.api('moi').then(function (j) {
+        entete(j.compte); dossiers(j.dossiers);
+        // Retour du paiement d'une commande de la boutique : le webhook Stripe peut
+        // arriver quelques secondes après le visiteur.
+        if (params.get('commande') === 'ok') {
+          var la = j.dossiers.filter(function (d) { return d.dossier === ouvert; })[0];
+          var paye = la && la.etape !== 'attente_paiement';
+          $('dossiers').insertAdjacentHTML('afterbegin', paye
+            ? '<p class="rc-ok">Paiement reçu, merci ! Votre commande ' + esc(ouvert) + ' est enregistrée : le récapitulatif vous a été envoyé par e-mail.</p>'
+            : '<p class="rc-ok">Paiement en cours de confirmation pour la commande ' + esc(ouvert || '') + '… la page se met à jour.</p>');
+          if (!paye && !espace.relance) { espace.relance = true; setTimeout(espace, 5000); return; }
+          history.replaceState(null, '', location.pathname + '?dossier=' + encodeURIComponent(ouvert || ''));
+          params.delete('commande');
+        }
+      }, function (e) {
         if (e.session === false) accueil(); else $('dossiers').innerHTML = '<p class="rc-err">' + esc(e.message) + '</p>';
       });
     }
@@ -246,7 +265,7 @@
     else accueil();
   })();
   </script>
-  <script src="/nav.js?v=20261211"></script>
+  <script src="/nav.js?v=20261213"></script>
   <script src="/whatsapp-widget.js?v=20261207"></script>
 </body>
 </html>

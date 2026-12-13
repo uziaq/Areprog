@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const P = require('../_lib/paiement');
+const BQ = require('../_lib/boutique');
 
 const SITE = P.SITE;
 const MODE = 'Carte bancaire (en ligne)';
@@ -143,6 +144,7 @@ function signatureValide(brut, entete, secret) {
 }
 
 async function enregistrer(s) {
+  if (s.metadata && s.metadata.commande) return enregistrerCommande(s);
   const db = admin.firestore();
   const docId = String((s.metadata && s.metadata.docId) || s.client_reference_id || '');
   const montant = P.round2((s.amount_total || 0) / 100);
@@ -184,6 +186,100 @@ async function notifier({ d, p, reste }) {
     body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [NOTIF_TO_EMAIL], subject: `💳 Paiement en ligne ${eur(p.montant)} — ${d.num || ''} — ${d.cn || ''}`, html }),
   });
   if (!r.ok) throw new Error('Resend ' + r.status);
+}
+
+// ── Commande de la boutique payée ───────────────────────────────────────
+// Transaction : commande passée en « payée », stock décrémenté, archive. Puis
+// (hors transaction, une seule fois grâce à l'archive) facture payée, e-mails.
+async function enregistrerCommande(s) {
+  const db = admin.firestore();
+  const leadId = String(s.metadata.commande);
+  const montant = P.round2((s.amount_total || 0) / 100);
+  const ref = String(s.payment_intent || s.id);
+  const archive = db.collection('paiementsEnLigne').doc(String(s.id));
+  const leadRef = db.collection('leads').doc(leadId);
+  const stockRef = db.collection('config').doc('boutique');
+  const maintenant = new Date().toISOString();
+  const res = await db.runTransaction(async (tx) => {
+    const [a, snap, st] = await Promise.all([tx.get(archive), tx.get(leadRef), tx.get(stockRef)]);
+    if (a.exists && a.data().enregistre) return null;
+    const base = { sessionId: s.id, ref, commande: leadId, dossier: s.metadata.dossier || '', montant, email: (s.customer_details && s.customer_details.email) || '', at: maintenant };
+    if (!snap.exists || snap.data().source !== 'boutique') { tx.set(archive, { ...base, enregistre: false, erreur: 'commande introuvable' }); return null; }
+    const lead = snap.data();
+    const b = lead.reparation.boutique || {};
+    const upd = {
+      status: 'nouveau',
+      'reparation.boutique.payeLe': maintenant,
+      'reparation.boutique.paiement': { ref, montant, sessionId: s.id },
+    };
+    // Une commande annulée entre-temps reste annulée (remboursement à faire à la main).
+    if ((lead.reparation.etape || 'attente_paiement') === 'attente_paiement') {
+      upd['reparation.etape'] = 'payee';
+      upd.etapes = admin.firestore.FieldValue.arrayUnion({ etape: 'payee', at: maintenant });
+    }
+    tx.update(leadRef, upd);
+    const stock = (st.exists && st.data().stock) || {};
+    if (Number.isFinite(Number(stock[b.produit])) && Number(stock[b.produit]) > 0) {
+      tx.set(stockRef, { stock: { [b.produit]: Number(stock[b.produit]) - 1 } }, { merge: true });
+    }
+    tx.set(archive, { ...base, enregistre: true });
+    return { id: leadId, lead: { ...lead, reparation: { ...lead.reparation, etape: upd['reparation.etape'] || lead.reparation.etape } } };
+  });
+  if (!res) return null;
+  let facture = null;
+  try {
+    facture = await BQ.creerFacture(db, res.id, res.lead, { ref, montant });
+    await leadRef.update({ 'reparation.boutique.factureId': facture.id });
+  } catch (e) { console.error('boutique : facture non créée —', e.message); }
+  await mailsCommande(res.lead, facture, montant).catch((e) => console.warn('boutique : e-mails —', e.message));
+  return res;
+}
+
+function adresseEnvoi() {
+  const brut = (process.env.ADRESSE_ENVOI_CALCULATEUR || '').trim();
+  return brut ? brut.split(/\\n|\n|\|/).map((l) => l.trim()).filter(Boolean) : [];
+}
+
+async function mail(to, subject, html, replyTo) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !to) return false;
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || NOTIF_TO_EMAIL, subject, html }),
+  });
+  if (!r.ok) throw new Error('Resend ' + r.status);
+  return true;
+}
+
+async function mailsCommande(lead, facture, montant) {
+  const r = lead.reparation, b = r.boutique, ct = r.contact || {};
+  const clonage = b.option === 'clonage';
+  const adr = adresseEnvoi();
+  const style = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55';
+  const suite = clonage
+    ? '<p><strong>Prochaine étape : envoyez-nous votre calculateur d\'origine</strong>, sans l\'ouvrir, dans un sachet antistatique et un carton calé, en envoi suivi'
+      + (adr.length ? ', à l\'adresse :</p><p style="padding:10px 14px;background:#f4f5f7;border-radius:6px">' + adr.map(escape).join('<br>') + '</p>' : '. Nous vous envoyons l\'adresse par retour.</p>')
+      + `<p>Notez le n° <strong>${escape(lead.dossier)}</strong> sur le colis. Près de Biarritz, vous pouvez aussi le déposer à l\'atelier.</p>`
+      + `<p>Une fois le clonage terminé, la facture du clonage (${escape(eur(BQ.BTQ.CONFIG.CLONAGE_TTC))} TTC) apparaît dans votre espace client, avec un bouton de paiement par carte. Vos deux calculateurs repartent dès son règlement.</p>`
+    : `<p>Nous vérifions la compatibilité avec vos références puis ${b.livraison === 'retrait' ? 'vous appelons pour fixer le retrait à l\'atelier' : 'expédions le calculateur en envoi suivi'}.</p>`;
+  const html = `<div style="${style}"><p>Bonjour ${escape(ct.prenom || '')},</p>`
+    + `<p>Merci pour votre commande <strong>${escape(lead.dossier)}</strong> : ${escape(r.boitierNom)}. Nous avons bien reçu votre paiement de <strong>${escape(eur(montant))}</strong>${facture ? ` (facture ${escape(facture.num)})` : ''}.</p>`
+    + suite
+    + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma commande</a></p>`
+    + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
+  await mail(ct.email, `Commande ${lead.dossier} confirmée`, html).catch((e) => console.warn('boutique : mail client —', e.message));
+  const v = lead.vehicle || {};
+  const atelier = `<div style="${style}"><p>🛒 Nouvelle commande payée : <strong>${escape(lead.dossier)}</strong></p>`
+    + '<table style="font-size:14px;border-collapse:collapse">'
+    + [['Article', r.boitierNom], ['Payé', eur(montant) + (facture ? ' — facture ' + facture.num : ' — ⚠️ facture à créer')],
+      ['Clonage', clonage ? eur(BQ.BTQ.CONFIG.CLONAGE_TTC) + ' TTC à facturer avant renvoi' : ''],
+      ['Livraison', b.livraison === 'retrait' ? 'Retrait atelier' : 'Envoi suivi' + (r.retour ? ` à ${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ` à ${ct.adresse || ''}, ${ct.cp || ''} ${ct.ville || ''}`)],
+      ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],
+      ['VIN', r.vin], ['Réf. d\'origine', r.ref]]
+      .filter((l) => l[1]).map(([k, x]) => `<tr><td style="padding:3px 14px 3px 0;color:#666">${escape(k)}</td><td><strong>${escape(x)}</strong></td></tr>`).join('')
+    + '</table><p>À suivre dans la gestion, onglet Réparations.</p></div>';
+  await mail(NOTIF_TO_EMAIL, `🛒 Commande ${lead.dossier} — ${r.boitierNom} — ${eur(montant)}`, atelier, ct.email);
 }
 
 async function webhook(event) {
