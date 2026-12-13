@@ -23,8 +23,8 @@ const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
   rep: '202612111',
-  css: '20261213',
-  data: '20261213',
+  css: '202612131',
+  data: '202612131',
   compte: '20261209',
   vsel: '20261211',
   nav: '20261213',
@@ -416,7 +416,7 @@ ${foot(script)}`;
 function commande() {
   const u = SITE + '/boutique/commande';
   return `${head({ title: 'Commander un calculateur | AREPROG', description: 'Commande d\'un calculateur moteur d\'occasion AREPROG : option, véhicule, livraison et paiement par carte.', canonical: u, robots: 'noindex, follow',
-    extraCss: `  <link rel="stylesheet" href="/vehicule-select.css?v=${V.vsel}"/>\n` })}
+    extraCss: '' })}
 <body data-page="boutique" data-universe="reparation">
   <div id="nav-container"></div>
   <div class="page-wrap" id="contenu">
@@ -443,12 +443,13 @@ function commande() {
             </div>
           </section>
 
-          <section class="rd-bloc" aria-labelledby="t-veh" data-vehicule-picker data-marque="f-marque" data-modele="f-modele" data-annee="f-annee" data-moteur="f-moteur" data-required="true">
+          <section class="rd-bloc" aria-labelledby="t-veh">
             <h2 id="t-veh"><span class="rd-num">2</span>Votre véhicule et votre calculateur</h2>
             <div class="rc-row">
-              <div class="rc-fg"><label for="f-marque">Marque <i aria-hidden="true">*</i></label><input id="f-marque" class="rc-input" maxlength="60" autocomplete="off" required/></div>
-              <div class="rc-fg"><label for="f-modele">Modèle <i aria-hidden="true">*</i></label><input id="f-modele" class="rc-input" maxlength="80" autocomplete="off" required/></div>
+              <div class="rc-fg"><label for="f-marque">Marque <i aria-hidden="true">*</i></label><select id="f-marque" class="rc-input" required></select></div>
+              <div class="rc-fg"><label for="f-modele">Modèle <i aria-hidden="true">*</i></label><select id="f-modele" class="rc-input" required></select></div>
             </div>
+            <div class="rc-fg" id="modele-autre" hidden><label for="f-modele-autre">Précisez le modèle et la version <i aria-hidden="true">*</i></label><input id="f-modele-autre" class="rc-input" maxlength="80" placeholder="ex. Peugeot 308 SW 1.6 BlueHDi 120"/><small class="bt-aide">Seuls les véhicules compatibles avec ce calculateur sont proposés. Pour une autre version, nous vérifierons la compatibilité avec l'étiquette de votre calculateur avant l'expédition.</small></div>
             <div class="rc-row rd-row-3">
               <div class="rc-fg"><label for="f-annee">Année</label><input id="f-annee" class="rc-input" maxlength="10" inputmode="numeric" placeholder="ex. 2016"/></div>
               <div class="rc-fg"><label for="f-moteur">Motorisation</label><input id="f-moteur" class="rc-input" maxlength="60" placeholder="ex. 1.6 BlueHDi 120"/></div>
@@ -507,8 +508,6 @@ function commande() {
     </div>
   </div>
   <script src="/boutique-data.js?v=${V.data}"></script>
-  <script src="/vehicules-data.js?v=20261211"></script>
-  <script src="/vehicule-select.js?v=${V.vsel}"></script>
   <script src="/reparation-compte.js?v=${V.compte}"></script>
   <script src="/boutique-commande.js?v=${V.data}"></script>
 ${foot('', ' ')}`;
