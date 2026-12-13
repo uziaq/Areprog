@@ -27,6 +27,9 @@
 /payer/webhook                             /.netlify/functions/paiement/webhook 200!
 /payer                                     /.netlify/functions/paiement        200!
 /paiement                                  /paiement.html                      200
+# ── Expéditions Sendcloud — netlify/function/livraison ──
+/livraison/webhook                         /.netlify/functions/livraison/webhook 200!
+/livraison                                 /.netlify/functions/livraison       200!
 
 # ── Admin (anciennement Netlify Identity — migré vers Firebase Auth) ─────
 /admin                              /gestion.html                       301

@@ -155,7 +155,9 @@
         + '<div class="rc-d-prix"><b>' + esc(prix) + '</b><small>' + (btq ? 'Commandé' : 'Déposé') + ' le ' + esc(date(d.creeLe)) + '</small></div></div>'
         + '<div class="rc-d-etat"><strong>' + esc(courant.titre) + '</strong><span>' + esc(courant.desc) + '</span></div>'
         + (close ? '' : '<ol class="rc-jauge" aria-label="Étape ' + (idx + 1) + ' sur ' + d.etapes.length + '">' + cases + '</ol>')
-        + (d.suiviColis ? '<p class="rc-colis">N° de suivi ' + (btq ? 'du colis' : 'du retour') + ' : <b>' + esc(d.suiviColis) + '</b></p>' : '')
+        + (d.suiviColis ? '<p class="rc-colis">N° de suivi ' + (btq ? 'du colis' : 'du retour') + ' : <b>' + esc(d.suiviColis) + '</b>'
+          + (d.etatColis ? ' · ' + esc(d.etatColis) : '')
+          + (d.suiviUrl ? ' · <a href="' + esc(d.suiviUrl) + '" target="_blank" rel="noopener">Suivre le colis</a>' : '') + '</p>' : '')
         + factures(d.factures)
         + '<details' + (ouvert === d.dossier ? ' open' : '') + '><summary>Historique et documents</summary>'
         + '<ul class="rc-histo">' + histo + '</ul>'

@@ -328,6 +328,8 @@ function avancement(doc) {
     creeLe: doc.createdAt && doc.createdAt.toDate ? doc.createdAt.toDate().toISOString() : null,
     etapes: liste.map((e) => ({ k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
     suiviColis: r.suiviColis || '',
+    suiviUrl: (r.colis && /^https:\/\//.test(r.colis.suiviUrl || '')) ? r.colis.suiviUrl : '',
+    etatColis: (r.colis && r.colis.statut) || '',
   };
 }
 
@@ -350,6 +352,8 @@ function avancementBoutique(doc) {
     creeLe: doc.createdAt && doc.createdAt.toDate ? doc.createdAt.toDate().toISOString() : null,
     etapes: liste.map((e) => ({ k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
     suiviColis: r.suiviColis || '',
+    suiviUrl: (r.colis && /^https:\/\//.test(r.colis.suiviUrl || '')) ? r.colis.suiviUrl : '',
+    etatColis: (r.colis && r.colis.statut) || '',
   };
 }
 

@@ -7620,7 +7620,9 @@ function ligneReparation(d) {
         + repInfo('Adresse', ct.adresse ? ct.adresse + ', ' + ct.cp + ' ' + ct.ville + (ct.pays && ct.pays !== 'France' ? ', ' + ct.pays : '') : '')
  + repInfo(btq ? 'Livraison' : 'Formule', btq ? (btq.livraison === 'retrait' ? 'Retrait à l\'atelier' : 'Envoi suivi') : r.envoi === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal')
         + repInfo(btq ? 'Livrer à' : 'Retour à', r.retour ? r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville : '')
-        + repInfo('Suivi colis', r.suiviColis) + repInfo('Tarif', prix)
+        + repInfo('Suivi colis', r.suiviColis ? r.suiviColis + (r.colis && r.colis.transporteur ? ' (' + r.colis.transporteur + ')' : '') : '')
+        + (r.colis ? repInfo('État du colis', (r.colis.statut || '') + (r.colis.statutLe ? ' · ' + new Date(r.colis.statutLe).toLocaleString('fr-FR') : '')) : '')
+        + repInfo('Tarif', prix)
         + (d.clientNotified === false ? repInfo('Mail client', '⚠️ non envoyé — fiche et adresse d\'envoi à transmettre') : '')
       + '</div></div>'
       + '<div class="rep-actions">'
@@ -7628,6 +7630,10 @@ function ligneReparation(d) {
           + repEtapesDe(d).map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
         + '</select></label>'
         + (btq && btq.option !== 'clonage' ? '' : '<button class="btn-s btn-sm" onclick="demandeVersDevis(\'' + ref + '\')">' + (d.devisId ? '✏️ Ouvrir le devis' : btq ? '→ Devis clonage' : '→ Créer le devis') + '</button>')
+        + (r.envoi === 'atelier' && !(btq && btq.livraison === 'envoi') ? '' : r.colis && r.colis.parcelId
+          ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\')">🖨️ Étiquette</button>'
+            + (r.colis.suiviUrl ? '<a class="btn-s btn-sm" href="' + escHtml(r.colis.suiviUrl) + '" target="_blank" rel="noopener">📍 Suivi</a>' : '')
+          : '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\')">📦 Étiquette Sendcloud</button>')
         + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(d.tel) + '</a>' : '')
         + (d.email ? '<a href="mailto:' + escHtml(d.email) + '?subject=' + encodeURIComponent('Dossier ' + (d.dossier || '')) + '" class="btn-s btn-sm">✉️ ' + escHtml(d.email) + '</a>' : '')
       + '</div></div>';
@@ -7649,6 +7655,57 @@ function ligneReparation(d) {
     + '</div>'
     + detail
     + '</div>';
+}
+
+// ── Expédition Sendcloud (fonction `livraison`) : étiquette du colis aller (boutique)
+// ou retour (réparation). Le n° de suivi est posé sur le dossier par la fonction, le
+// statut du colis est mis à jour par le webhook Sendcloud.
+async function livraisonApi(corps) {
+  var res = await authedFetch('/livraison', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  var j = {};
+  try { j = await res.json(); } catch (e) { /* réponse vide */ }
+  if (!res.ok) throw new Error(j.error || ('Erreur ' + res.status));
+  return j;
+}
+function ouvrirPdfBase64(b64, nom) {
+  var bin = atob(b64), buf = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  var url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+  var w = window.open(url, '_blank');
+  if (!w) { var a = document.createElement('a'); a.href = url; a.download = nom || 'etiquette.pdf'; a.click(); }
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+}
+async function etiquetteSendcloud(ref) {
+  var d = trouverDemande(ref);
+  if (!d || d.collection !== 'leads') return;
+  var saisie = prompt('Poids du colis en kg (emballage compris) :', '1.5');
+  if (saisie === null) return;
+  var poids = parseFloat(String(saisie).replace(',', '.'));
+  if (!(poids > 0 && poids <= 30)) { alert('Poids invalide (entre 0,1 et 30 kg).'); return; }
+  try {
+    var o = await livraisonApi({ action: 'options', poids: poids });
+    if (!o.options || !o.options.length) { alert('Aucune option d\'expédition active dans Sendcloud pour ce poids. Activez un transporteur dans Sendcloud.'); return; }
+    var liste = o.options.slice(0, 15);
+    var choix = prompt('Option d\'expédition (numéro) :\n' + liste.map(function(x, i) {
+      return (i + 1) + '. ' + x.nom + (x.prix != null ? ' — ' + fmt(x.prix) + ' HT' : '');
+    }).join('\n'), '1');
+    if (choix === null) return;
+    var opt = liste[parseInt(choix, 10) - 1];
+    if (!opt) { alert('Choix invalide.'); return; }
+    var r = d.reparation || {};
+    var dest = r.retour ? r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville : 'adresse du compte client';
+    if (!confirm('Créer l\'étiquette ' + opt.nom + ' (' + poids + ' kg) pour ' + dest + ' ?\nElle sera facturée par Sendcloud.')) return;
+    var e = await livraisonApi({ action: 'etiquette', ref: ref, code: opt.code, contrat: opt.contrat, poids: poids });
+    r.colis = e.colis; r.suiviColis = e.suivi;
+    paintDemandes();
+    if (e.pdf) ouvrirPdfBase64(e.pdf, (d.dossier || 'etiquette') + '.pdf');
+    else alert('Étiquette créée (suivi ' + (e.suivi || '—') + '), mais le PDF n\'est pas encore prêt : utilisez « 🖨️ Étiquette » dans un instant.');
+  } catch (err) { alert('Sendcloud : ' + err.message); }
+}
+async function etiquetteSendcloudPdf(ref) {
+  var d = trouverDemande(ref);
+  try { var j = await livraisonApi({ action: 'pdf', ref: ref }); ouvrirPdfBase64(j.pdf, ((d && d.dossier) || 'etiquette') + '.pdf'); }
+  catch (err) { alert('Sendcloud : ' + err.message); }
 }
 
 // ── Stock de la boutique (config/boutique.stock, lu par la fonction `reparation`) ──
