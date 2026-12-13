@@ -5553,14 +5553,14 @@ function exportCSV() {
 // quel que soit le chemin (clic, showTab() appelé par le code, newDoc, lien
 // /gestion?envoi=, raccourcis). Ajouter un onglet : son id ici + un bouton
 // data-tab dans la bonne rubrique de gestion.html.
-var TABS = ['today','envois','dash','demandes','reparations','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes'];
+var TABS = ['today','envois','dash','demandes','reparations','boutique','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes'];
 
 function showTab(t) {
   TABS.forEach(function(x){ var el=$('t-'+x); if(el) el.classList.toggle('on',x===t); });
   syncNav(t);
   if(t==='today')    renderToday();
   if(t==='envois')   renderEnvois();
-  if(t==='demandes' || t==='reparations') renderDemandes();
+  if(t==='demandes' || t==='reparations' || t==='boutique') renderDemandes();
   if(t==='dash')     renderDash();
   if(t==='liste')    renderListe();
   if(t==='carnet')   renderCarnet();
@@ -5679,7 +5679,8 @@ function majBadgesNav() {
   };
   setB('envois', d.envois.length);
   setB('impayes', d.impayesTous);
-  setB('reparations', d.reparations.length);
+  setB('reparations', d.reparations.filter(function(x){ return !estBoutique(x); }).length);
+  setB('boutique', d.reparations.filter(estBoutique).length);
   setB('traiter', d.demandes.length + d.reparations.length + d.envois.length + d.impayes.length);
 }
 
@@ -5855,6 +5856,7 @@ var QS_NAV = [
   { t:'Tableau de bord', s:'À traiter', tab:'dash' },
   { t:'Demandes web', s:'À traiter', tab:'demandes' },
   { t:'Réparations', s:'À traiter', tab:'reparations' },
+  { t:'Boutique', s:'À traiter', tab:'boutique' },
   { t:'Envois à valider', s:'À traiter', tab:'envois' },
   { t:'Impayés', s:'À traiter', tab:'liste', view:'impayes' },
   { t:'Agenda', s:'Atelier', tab:'agenda' },
@@ -7274,6 +7276,7 @@ function paintDemandes() {
   if (!el) return;
 
   paintReparations();
+  paintBoutique();
   // Les demandes de réparation de boîtier (et les ouvertures de compte pro
   // de la même section) ont leur propre onglet « Réparations ».
   var web = _demandes.filter(function(d){ return !estReparation(d); });
@@ -7539,15 +7542,14 @@ function setRepFilter(f) {
 
 function paintReparations() {
   var el = $('rep-body');
-  var tous = (_demandes || []).filter(estReparation);
-  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes', 'boutique'].forEach(function(f) {
+  var tous = (_demandes || []).filter(function(d){ return estReparation(d) && !estBoutique(d); });
+  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes'].forEach(function(f) {
     var c = $('rcount-' + f);
     if (c) c.textContent = tous.filter(function(d){ return repDansFiltre(d, f); }).length;
     var b = $('rchip-' + f);
     if (b) b.classList.toggle('active', f === _repFilter);
   });
   if (!el) return;
-  paintStockBoutique();
   if (_demandesEtat === 'attente' && !tous.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
 
   var q = ($('rep-search') && $('rep-search').value || '').trim().toLowerCase();
@@ -7675,37 +7677,157 @@ function ouvrirPdfBase64(b64, nom) {
   if (!w) { var a = document.createElement('a'); a.href = url; a.download = nom || 'etiquette.pdf'; a.click(); }
   setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
 }
-async function etiquetteSendcloud(ref) {
+// Fenêtre « Étiquette Sendcloud » : poids → options avec prix → création + PDF.
+var _scRef = null, _scOptions = [];
+function scModal() {
+  var m = $('sc-modal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.className = 'rdv-modal';
+  m.id = 'sc-modal';
+  m.style.zIndex = 330;
+  m.onclick = function(e) { if (e.target === m) m.classList.remove('open'); };
+  m.innerHTML = '<div class="rdv-box sc-box" role="dialog" aria-modal="true" aria-labelledby="sc-titre">'
+    + '<div class="rdv-box-title" id="sc-titre">📦 Étiquette Sendcloud</div>'
+    + '<div class="sc-dest" id="sc-dest"></div>'
+    + '<div class="fr"><label for="sc-poids">Poids du colis, emballage compris (kg)</label>'
+    + '<div class="sc-poids"><input id="sc-poids" type="number" min="0.1" max="30" step="0.1" inputmode="decimal" value="1.5"/>'
+    + '<button type="button" class="btn-s" onclick="scChargerOptions()">Voir les tarifs</button></div></div>'
+    + '<div id="sc-options" class="sc-options"></div>'
+    + '<div class="sc-err" id="sc-err" role="alert"></div>'
+    + '<div class="sc-actions"><button type="button" class="btn-s" onclick="$(\'sc-modal\').classList.remove(\'open\')">Annuler</button>'
+    + '<button type="button" class="btn-p" id="sc-go" onclick="scCreer()" disabled>Créer l\'étiquette</button></div>'
+    + '<p class="btq-note">L\'étiquette est facturée par Sendcloud. Le n° de suivi est ajouté au dossier et visible par le client dans son espace.</p>'
+    + '</div>';
+  document.body.appendChild(m);
+  return m;
+}
+function etiquetteSendcloud(ref) {
   var d = trouverDemande(ref);
   if (!d || d.collection !== 'leads') return;
-  var saisie = prompt('Poids du colis en kg (emballage compris) :', '1.5');
-  if (saisie === null) return;
-  var poids = parseFloat(String(saisie).replace(',', '.'));
-  if (!(poids > 0 && poids <= 30)) { alert('Poids invalide (entre 0,1 et 30 kg).'); return; }
+  _scRef = ref; _scOptions = [];
+  var m = scModal();
+  var r = d.reparation || {}, ct = r.contact || {};
+  var dest = r.retour && r.retour.adresse ? r.retour : { nom: [ct.prenom, ct.nom].filter(Boolean).join(' '), adresse: ct.adresse, cp: ct.cp, ville: ct.ville };
+  $('sc-dest').innerHTML = '<span>' + escHtml(d.dossier || '') + ' · ' + escHtml(r.boitierNom || '') + '</span><b>' + escHtml(dest.nom || d.nom || '') + '</b>'
+    + escHtml([dest.adresse, [dest.cp, dest.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Adresse manquante') + (d.tel ? ' · ' + escHtml(d.tel) : '');
+  $('sc-options').innerHTML = '';
+  $('sc-err').textContent = '';
+  $('sc-go').disabled = true;
+  m.classList.add('open');
+  scChargerOptions();
+}
+async function scChargerOptions() {
+  var poids = parseFloat(String($('sc-poids').value).replace(',', '.'));
+  $('sc-err').textContent = '';
+  $('sc-go').disabled = true;
+  if (!(poids > 0 && poids <= 30)) { $('sc-err').textContent = 'Poids invalide (entre 0,1 et 30 kg).'; return; }
+  $('sc-options').innerHTML = '<div class="rep-vide" style="padding:14px">Chargement des tarifs…</div>';
   try {
     var o = await livraisonApi({ action: 'options', poids: poids });
-    if (!o.options || !o.options.length) { alert('Aucune option d\'expédition active dans Sendcloud pour ce poids. Activez un transporteur dans Sendcloud.'); return; }
-    var liste = o.options.slice(0, 15);
-    var choix = prompt('Option d\'expédition (numéro) :\n' + liste.map(function(x, i) {
-      return (i + 1) + '. ' + x.nom + (x.prix != null ? ' — ' + fmt(x.prix) + ' HT' : '');
-    }).join('\n'), '1');
-    if (choix === null) return;
-    var opt = liste[parseInt(choix, 10) - 1];
-    if (!opt) { alert('Choix invalide.'); return; }
-    var r = d.reparation || {};
-    var dest = r.retour ? r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville : 'adresse du compte client';
-    if (!confirm('Créer l\'étiquette ' + opt.nom + ' (' + poids + ' kg) pour ' + dest + ' ?\nElle sera facturée par Sendcloud.')) return;
-    var e = await livraisonApi({ action: 'etiquette', ref: ref, code: opt.code, contrat: opt.contrat, poids: poids });
-    r.colis = e.colis; r.suiviColis = e.suivi;
+    _scOptions = (o.options || []).slice(0, 20);
+    if (!_scOptions.length) { $('sc-options').innerHTML = ''; $('sc-err').textContent = 'Aucune option d\'expédition active dans Sendcloud pour ce poids : activez un transporteur dans Sendcloud.'; return; }
+    $('sc-options').innerHTML = _scOptions.map(function(x, i) {
+      return '<label class="sc-opt"><input type="radio" name="sc-opt" value="' + i + '"' + (i === 0 ? ' checked' : '') + '/>'
+        + '<span><b>' + escHtml(x.nom) + '</b><small>' + escHtml(x.transporteur || '') + '</small></span>'
+        + '<em>' + (x.prix != null ? fmt(x.prix) + ' HT' : '—') + '</em></label>';
+    }).join('');
+    $('sc-go').disabled = false;
+  } catch (err) { $('sc-options').innerHTML = ''; $('sc-err').textContent = 'Sendcloud : ' + err.message; }
+}
+async function scCreer() {
+  var sel = document.querySelector('input[name="sc-opt"]:checked');
+  var opt = sel && _scOptions[+sel.value];
+  var poids = parseFloat(String($('sc-poids').value).replace(',', '.'));
+  var d = trouverDemande(_scRef);
+  if (!opt || !d) return;
+  $('sc-go').disabled = true;
+  $('sc-go').textContent = 'Création…';
+  $('sc-err').textContent = '';
+  try {
+    var e = await livraisonApi({ action: 'etiquette', ref: _scRef, code: opt.code, contrat: opt.contrat, poids: poids });
+    d.reparation.colis = e.colis; d.reparation.suiviColis = e.suivi;
+    $('sc-modal').classList.remove('open');
     paintDemandes();
     if (e.pdf) ouvrirPdfBase64(e.pdf, (d.dossier || 'etiquette') + '.pdf');
     else alert('Étiquette créée (suivi ' + (e.suivi || '—') + '), mais le PDF n\'est pas encore prêt : utilisez « 🖨️ Étiquette » dans un instant.');
-  } catch (err) { alert('Sendcloud : ' + err.message); }
+  } catch (err) { $('sc-err').textContent = 'Sendcloud : ' + err.message; $('sc-go').disabled = false; }
+  $('sc-go').textContent = 'Créer l\'étiquette';
 }
 async function etiquetteSendcloudPdf(ref) {
   var d = trouverDemande(ref);
   try { var j = await livraisonApi({ action: 'pdf', ref: ref }); ouvrirPdfBase64(j.pdf, ((d && d.dossier) || 'etiquette') + '.pdf'); }
   catch (err) { alert('Sendcloud : ' + err.message); }
+}
+
+// ── Onglet Boutique : commandes /boutique (leads source 'boutique'), stock, expéditions ──
+var _btqFilter = 'actifs';
+var _btqStockCharge = false;
+function setBtqFilter(f) { _btqFilter = f; paintBoutique(); }
+function btqDansFiltre(d, f) {
+  if (f === 'tous') return true;
+  var g = repGroupe(d);
+  if (f === 'abandon') return g === 'abandon';
+  if (g === 'abandon') return false;
+  if (f === 'actifs') return g !== 'termines';
+  return g === f;
+}
+function paintBoutique() {
+  var el = $('btq-body');
+  if (!el) return;
+  var cmds = (_demandes || []).filter(estBoutique);
+  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon'].forEach(function(f) {
+    var c = $('bcount-' + f);
+    if (c) c.textContent = cmds.filter(function(d){ return btqDansFiltre(d, f); }).length;
+  });
+  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'stock'].forEach(function(f) {
+    var b = $('bchip-' + f);
+    if (b) b.classList.toggle('active', f === _btqFilter);
+  });
+  if (!_btqStock && db && !_btqStockCharge) {
+    _btqStockCharge = true;
+    db.collection('config').doc('boutique').get().then(function(x) { _btqStock = (x.exists && x.data().stock) || {}; paintBoutique(); }, function() { _btqStockCharge = false; });
+  }
+  var epuises = _btqStock ? Object.keys(_btqStock).filter(function(k){ return _btqStock[k] === 0; }).length : 0;
+  if ($('bcount-stock')) $('bcount-stock').textContent = epuises ? epuises + ' épuisé' + (epuises > 1 ? 's' : '') : '';
+
+  // Indicateurs : encaissé ce mois, commandes en cours, clonages à facturer
+  var now = new Date(), mois = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  var payeesMois = cmds.filter(function(d){ var b = btqInfo(d); return b.paiement && String(b.payeLe || '').slice(0, 7) === mois; });
+  var caMois = payeesMois.reduce(function(t, d){ return t + (Number(btqInfo(d).paiement.montant) || 0); }, 0);
+  var enCours = cmds.filter(function(d){ return btqDansFiltre(d, 'actifs'); }).length;
+  var aFacturer = cmds.filter(function(d){ return btqInfo(d).option === 'clonage' && repEtape(d) === 'prete'; }).length;
+  if ($('btq-kpis')) $('btq-kpis').innerHTML =
+      '<div class="btq-kpi"><b>' + fmt(caMois) + '</b><span>encaissé ce mois (' + payeesMois.length + ' commande' + (payeesMois.length > 1 ? 's' : '') + ')</span></div>'
+    + '<div class="btq-kpi"><b>' + enCours + '</b><span>commande' + (enCours > 1 ? 's' : '') + ' en cours</span></div>'
+    + '<div class="btq-kpi' + (aFacturer ? ' warn' : '') + '"><b>' + aFacturer + '</b><span>clonage' + (aFacturer > 1 ? 's' : '') + ' prêt' + (aFacturer > 1 ? 's' : '') + ' à facturer</span></div>'
+    + '<div class="btq-kpi' + (epuises ? ' warn' : '') + '"><b>' + (_btqStock ? epuises : '…') + '</b><span>référence' + (epuises > 1 ? 's' : '') + ' épuisée' + (epuises > 1 ? 's' : '') + '</span></div>';
+
+  var stock = _btqFilter === 'stock';
+  if ($('btq-search-row')) $('btq-search-row').hidden = stock;
+  el.hidden = stock;
+  paintStockBoutique();
+  if (stock) return;
+  if (_demandesEtat === 'attente' && !cmds.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
+  var q = ($('btq-search') && $('btq-search').value || '').trim().toLowerCase();
+  var liste = cmds.filter(function(d){ return btqDansFiltre(d, q ? 'tous' : _btqFilter); });
+  if (q) liste = liste.filter(function(d) {
+    var r = d.reparation || {};
+    return [d.dossier, d.nom, d.email, d.tel, r.boitierNom, r.ref, r.vin, d.marque, d.modele, r.societe, r.suiviColis, btqInfo(d).produitNom]
+      .join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  if (!liste.length) {
+    el.innerHTML = '<div class="rep-vide">' + (q ? 'Aucune commande ne correspond à « ' + escHtml(q) + ' ».'
+      : _btqFilter === 'abandon' ? 'Aucun paiement abandonné.' : cmds.length ? 'Aucune commande ici. 👌' : 'Pas encore de commande sur la boutique.') + '</div>';
+    return;
+  }
+  el.innerHTML = (_btqFilter === 'abandon' ? '<p class="btq-note" style="margin:0 0 10px">Commandes dont le paiement n\'a pas abouti : rien n\'a été encaissé ni facturé, le stock n\'a pas bougé. Vous pouvez relancer le client ou passer la commande en « Annulée ».</p>' : '')
+    + liste.map(ligneReparation).join('');
+  if (_demandeFocus && ongletCourant() === 'boutique') {
+    var l = el.querySelector('[data-ref="' + _demandeFocus.replace(/"/g, '') + '"]');
+    _demandeFocus = null;
+    if (l) { l.classList.add('dem-focus'); try { l.scrollIntoView({ block: 'center' }); } catch(e) {} setTimeout(function(){ l.classList.remove('dem-focus'); }, 2400); }
+  }
 }
 
 // ── Stock de la boutique (config/boutique.stock, lu par la fonction `reparation`) ──
@@ -7715,20 +7837,32 @@ var _btqStock = null;
 function paintStockBoutique() {
   var el = $('btq-stock');
   if (!el) return;
-  el.hidden = _repFilter !== 'boutique' || !window.BOUTIQUE;
+  el.hidden = _btqFilter !== 'stock' || !window.BOUTIQUE;
   if (el.hidden) return;
   if (!_btqStock) {
     el.innerHTML = '<div class="rep-vide">Chargement du stock…</div>';
-    if (db) db.collection('config').doc('boutique').get().then(function(s) { _btqStock = (s.exists && s.data().stock) || {}; paintStockBoutique(); },
+    if (db) db.collection('config').doc('boutique').get().then(function(s) { _btqStock = (s.exists && s.data().stock) || {}; paintBoutique(); },
       function(e) { el.innerHTML = '<div class="rep-vide">Stock illisible : ' + escHtml(e.message) + '</div>'; });
     return;
   }
-  el.innerHTML = '<details class="btq-stock" open><summary>📦 Stock de la boutique (vide = non suivi, 0 = épuisé)</summary><div class="btq-grille">'
-    + window.BOUTIQUE.PRODUITS.map(function(p) {
+  el.innerHTML = '<p class="btq-note" style="margin:0 0 10px">Case vide = quantité non suivie (toujours commandable). 0 = épuisé : la fiche affiche « Épuisé » et la commande est refusée. Chaque commande payée retire 1 automatiquement.</p>'
+    + '<div class="btq-stock-liste">' + window.BOUTIQUE.PRODUITS.map(function(p) {
       var q = _btqStock[p.slug];
-      return '<label><span>' + escHtml(p.marque + ' ' + p.famille) + '<small>' + fmt(p.prixVierge) + ' / ' + fmt(p.prixEtat) + '</small></span>'
-        + '<input type="number" min="0" step="1" inputmode="numeric" value="' + (q == null ? '' : escHtml(q)) + '" onchange="majStockBoutique(\'' + p.slug + '\', this.value)"/></label>';
-    }).join('') + '</div><p class="btq-note"><a href="/boutique" target="_blank" rel="noopener">Voir la boutique ↗</a></p></details>';
+      var etat = q == null ? 'non suivi' : q === 0 ? 'épuisé' : q + ' en stock';
+      return '<div class="btq-st' + (q === 0 ? ' is-out' : '') + '">'
+        + '<img src="' + escHtml(p.image) + '-600.webp" alt="" loading="lazy" width="56" height="56"/>'
+        + '<div class="btq-st-nom"><b>' + escHtml(p.marque + ' ' + p.famille) + '</b><small>Dans l\'état ' + fmt(p.prixEtat) + ' · vierge ' + fmt(p.prixVierge) + ' · <a href="/boutique/' + escHtml(p.slug) + '" target="_blank" rel="noopener">fiche ↗</a></small><small class="btq-st-etat">' + etat + '</small></div>'
+        + '<div class="btq-st-qte">'
+          + '<button type="button" class="btn-s btn-sm" aria-label="Retirer 1" onclick="stockBoutiquePas(\'' + p.slug + '\', -1)">−</button>'
+          + '<input type="number" min="0" step="1" inputmode="numeric" placeholder="—" aria-label="Stock ' + escHtml(p.famille) + '" value="' + (q == null ? '' : escHtml(q)) + '" onchange="majStockBoutique(\'' + p.slug + '\', this.value)"/>'
+          + '<button type="button" class="btn-s btn-sm" aria-label="Ajouter 1" onclick="stockBoutiquePas(\'' + p.slug + '\', 1)">+</button>'
+        + '</div></div>';
+    }).join('') + '</div>';
+  return;
+}
+function stockBoutiquePas(slug, delta) {
+  var q = _btqStock && _btqStock[slug];
+  majStockBoutique(slug, Math.max(0, (q == null ? 0 : q) + delta));
 }
 function majStockBoutique(slug, val) {
   if (!db) return;
@@ -7737,7 +7871,7 @@ function majStockBoutique(slug, val) {
   maj['stock.' + slug] = v === '' ? firebase.firestore.FieldValue.delete() : Math.max(0, parseInt(v, 10) || 0);
   db.collection('config').doc('boutique').set({ stock: {} }, { merge: true })
     .then(function() { return db.collection('config').doc('boutique').update(maj); })
-    .then(function() { if (v === '') delete _btqStock[slug]; else _btqStock[slug] = maj['stock.' + slug]; paintStockBoutique(); })
+    .then(function() { if (v === '') delete _btqStock[slug]; else _btqStock[slug] = maj['stock.' + slug]; paintBoutique(); })
     .catch(function(e) { alert('Stock non enregistré : ' + e.message); });
 }
 
@@ -7761,11 +7895,14 @@ function ligneComptePro(d) {
 function toggleReparation(ref) {
   _repOuvert = _repOuvert === ref ? null : ref;
   paintReparations();
+  paintBoutique();
 }
 
 function todayOuvrirReparation(ref) {
   _demandeFocus = ref;
   _repOuvert = ref;
+  var dd = trouverDemande(ref);
+  if (dd && estBoutique(dd)) { _btqFilter = 'tous'; showTab('boutique'); return; }
   _repFilter = 'tous';
   showTab('reparations');
 }
