@@ -73,7 +73,7 @@ const SITE_MAP = [
     ] },
   // Réparation : un lien par catégorie du hub (#cat-<clé> de reparation-data.js),
   // jamais un lien par boîtier.
-  { id: 'reparation', label: 'Réparation', hubLabel: 'Tous les boîtiers réparés', href: '/reparation', match: ['/reparation'],
+  { id: 'reparation', label: 'Réparation', hubLabel: 'Tous les boîtiers réparés', href: '/reparation', match: ['/reparation', '/boutique'],
     groups: [
       { label: 'Par type de boîtier', items: [
         { label: 'Compteurs & cockpits', href: '/reparation#cat-compteur' },
@@ -90,6 +90,7 @@ const SITE_MAP = [
       ] },
       { label: 'Votre réparation', items: [
         { label: 'Confier un boîtier', href: '/reparation/demande' },
+        { label: 'Calculateurs d\'occasion', href: '/boutique', badge: 'new' },
         { label: 'Mon espace client', href: '/reparation/compte' },
         { label: 'Compte professionnel', href: '/reparation/pro' },
       ] },
@@ -119,7 +120,7 @@ const SITE_MAP = [
 const FOOTER_COLS = [
   { title: 'Reprogrammation', from: 'reprogrammation' },
   { title: 'Diagnostic', from: 'diagnostic', group: 'Diagnostic', extra: [{ label: 'Activation CarPlay', href: '/activation/carplay' }],
-    sub: { title: 'Réparation', from: 'reparation', group: 'Votre réparation', extra: [{ label: 'Tous les boîtiers réparés', href: '/reparation' }] } },
+    sub: { title: 'Réparation', from: 'reparation', group: 'Votre réparation', extra: [{ label: 'Tous les boîtiers réparés', href: '/reparation' }, { label: 'Calculateurs d\'occasion', href: '/boutique' }] } },
   { title: 'Atelier', links: [
     { label: 'Biarritz · Pays Basque', href: '/rdv' },
     { label: 'Sur rendez-vous, lun.–sam.', href: '/rdv' },
@@ -137,6 +138,7 @@ const FOOTER_COLS = [
 ];
 const LEGAL_LINKS = [
   { label: 'Mentions légales', href: '/mentions-legales' },
+  { label: 'CGV boutique', href: '/conditions-generales-de-vente' },
   { label: 'Confidentialité', href: '/politique-confidentialite' },
   { label: 'Plan du site', href: '/sitemap-visuel' },
 ];

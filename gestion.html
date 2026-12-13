@@ -21,9 +21,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <!-- Catalogue des codages/options par véhicule (onglet "Options codage") -->
 <script src="codages-data.js?v=20260824"></script>
+<script src="/boutique-data.js?v=202612132"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=202612112"/>
+<link rel="stylesheet" href="/gestion.css?v=20261213"/>
 </head>
 <body>
 
@@ -848,7 +849,7 @@
     <!-- ══ RÉPARATIONS (dossiers « Confier un boîtier ») ══ -->
     <div class="tc" id="t-reparations">
       <div class="sh">
-        <div class="sh-title">Réparations de boîtiers</div>
+        <div class="sh-title">Réparations &amp; commandes boutique</div>
         <div class="sh-actions" style="display:flex;gap:8px">
           <button class="btn-s" onclick="renderDemandes()">↻ Rafraîchir</button>
         </div>
@@ -862,8 +863,10 @@
         <button class="filter-chip" id="rchip-termines" onclick="setRepFilter('termines')">✅ Terminés <span class="filter-count" id="rcount-termines"></span></button>
         <button class="filter-chip" id="rchip-tous" onclick="setRepFilter('tous')">Tous <span class="filter-count" id="rcount-tous"></span></button>
         <button class="filter-chip" id="rchip-comptes" onclick="setRepFilter('comptes')">🏢 Comptes pro <span class="filter-count" id="rcount-comptes"></span></button>
+        <button class="filter-chip" id="rchip-boutique" onclick="setRepFilter('boutique')">🛒 Boutique <span class="filter-count" id="rcount-boutique"></span></button>
       </div>
-      <div class="fr"><input id="rep-search" type="search" placeholder="Rechercher : n° de dossier, client, boîtier, référence, VIN…" autocomplete="off" oninput="paintReparations()"/></div>
+      <div id="btq-stock" hidden></div>
+      <div class="fr"><input id="rep-search" type="search" placeholder="Rechercher : n° de dossier ou de commande, client, boîtier, référence, VIN…" autocomplete="off" oninput="paintReparations()"/></div>
 
       <div id="rep-body"></div>
     </div>
@@ -1581,7 +1584,7 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=202612112"></script>
+<script src="/gestion.js?v=202612131"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {
