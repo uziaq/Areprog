@@ -515,7 +515,7 @@ async function commande(s, body, event) {
   const v = body.vehicule || {};
   const compte = s.c;
   const p = BTQ.trouver(texte(body.produit, 80));
-  const option = body.option === 'vierge' ? 'vierge' : body.option === 'clonage' ? 'clonage' : '';
+  const option = ['vierge', 'etat', 'clonage'].indexOf(body.option) >= 0 ? body.option : '';
   const livraison = body.livraison === 'retrait' ? 'retrait' : 'envoi';
   if (!p || !option) return { status: 400, body: { error: 'Calculateur ou option inconnus' } };
   if (!texte(v.marque, 60) || !texte(v.modele, 80)) return { status: 400, body: { error: 'Marque et modèle du véhicule requis' } };

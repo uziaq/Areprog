@@ -82,7 +82,7 @@ async function stripe(chemin, params) {
 // Lignes de facture (prix HT) d'une commande, depuis les montants TTC figés à la commande.
 function lignesFacture(b) {
   const lignes = [{
-    label: `${b.produitNom} d'occasion — ${b.option === 'clonage' ? 'dans l\'état (pour clonage)' : 'vierge, immo off'}`,
+    label: `${b.produitNom} d'occasion — ${b.option === 'clonage' ? 'dans l\'état (pour clonage)' : b.option === 'etat' ? 'dans l\'état' : 'vierge, immo off'}`,
     qte: 1, pu: BTQ.ht(b.prix.calculateur), desc: [b.dossier, b.ref && `réf. d'origine ${b.ref}`].filter(Boolean).join(' · '),
   }];
   if (b.prix.livraison > 0) lignes.push({ label: 'Envoi suivi', qte: 1, pu: BTQ.ht(b.prix.livraison), desc: '' });

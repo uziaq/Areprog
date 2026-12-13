@@ -38,10 +38,12 @@
   };
 
   var OPTIONS = {
+    etat: { nom: 'Dans l\'état', court: 'Dans l\'état',
+      desc: 'Calculateur d\'occasion tel que démonté, avec les données de son véhicule d\'origine. Il est à adapter à votre véhicule (clonage ou programmation) par votre garagiste, ou ajoutez notre clonage.' },
     vierge: { nom: 'Vierge, immo off', court: 'Vierge immo off',
       desc: 'Calculateur réinitialisé (vierge), antidémarrage désactivé (immo off) : pas d\'apprentissage de clé. Il reste à charger le logiciel et le codage de votre véhicule, par votre garagiste ou par nous.',
       avertissement: 'L\'antidémarrage n\'est plus actif : renseignez-vous auprès de votre assureur.' },
-    clonage: { nom: 'Dans l\'état + clonage', court: 'Avec clonage',
+    clonage: { nom: 'Dans l\'état + clonage AREPROG', court: 'Avec clonage',
       desc: 'Calculateur d\'occasion dans l\'état, sur lequel nous recopions les données de votre calculateur d\'origine : il se monte sans codage ni passage chez le concessionnaire. Le clonage demande la même référence matérielle (même n° fabricant) : nous la vérifions avec votre étiquette avant l\'envoi.' },
   };
 
@@ -190,7 +192,7 @@
   // Montants d'une commande : `maintenant` est payé à la commande, `plusTard`
   // (clonage) juste avant le renvoi. livraison : 'envoi' | 'retrait'.
   function prix(p, option, livraison) {
-    var calc = option === 'clonage' ? p.prixEtat : p.prixVierge;
+    var calc = option === 'vierge' ? p.prixVierge : p.prixEtat;
     var port = livraison === 'retrait' ? 0 : CONFIG.LIVRAISON_TTC;
     var plusTard = option === 'clonage' ? CONFIG.CLONAGE_TTC : 0;
     return { calculateur: calc, livraison: port, maintenant: arrondi(calc + port), plusTard: plusTard, total: arrondi(calc + port + plusTard) };

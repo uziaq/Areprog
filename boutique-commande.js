@@ -17,7 +17,7 @@
     return '<option value="' + p.slug + '">' + esc(p.marque + ' ' + p.famille + ' · ' + p.moteurs) + '</option>';
   }).join('');
   if (B.trouver(params.get('p'))) sel.value = params.get('p');
-  if (params.get('o') === 'vierge') document.querySelector('input[name="option"][value="vierge"]').checked = true;
+  if (params.get('o') === 'vierge' || params.get('o') === 'etat') document.querySelector('input[name="option"][value="' + params.get('o') + '"]').checked = true;
   if (params.get('paiement') === 'abandon') $('bt-annule').hidden = false;
 
   function produit() { return B.trouver(sel.value); }
@@ -27,6 +27,7 @@
   function options() {
     var p = produit();
     $('o-clonage').textContent = eur(p.prixEtat) + ' TTC + clonage ' + eur(B.CONFIG.CLONAGE_TTC) + ' payé avant le renvoi. Vous nous envoyez votre calculateur d\'origine.';
+    $('o-etat').textContent = eur(p.prixEtat) + ' TTC. Sans clonage : à adapter à votre véhicule par votre garagiste.';
     $('o-vierge').textContent = eur(p.prixVierge) + ' TTC. Immo off, à programmer avec le logiciel de votre véhicule.';
     $('ref-req').hidden = option() !== 'clonage';
   }
@@ -96,7 +97,7 @@
     $('adr-bloc').hidden = l !== 'envoi';
     $('t-nom').textContent = B.nom(p);
     $('t-opt').textContent = B.OPTIONS[o].nom;
-    $('t-lignes').innerHTML = '<tr><td>Calculateur ' + (o === 'clonage' ? 'dans l\'état' : 'vierge immo off') + '</td><td>' + eur(m.calculateur) + '</td></tr>'
+    $('t-lignes').innerHTML = '<tr><td>Calculateur ' + (o === 'vierge' ? 'vierge immo off' : 'dans l\'état') + '</td><td>' + eur(m.calculateur) + '</td></tr>'
       + '<tr><td>' + (l === 'envoi' ? 'Envoi suivi' : 'Retrait à l\'atelier') + '</td><td>' + (m.livraison ? eur(m.livraison) : 'offert') + '</td></tr>'
       + (m.plusTard ? '<tr class="later"><td>Clonage, payé avant le renvoi</td><td>' + eur(m.plusTard) + '</td></tr>' : '');
     $('t-maintenant').innerHTML = '<span>À payer maintenant</span><b>' + eur(m.maintenant) + ' TTC</b>';

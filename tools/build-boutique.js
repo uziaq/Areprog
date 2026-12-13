@@ -23,8 +23,8 @@ const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
   rep: '202612111',
-  css: '202612131',
-  data: '202612131',
+  css: '202612132',
+  data: '202612132',
   compte: '20261209',
   vsel: '20261211',
   nav: '20261213',
@@ -149,6 +149,11 @@ function etapes(option) {
     ['Votre calculateur', 'Vous nous envoyez votre calculateur d\'origine en envoi suivi, ou vous le déposez à l\'atelier de Biarritz.'],
     ['Le clonage', `Nous recopions ses données sur le calculateur d'occasion et contrôlons le résultat. La facture du clonage (${euro(CONFIG.CLONAGE_TTC)} TTC) apparaît dans votre espace.`],
     ['Le retour', 'Une fois le clonage réglé par carte, les deux calculateurs repartent ensemble en envoi suivi.'],
+  ] : option === 'etat' ? [
+    ['La commande', 'Vous choisissez « dans l\'état », vous payez en ligne le calculateur, l\'envoi suivi est offert.'],
+    ['La vérification', 'Nous contrôlons la compatibilité avec les références de votre calculateur d\'origine et préparons la pièce.'],
+    ['L\'expédition', `${CONFIG.DELAI_VIERGE}, en envoi suivi, ou retrait à l'atelier de Biarritz.`],
+    ['L\'adaptation', 'Votre garagiste adapte le calculateur à votre véhicule (clonage ou programmation), ou confiez-nous ce travail à l\'atelier.'],
   ] : [
     ['La commande', 'Vous choisissez « vierge immo off », vous payez en ligne le calculateur, l\'envoi suivi est offert.'],
     ['La vérification', 'Nous contrôlons la compatibilité avec les références de votre calculateur d\'origine et préparons la pièce.'],
@@ -179,7 +184,7 @@ function fiche(p) {
   const schemas = [
     { '@context': 'https://schema.org', '@type': 'Product', name: `Calculateur moteur ${n} d'occasion`, brand: { '@type': 'Brand', name: p.marque },
       model: p.famille, category: 'Calculateur moteur automobile', image: [SITE + p.image + '.jpg'], description,
-      offers: [offre(p.prixVierge, OPTIONS.vierge.nom), offre(p.prixEtat, `Dans l'état (clonage ${CONFIG.CLONAGE_TTC} € en plus)`)],
+      offers: [offre(p.prixEtat, OPTIONS.etat.nom), offre(p.prixVierge, OPTIONS.vierge.nom)],
       additionalProperty: [{ '@type': 'PropertyValue', name: 'Moteurs', value: p.moteurs }, { '@type': 'PropertyValue', name: 'Véhicules', value: p.modeles.join(', ') }] },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Accueil', item: SITE + '/' },
@@ -217,6 +222,12 @@ function fiche(p) {
           <p class="bt-dispo" data-dispo-texte hidden></p>
 
           <div class="bt-options" role="list">
+            <a class="bt-option" role="listitem" href="${commande('etat')}" data-dispo-lien>
+              <b>${esc(OPTIONS.etat.nom)}</b>
+              <span class="bt-option-prix">${euro(p.prixEtat)} <small>TTC</small></span>
+              <span class="bt-option-desc">${esc(OPTIONS.etat.desc)}</span>
+              <span class="bt-option-go">Commander dans l'état →</span>
+            </a>
             <a class="bt-option" role="listitem" href="${commande('clonage')}" data-dispo-lien>
               <span class="bt-option-tag">Le plus simple</span>
               <b>${esc(OPTIONS.clonage.nom)}</b>
@@ -256,6 +267,13 @@ function fiche(p) {
         <p class="rep-lead">Total ${euro(pc.total)} TTC avec l'envoi suivi : ${euro(pc.maintenant)} à la commande, ${euro(pc.plusTard)} avant le renvoi.</p>
 ${etapes('clonage')}
         <div style="margin-top:1.6rem"><a href="${commande('clonage')}" class="btn btn-primary" data-dispo-lien>Commander avec clonage</a></div>
+      </section>
+
+      <section class="rep-section">
+        <div class="section-tag">Dans l'état</div>
+        <h2 class="section-title">Dans l'état<br><em>sans clonage</em></h2>
+${etapes('etat')}
+        <div style="margin-top:1.6rem"><a href="${commande('etat')}" class="btn btn-blue-outline" data-dispo-lien>Commander dans l'état</a></div>
       </section>
 
       <section class="rep-section">
@@ -438,6 +456,7 @@ function commande() {
               <select id="f-produit" class="rc-input"></select>
             </div>
             <div class="rd-tuiles" id="f-options">
+              <label class="rd-tuile"><input type="radio" name="option" value="etat"/><span><b>${esc(OPTIONS.etat.nom)}</b><small id="o-etat"></small></span></label>
               <label class="rd-tuile"><input type="radio" name="option" value="clonage" checked/><span><b>${esc(OPTIONS.clonage.nom)}</b><small id="o-clonage"></small></span></label>
               <label class="rd-tuile"><input type="radio" name="option" value="vierge"/><span><b>${esc(OPTIONS.vierge.nom)}</b><small id="o-vierge"></small></span></label>
             </div>
