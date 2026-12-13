@@ -31,7 +31,7 @@
   var CONFIG = {
     TVA: 0.20,
     CLONAGE_TTC: 50,          // clonage, en plus du calculateur dans l'état, payé avant le renvoi
-    LIVRAISON_TTC: 12,        // envoi suivi en France métropolitaine (à confirmer)
+    LIVRAISON_TTC: 0,         // envoi suivi offert en France métropolitaine (Arthur, 2026-12-13)
     GARANTIE_MOIS: 3,         // garantie sur le calculateur vendu (à confirmer)
     DELAI_VIERGE: 'Expédition sous 48 h ouvrées après paiement',
     DELAI_CLONAGE: 'Clonage sous 24 à 48 h ouvrées après réception de votre calculateur d\'origine',

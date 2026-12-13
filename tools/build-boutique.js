@@ -126,7 +126,7 @@ function faqGenerale() {
   return [
     { q: 'Vierge immo off ou dans l\'état avec clonage : que choisir ?', a: `Avec le clonage, nous recopions les données de votre calculateur d'origine (logiciel, immobilisation, codage) sur le calculateur d'occasion : il se monte et démarre sans passage chez le concessionnaire. Il faut nous envoyer votre calculateur d'origine. Le calculateur vierge immo off est réinitialisé, antidémarrage désactivé (pas d'apprentissage de clé) ; il reste à charger le logiciel et le codage de votre véhicule, par votre garagiste ou par nous. À choisir si votre calculateur d'origine est illisible ou perdu. L'antidémarrage n'étant plus actif, renseignez-vous auprès de votre assureur.` },
     { q: 'Comment être sûr que le calculateur est compatible ?', a: 'Relevez sur l\'étiquette de votre calculateur d\'origine le numéro du fabricant (Bosch 0 281… en diesel, 0 261… en essence ; Continental A2C… ; Delphi 28…) et le numéro constructeur, et indiquez-les à la commande avec le VIN. Une même famille existe en plusieurs références, et le clonage demande la même référence matérielle : nous vérifions la compatibilité avant expédition et vous remboursons intégralement si nous ne pouvons pas fournir la bonne pièce.' },
-    { q: 'Quand est payé le clonage ?', a: `Le calculateur et le port sont payés à la commande. Le clonage (${euro(CONFIG.CLONAGE_TTC)} TTC) est payé seulement une fois le clone prêt, juste avant le renvoi : la facture apparaît dans votre espace client avec un bouton de paiement par carte.` },
+    { q: 'Quand est payé le clonage ?', a: `Le calculateur est payé à la commande (envoi suivi offert). Le clonage (${euro(CONFIG.CLONAGE_TTC)} TTC) est payé seulement une fois le clone prêt, juste avant le renvoi : la facture apparaît dans votre espace client avec un bouton de paiement par carte.` },
     { q: 'Comment suivre ma commande ?', a: 'Chaque commande a un numéro BTQ-… et s\'affiche dans votre espace client, étape par étape : paiement, préparation ou réception de votre calculateur d\'origine, clonage, expédition avec le numéro de suivi.' },
     { q: 'Les photos correspondent-elles à la pièce livrée ?', a: 'Les visuels présentent la famille de calculateur, ils ne sont pas contractuels : la pièce livrée est un calculateur d\'occasion de la même famille, contrôlé à l\'atelier, dont les références exactes vous sont confirmées avant l\'envoi.' },
     { q: 'Le calculateur est-il garanti ?', a: `Oui. Pour les particuliers, la garantie légale de conformité s'applique pendant 2 ans (défaut présumé exister à la livraison pendant 12 mois pour une pièce d'occasion), ainsi que la garantie des vices cachés.${CONFIG.GARANTIE_MOIS ? ` S'y ajoute notre garantie commerciale de ${CONFIG.GARANTIE_MOIS} mois.` : ''} Hors dommages extérieurs (eau, choc, surtension, ouverture du boîtier) et erreur de montage ou de programmation.` },
@@ -145,12 +145,12 @@ const faqSchema = (items) => ({ '@context': 'https://schema.org', '@type': 'FAQP
 
 function etapes(option) {
   const e = option === 'clonage' ? [
-    ['La commande', `Vous choisissez « dans l'état + clonage », vous payez le calculateur et le port. Vous recevez votre n° de commande et la fiche à joindre au colis.`],
+    ['La commande', `Vous choisissez « dans l'état + clonage », vous payez le calculateur (envoi offert). Vous recevez votre n° de commande et la fiche à joindre au colis.`],
     ['Votre calculateur', 'Vous nous envoyez votre calculateur d\'origine en envoi suivi, ou vous le déposez à l\'atelier de Biarritz.'],
     ['Le clonage', `Nous recopions ses données sur le calculateur d'occasion et contrôlons le résultat. La facture du clonage (${euro(CONFIG.CLONAGE_TTC)} TTC) apparaît dans votre espace.`],
     ['Le retour', 'Une fois le clonage réglé par carte, les deux calculateurs repartent ensemble en envoi suivi.'],
   ] : [
-    ['La commande', 'Vous choisissez « vierge immo off », vous payez en ligne le calculateur et le port.'],
+    ['La commande', 'Vous choisissez « vierge immo off », vous payez en ligne le calculateur, l\'envoi suivi est offert.'],
     ['La vérification', 'Nous contrôlons la compatibilité avec les références de votre calculateur d\'origine et préparons la pièce.'],
     ['L\'expédition', `${CONFIG.DELAI_VIERGE}, en envoi suivi, ou retrait à l'atelier de Biarritz.`],
     ['La programmation', 'Votre garagiste charge le logiciel de votre véhicule, ou confiez-nous la programmation à l\'atelier.'],
@@ -231,7 +231,7 @@ function fiche(p) {
               <span class="bt-option-go">Commander vierge →</span>
             </a>
           </div>
-          <p class="bt-port">Envoi suivi ${euro(CONFIG.LIVRAISON_TTC)} TTC, ou retrait gratuit à l'atelier de Biarritz. Paiement par carte sécurisé (Stripe). Rétractation 14 jours pour les particuliers (calculateur non cloné). Garantie légale de conformité 2 ans${CONFIG.GARANTIE_MOIS ? ` + garantie commerciale ${CONFIG.GARANTIE_MOIS} mois` : ''}, voir les <a href="/conditions-generales-de-vente">CGV</a>.</p>
+          <p class="bt-port">${CONFIG.LIVRAISON_TTC ? `Envoi suivi ${euro(CONFIG.LIVRAISON_TTC)} TTC` : '<strong>Envoi suivi offert</strong> en France métropolitaine'}, ou retrait gratuit à l'atelier de Biarritz. Paiement par carte sécurisé (Stripe). Rétractation 14 jours pour les particuliers (calculateur non cloné). Garantie légale de conformité 2 ans${CONFIG.GARANTIE_MOIS ? ` + garantie commerciale ${CONFIG.GARANTIE_MOIS} mois` : ''}, voir les <a href="/conditions-generales-de-vente">CGV</a>.</p>
         </div>
       </div>
     </div>
@@ -464,7 +464,7 @@ function commande() {
           <section class="rd-bloc" aria-labelledby="t-livr">
             <h2 id="t-livr"><span class="rd-num">3</span>Livraison</h2>
             <div class="rd-tuiles">
-              <label class="rd-tuile"><input type="radio" name="livraison" value="envoi" checked/><span><b>Envoi suivi</b><small>${euro(CONFIG.LIVRAISON_TTC)} TTC, à l'adresse de votre espace client (ou une autre).</small></span></label>
+              <label class="rd-tuile"><input type="radio" name="livraison" value="envoi" checked/><span><b>Envoi suivi</b><small>${CONFIG.LIVRAISON_TTC ? euro(CONFIG.LIVRAISON_TTC) + ' TTC' : 'Offert'}, à l'adresse de votre espace client (ou une autre).</small></span></label>
               <label class="rd-tuile"><input type="radio" name="livraison" value="retrait"/><span><b>Retrait à Biarritz</b><small>Gratuit, à l'atelier, sur rendez-vous.</small></span></label>
             </div>
             <div id="adr-bloc">
