@@ -7316,7 +7316,8 @@ var SOURCE_LABEL = {
   simulateur: { txt: '📊 Simulateur', col: 'var(--orange)' },
   deblocage:  { txt: '🔓 Déblocage calculateur', col: 'var(--green)' },
   reparation: { txt: '🛠️ Réparation boîtier', col: 'var(--green)' },
-  'compte-pro': { txt: '🏢 Nouveau compte pro', col: 'var(--orange)' }
+  'compte-pro': { txt: '🏢 Nouveau compte pro', col: 'var(--orange)' },
+  boutique:   { txt: '🛒 Commande boutique', col: 'var(--blue)' }
 };
 
 // Étapes d'une réparation de boîtier, vues par le client dans son espace
@@ -7328,13 +7329,27 @@ var REP_ETAPES = [
   ['prete', 'Réparée, attente règlement'], ['expediee', 'Expédiée'], ['annulee', 'Dossier clos']
 ];
 
+// Étapes d'une commande de la boutique (/boutique), selon l'option — mêmes clés
+// que ETAPES dans netlify/function/_lib/boutique.js.
+var REP_ETAPES_BTQ = {
+  vierge: [['attente_paiement', 'Paiement non finalisé'], ['payee', 'Payée, à vérifier'], ['preparation', 'En préparation'], ['expediee', 'Expédiée'], ['annulee', 'Annulée']],
+  clonage: [['attente_paiement', 'Paiement non finalisé'], ['payee', 'Payée, attente de l\'original'], ['recue', 'Original reçu'], ['clonage', 'Clonage en cours'],
+    ['prete', 'Clone prêt, clonage à régler'], ['expediee', 'Expédiée'], ['annulee', 'Annulée']]
+};
+function estBoutique(d) { return d.source === 'boutique'; }
+function btqInfo(d) { return (d.reparation && d.reparation.boutique) || {}; }
+function repEtapesDe(d) {
+  if (!estBoutique(d)) return REP_ETAPES;
+  return REP_ETAPES_BTQ[btqInfo(d).option === 'clonage' ? 'clonage' : 'vierge'];
+}
+
 function majEtapeReparation(ref, etape) {
   var d = trouverDemande(ref);
   if (!d || !db || !d.reparation) return;
   var maj = { 'reparation.etape': etape, etapes: firebase.firestore.FieldValue.arrayUnion({ etape: etape, at: new Date().toISOString() }) };
   if (etape !== 'enregistree' && d.statut === 'nouveau') maj.status = 'traite';
-  if (etape === 'expediee') {
-    var num = prompt('N° de suivi du colis retour (facultatif) :', d.reparation.suiviColis || '');
+  if (etape === 'expediee' && !(estBoutique(d) && btqInfo(d).livraison === 'retrait')) {
+    var num = prompt('N° de suivi du colis ' + (estBoutique(d) ? '' : 'retour ') + '(facultatif) :', d.reparation.suiviColis || '');
     if (num !== null) maj['reparation.suiviColis'] = num.trim().slice(0, 60);
   }
   db.collection(d.collection).doc(d.id).update(maj)
@@ -7458,7 +7473,7 @@ function carteDemande(d) {
 var _repFilter = 'actifs';
 var _repOuvert = null; // ref du dossier déplié
 
-function estReparation(d) { return d.source === 'reparation' || d.source === 'compte-pro'; }
+function estReparation(d) { return d.source === 'reparation' || d.source === 'compte-pro' || d.source === 'boutique'; }
 
 // Groupes d'étapes → filtres de l'onglet
 var REP_GROUPES = {
@@ -7469,10 +7484,37 @@ var REP_GROUPES = {
 };
 // Étape suivante proposée en un clic (attente_accord reste au choix dans la liste)
 var REP_SUIVANTE = { enregistree: 'recue', recue: 'diagnostic', diagnostic: 'reparation', attente_accord: 'reparation', reparation: 'prete', prete: 'expediee' };
+var REP_SUIVANTE_BTQ = {
+  vierge: { payee: 'preparation', preparation: 'expediee' },
+  clonage: { payee: 'recue', recue: 'clonage', clonage: 'prete', prete: 'expediee' }
+};
+function repSuivante(d) {
+  var e = repEtape(d);
+  return estBoutique(d) ? REP_SUIVANTE_BTQ[btqInfo(d).option === 'clonage' ? 'clonage' : 'vierge'][e] : REP_SUIVANTE[e];
+}
+// Groupe de filtre d'un dossier (une commande payée « vierge » se prépare à l'atelier,
+// une commande « clonage » payée attend le calculateur d'origine du client).
+function repGroupe(d) {
+  var e = repEtape(d);
+  if (estBoutique(d)) {
+    if (e === 'attente_paiement') return 'abandon';
+    if (e === 'payee') return btqInfo(d).option === 'clonage' ? 'recevoir' : 'atelier';
+    if (e === 'preparation' || e === 'prete') return 'expedier';
+    if (e === 'recue' || e === 'clonage') return 'atelier';
+    return 'termines';
+  }
+  for (var g in REP_GROUPES) if (REP_GROUPES[g].indexOf(e) >= 0) return g;
+  return 'atelier';
+}
 
-function repEtape(d) { return (d.reparation && d.reparation.etape) || 'enregistree'; }
-function repLibelle(k) { var e = REP_ETAPES.filter(function(x){ return x[0] === k; })[0]; return e ? e[1] : k; }
+function repEtape(d) { return (d.reparation && d.reparation.etape) || (estBoutique(d) ? 'attente_paiement' : 'enregistree'); }
+function repLibelle(k, d) { var e = (d ? repEtapesDe(d) : REP_ETAPES).filter(function(x){ return x[0] === k; })[0]; return e ? e[1] : k; }
 function repLibelleSuivante(d, k) {
+  if (estBoutique(d)) {
+    if (k === 'expediee') return btqInfo(d).livraison === 'retrait' ? 'Remise au client' : 'Expédiée';
+    if (k === 'recue') return 'Original reçu';
+    return repLibelle(k, d);
+  }
   if (k === 'recue') return d.reparation.envoi === 'atelier' ? 'Pièce déposée' : 'Colis reçu';
   if (k === 'expediee') return d.reparation.envoi === 'atelier' ? 'Rendue au client' : 'Expédiée';
   return repLibelle(k);
@@ -7480,10 +7522,14 @@ function repLibelleSuivante(d, k) {
 
 function repDansFiltre(d, f) {
   if (f === 'comptes') return d.source === 'compte-pro';
-  if (d.source !== 'reparation') return false;
+  if (d.source !== 'reparation' && !estBoutique(d)) return false;
   if (f === 'tous') return true;
-  if (f === 'actifs') return REP_GROUPES.termines.indexOf(repEtape(d)) < 0;
-  return (REP_GROUPES[f] || []).indexOf(repEtape(d)) >= 0;
+  // Paiement abandonné : visible seulement sous « Boutique » et « Tous ».
+  if (f === 'boutique') return estBoutique(d);
+  var g = repGroupe(d);
+  if (g === 'abandon') return false;
+  if (f === 'actifs') return g !== 'termines';
+  return g === f;
 }
 
 function setRepFilter(f) {
@@ -7494,20 +7540,21 @@ function setRepFilter(f) {
 function paintReparations() {
   var el = $('rep-body');
   var tous = (_demandes || []).filter(estReparation);
-  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes'].forEach(function(f) {
+  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes', 'boutique'].forEach(function(f) {
     var c = $('rcount-' + f);
     if (c) c.textContent = tous.filter(function(d){ return repDansFiltre(d, f); }).length;
     var b = $('rchip-' + f);
     if (b) b.classList.toggle('active', f === _repFilter);
   });
   if (!el) return;
+  paintStockBoutique();
   if (_demandesEtat === 'attente' && !tous.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
 
   var q = ($('rep-search') && $('rep-search').value || '').trim().toLowerCase();
   var liste = tous.filter(function(d){ return repDansFiltre(d, _repFilter); });
   if (q) liste = liste.filter(function(d) {
     var r = d.reparation || {};
-    return [d.dossier, d.nom, d.email, d.tel, r.boitierNom, r.ref, r.vin, d.marque, d.modele, r.societe, r.suiviColis]
+    return [d.dossier, d.nom, d.email, d.tel, r.boitierNom, r.ref, r.vin, d.marque, d.modele, r.societe, r.suiviColis, (r.boutique || {}).produitNom]
       .join(' ').toLowerCase().indexOf(q) >= 0;
   });
   if (!liste.length) {
@@ -7535,17 +7582,20 @@ function ligneReparation(d) {
   var annulee = etape === 'annulee';
   var ouvert = _repOuvert === d.collection + ':' + d.id;
   var veh = [d.marque, d.modele, d.annee ? '(' + d.annee + ')' : ''].filter(Boolean).join(' ');
-  var prix = r.tarif
+  var btq = estBoutique(d) ? btqInfo(d) : null;
+  var prix = btq && btq.prix
+    ? fmt(btq.prix.maintenant) + ' TTC' + (btq.prix.plusTard ? ' + clonage ' + fmt(btq.prix.plusTard) : '')
+    : r.tarif
     ? (r.tarif.aPartirDe ? 'dès ' : '') + (r.profil === 'pro' ? fmt(r.tarif.ht) + ' HT' : fmt(r.tarif.ttc) + ' TTC')
     : 'à tarifer';
 
   // Barre d'avancement (attente_accord n'apparaît que si le dossier y est passé)
-  var etapes = REP_ETAPES.filter(function(e){ return e[0] !== 'annulee' && (e[0] !== 'attente_accord' || etape === 'attente_accord'); });
+  var etapes = repEtapesDe(d).filter(function(e){ return e[0] !== 'annulee' && (e[0] !== 'attente_accord' || etape === 'attente_accord'); });
   var pos = etapes.map(function(e){ return e[0]; }).indexOf(etape);
-  var barre = '<div class="rep-barre' + (annulee ? ' is-annulee' : '') + '" title="' + escHtml(repLibelle(etape)) + '">'
+  var barre = '<div class="rep-barre' + (annulee ? ' is-annulee' : '') + '" title="' + escHtml(repLibelle(etape, d)) + '">'
     + etapes.map(function(e, i){ return '<span class="' + (i < pos ? 'ok' : i === pos ? 'cur' : '') + '"></span>'; }).join('') + '</div>';
 
-  var suivante = REP_SUIVANTE[etape];
+  var suivante = repSuivante(d);
   var btnSuivante = suivante
     ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();majEtapeReparation(\'' + ref + '\',\'' + suivante + '\')">→ ' + escHtml(repLibelleSuivante(d, suivante)) + '</button>'
     : '';
@@ -7555,23 +7605,29 @@ function ligneReparation(d) {
     var ct = r.contact || {};
     detail = '<div class="rep-detail" onclick="event.stopPropagation()">'
       + '<div class="rep-cols"><div>'
-        + '<div class="rep-h">Boîtier &amp; panne</div>'
-        + repInfo('Boîtier', r.boitierNom) + repInfo('Référence', r.ref) + repInfo('Véhicule', veh) + repInfo('Moteur', d.moteur)
-        + repInfo('VIN', r.vin) + repInfo('Panne permanente', r.permanente) + repInfo('Codes défaut', r.codes) + repInfo('Symptômes', r.symptomes)
+        + (btq
+          ? '<div class="rep-h">Commande</div>'
+            + repInfo('Article', r.boitierNom) + repInfo('Réf. d\'origine du client', r.ref) + repInfo('Véhicule', veh) + repInfo('Moteur', d.moteur) + repInfo('VIN', r.vin)
+            + repInfo('Payé', btq.paiement ? fmt(btq.paiement.montant) + ' TTC le ' + new Date(btq.payeLe).toLocaleDateString('fr-FR') + ' (Stripe ' + btq.paiement.ref + ')' : 'non, paiement non finalisé')
+            + repInfo('Facture', btq.factureId ? ((loadDocs().filter(function(x){ return String(x.id) === String(btq.factureId); })[0] || {}).num || 'créée') : (btq.paiement ? '⚠️ non créée automatiquement : à faire à la main' : ''))
+            + repInfo('Clonage', btq.option === 'clonage' ? fmt(btq.prix.plusTard) + ' TTC à facturer avant le renvoi (→ Devis clonage, puis facture)' : '')
+          : '<div class="rep-h">Boîtier &amp; panne</div>'
+            + repInfo('Boîtier', r.boitierNom) + repInfo('Référence', r.ref) + repInfo('Véhicule', veh) + repInfo('Moteur', d.moteur)
+            + repInfo('VIN', r.vin) + repInfo('Panne permanente', r.permanente) + repInfo('Codes défaut', r.codes) + repInfo('Symptômes', r.symptomes))
       + '</div><div>'
         + '<div class="rep-h">Client &amp; logistique</div>'
         + repInfo('Client', d.nom) + repInfo('Profil', r.profil === 'pro' ? 'Pro — SIRET ' + r.siret + (r.tva ? ' · TVA ' + r.tva : '') : 'Particulier')
         + repInfo('Adresse', ct.adresse ? ct.adresse + ', ' + ct.cp + ' ' + ct.ville + (ct.pays && ct.pays !== 'France' ? ', ' + ct.pays : '') : '')
-        + repInfo('Formule', r.envoi === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal')
-        + repInfo('Retour à', r.retour ? r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville : '')
+ + repInfo(btq ? 'Livraison' : 'Formule', btq ? (btq.livraison === 'retrait' ? 'Retrait à l\'atelier' : 'Envoi suivi') : r.envoi === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal')
+        + repInfo(btq ? 'Livrer à' : 'Retour à', r.retour ? r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville : '')
         + repInfo('Suivi colis', r.suiviColis) + repInfo('Tarif', prix)
         + (d.clientNotified === false ? repInfo('Mail client', '⚠️ non envoyé — fiche et adresse d\'envoi à transmettre') : '')
       + '</div></div>'
       + '<div class="rep-actions">'
         + '<label class="rep-etape">Étape <select onchange="majEtapeReparation(\'' + ref + '\', this.value)">'
-          + REP_ETAPES.map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
+          + repEtapesDe(d).map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
         + '</select></label>'
-        + '<button class="btn-s btn-sm" onclick="demandeVersDevis(\'' + ref + '\')">' + (d.devisId ? '✏️ Ouvrir le devis' : '→ Créer le devis') + '</button>'
+        + (btq && btq.option !== 'clonage' ? '' : '<button class="btn-s btn-sm" onclick="demandeVersDevis(\'' + ref + '\')">' + (d.devisId ? '✏️ Ouvrir le devis' : btq ? '→ Devis clonage' : '→ Créer le devis') + '</button>')
         + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(d.tel) + '</a>' : '')
         + (d.email ? '<a href="mailto:' + escHtml(d.email) + '?subject=' + encodeURIComponent('Dossier ' + (d.dossier || '')) + '" class="btn-s btn-sm">✉️ ' + escHtml(d.email) + '</a>' : '')
       + '</div></div>';
@@ -7582,16 +7638,50 @@ function ligneReparation(d) {
       + '<div class="rep-id"><span class="rep-num">' + escHtml(d.dossier || '—') + '</span>'
         + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
         + (r.profil === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '')
-        + '<span class="rep-tag">' + (r.envoi === 'atelier' ? 'Dépôt' : 'Colis') + '</span>'
+        + (btq ? '<span class="rep-tag">🛒 ' + (btq.option === 'clonage' ? 'Clonage' : 'Vierge') + '</span>'
+          : '<span class="rep-tag">' + (r.envoi === 'atelier' ? 'Dépôt' : 'Colis') + '</span>')
         + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
       + '<div class="rep-main"><div class="rep-boitier">' + escHtml(r.boitierNom || 'Boîtier') + (r.ref ? ' <span>· ' + escHtml(r.ref) + '</span>' : '') + '</div>'
         + '<div class="rep-sub">' + escHtml([r.profil === 'pro' && r.societe ? r.societe : d.nom, veh].filter(Boolean).join(' · ')) + '</div></div>'
       + '<div class="rep-prix">' + escHtml(prix) + '</div>'
-      + '<div class="rep-avance">' + barre + '<div class="rep-etat">' + escHtml(repLibelle(etape)) + '</div></div>'
+      + '<div class="rep-avance">' + barre + '<div class="rep-etat">' + escHtml(repLibelle(etape, d)) + '</div></div>'
       + '<div class="rep-go">' + btnSuivante + '</div>'
     + '</div>'
     + detail
     + '</div>';
+}
+
+// ── Stock de la boutique (config/boutique.stock, lu par la fonction `reparation`) ──
+// Vide = quantité non suivie (toujours commandable) ; 0 = épuisé (commande refusée,
+// « Épuisé » sur le site) ; le webhook Stripe décompte 1 à chaque commande payée.
+var _btqStock = null;
+function paintStockBoutique() {
+  var el = $('btq-stock');
+  if (!el) return;
+  el.hidden = _repFilter !== 'boutique' || !window.BOUTIQUE;
+  if (el.hidden) return;
+  if (!_btqStock) {
+    el.innerHTML = '<div class="rep-vide">Chargement du stock…</div>';
+    if (db) db.collection('config').doc('boutique').get().then(function(s) { _btqStock = (s.exists && s.data().stock) || {}; paintStockBoutique(); },
+      function(e) { el.innerHTML = '<div class="rep-vide">Stock illisible : ' + escHtml(e.message) + '</div>'; });
+    return;
+  }
+  el.innerHTML = '<details class="btq-stock" open><summary>📦 Stock de la boutique (vide = non suivi, 0 = épuisé)</summary><div class="btq-grille">'
+    + window.BOUTIQUE.PRODUITS.map(function(p) {
+      var q = _btqStock[p.slug];
+      return '<label><span>' + escHtml(p.marque + ' ' + p.famille) + '<small>' + fmt(p.prixVierge) + ' / ' + fmt(p.prixEtat) + '</small></span>'
+        + '<input type="number" min="0" step="1" inputmode="numeric" value="' + (q == null ? '' : escHtml(q)) + '" onchange="majStockBoutique(\'' + p.slug + '\', this.value)"/></label>';
+    }).join('') + '</div><p class="btq-note"><a href="/boutique" target="_blank" rel="noopener">Voir la boutique ↗</a></p></details>';
+}
+function majStockBoutique(slug, val) {
+  if (!db) return;
+  var v = String(val).trim();
+  var maj = {};
+  maj['stock.' + slug] = v === '' ? firebase.firestore.FieldValue.delete() : Math.max(0, parseInt(v, 10) || 0);
+  db.collection('config').doc('boutique').set({ stock: {} }, { merge: true })
+    .then(function() { return db.collection('config').doc('boutique').update(maj); })
+    .then(function() { if (v === '') delete _btqStock[slug]; else _btqStock[slug] = maj['stock.' + slug]; paintStockBoutique(); })
+    .catch(function(e) { alert('Stock non enregistré : ' + e.message); });
 }
 
 function ligneComptePro(d) {

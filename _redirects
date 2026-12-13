@@ -91,6 +91,29 @@
 /reparation/compte                           /reparation/compte.html                          200
 /reparation/pro                              /reparation/pro.html                             200
 # REPARATION:END
+# BOUTIQUE:START (tools/build-boutique.js)
+/boutique                                    /boutique/index.html                             200
+/boutique/bosch-edc17c60                     /boutique/bosch-edc17c60.html                    200
+/boutique/bosch-md1cs003                     /boutique/bosch-md1cs003.html                    200
+/boutique/bosch-edc17c64                     /boutique/bosch-edc17c64.html                    200
+/boutique/continental-sid310                 /boutique/continental-sid310.html                200
+/boutique/bosch-edc17c74                     /boutique/bosch-edc17c74.html                    200
+/boutique/bosch-edc17c46                     /boutique/bosch-edc17c46.html                    200
+/boutique/bosch-edc17c84                     /boutique/bosch-edc17c84.html                    200
+/boutique/bosch-edc17c10                     /boutique/bosch-edc17c10.html                    200
+/boutique/continental-sid807                 /boutique/continental-sid807.html                200
+/boutique/bosch-edc16c34                     /boutique/bosch-edc16c34.html                    200
+/boutique/delphi-dcm6-2                      /boutique/delphi-dcm6-2.html                     200
+/boutique/bosch-edc17c42                     /boutique/bosch-edc17c42.html                    200
+/boutique/bosch-edc17c49                     /boutique/bosch-edc17c49.html                    200
+/boutique/bosch-mevd17-4-4                   /boutique/bosch-mevd17-4-4.html                  200
+/boutique/continental-sid208                 /boutique/continental-sid208.html                200
+/boutique/bosch-edc17c69                     /boutique/bosch-edc17c69.html                    200
+/boutique/bosch-edc17cp57                    /boutique/bosch-edc17cp57.html                   200
+/boutique/bosch-med17-5                      /boutique/bosch-med17-5.html                     200
+/boutique/bosch-edc17cp44                    /boutique/bosch-edc17cp44.html                   200
+/boutique/commande                           /boutique/commande.html                          200
+# BOUTIQUE:END
 /entretien/vidange-boite-automatique         /entretien/vidange-boite-automatique.html        200
 /activation/carplay                          /activation/carplay.html                         200
 # Pas encore de page hub pour ces deux univers : renvoi vers leur unique page.

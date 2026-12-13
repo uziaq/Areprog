@@ -1513,10 +1513,10 @@ const TOOLS = [
   // ── Demandes du site ──────────────────────────────────────
   {
     name: 'modifier_statut_demande',
-    description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation"), "etapeReparation" fait avancer l\'avancement vu par le client dans son espace client (/reparation/compte) (et "suiviColis" note le n° de suivi du retour).',
+    description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation") ou une commande de la boutique (source "boutique"), "etapeReparation" fait avancer l\'avancement vu par le client dans son espace client (/reparation/compte) (et "suiviColis" note le n° de suivi du retour).',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, statut: { type: 'string', enum: ['traite', 'nouveau'] },
-      etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'prete', 'expediee', 'annulee'] },
+      etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'prete', 'expediee', 'annulee', 'payee', 'preparation', 'clonage'], description: 'Réparation : enregistree → recue → diagnostic → [attente_accord] → reparation → prete → expediee. Commande boutique (source "boutique", dossier BTQ-…) : vierge payee → preparation → expediee ; clonage payee → recue → clonage → prete → expediee.' },
       suiviColis: { type: 'string' },
     }, required: ['id'] },
     async run(a) {
