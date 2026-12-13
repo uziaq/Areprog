@@ -82,7 +82,7 @@
     {
       "@type": "PropertyValue",
       "name": "Codes défaut fréquents",
-      "value": "P0251, P0216, P1651, P0230"
+      "value": "P0251, P0216, P1664, P1665, P1564, 01318, P1600, P1690"
     }
   ]
 }
@@ -221,6 +221,8 @@
             <li>Démarrage impossible</li>
             <li>Perte de puissance, mode dégradé</li>
             <li>Défaut « pompe à injection » au diagnostic</li>
+            <li>Perte de puissance soudaine (débit réduit), le défaut revient après effacement</li>
+            <li>Moteur qui cale en roulant</li>
           </ul>
           <div>
             <p>Ces symptômes peuvent aussi venir d'une batterie faible, d'un faisceau abîmé ou d'un autre calculateur. Indiquez-nous les codes défaut relevés au diagnostic dans votre demande : nous vous disons avant l'envoi si le boîtier est probablement en cause.</p>
@@ -238,8 +240,12 @@
           <tbody>
             <tr><td><code>P0251</code></td><td>Commande de dosage de la pompe d'injection</td></tr>
             <tr><td><code>P0216</code></td><td>Commande du calage de l'injection : circuit</td></tr>
-            <tr><td><code>P1651</code></td><td>Code constructeur : communication calculateur moteur / pompe</td></tr>
-            <tr><td><code>P0230</code></td><td>Circuit de la pompe d'alimentation</td></tr>
+            <tr><td><code>P1664</code></td><td>Code constructeur : module de commande de la pompe (PSG5) défaillant</td></tr>
+            <tr><td><code>P1665</code></td><td>Code constructeur : communication calculateur moteur / pompe (PSG5)</td></tr>
+            <tr><td><code>P1564</code></td><td>Code constructeur : débit réduit, pompe en mode de secours</td></tr>
+            <tr><td><code>01318</code></td><td>Code VAG : calculateur de pompe d'injection J399 en défaut</td></tr>
+            <tr><td><code>P1600</code></td><td>Code constructeur VAG : tension d'alimentation borne 15 trop basse au calculateur</td></tr>
+            <tr><td><code>P1690</code></td><td>Code constructeur : module électronique de la pompe d'injection en défaut (libellé à confirmer selon marque)</td></tr>
           </tbody>
         </table>
       </section>

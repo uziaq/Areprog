@@ -82,7 +82,7 @@
     {
       "@type": "PropertyValue",
       "name": "Codes défaut fréquents",
-      "value": "B0001, B0010, U0151"
+      "value": "B0001, B0010, U0151, 01321, 65535"
     }
   ]
 }
@@ -236,6 +236,9 @@
             <li>Voyant airbag allumé en permanence après un accident</li>
             <li>Défaut « crash data enregistrées » au diagnostic</li>
             <li>Calculateur airbag qui ne communique plus</li>
+            <li>Défaut qui ne s'efface pas, calculateur verrouillé après le choc</li>
+            <li>Témoin toujours allumé après remplacement des airbags ou des prétensionneurs</li>
+            <li>Témoin qui se rallume après effacement</li>
           </ul>
           <div>
             <p>Ces symptômes peuvent aussi venir d'une batterie faible, d'un faisceau abîmé ou d'un autre calculateur. Indiquez-nous les codes défaut relevés au diagnostic dans votre demande : nous vous disons avant l'envoi si le boîtier est probablement en cause.</p>
@@ -255,6 +258,8 @@
             <tr><td><code>B0010</code></td><td>Commande de déploiement frontal passager (étage 1)</td></tr>
             <tr><td><code>U0151</code></td><td>Perte de communication avec le module airbag</td></tr>
             <tr><td><span class="rep-codes-sans">sans code normalisé</span></td><td>Données de collision (crash data) mémorisées</td></tr>
+            <tr><td><code>01321</code></td><td>Code VAG : calculateur d'airbag J234, pas de signal / pas de communication</td></tr>
+            <tr><td><code>65535</code></td><td>Code VAG : erreur de mémoire interne du calculateur</td></tr>
           </tbody>
         </table>
       </section>

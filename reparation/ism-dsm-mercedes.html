@@ -82,7 +82,7 @@
     {
       "@type": "PropertyValue",
       "name": "Codes défaut fréquents",
-      "value": "U0101"
+      "value": "U0101, P179A77, P179D00"
     }
   ]
 }
@@ -222,6 +222,7 @@
             <li>Message « position P non reconnue »</li>
             <li>Voiture qui ne démarre pas (sélecteur non reconnu)</li>
             <li>Défauts de communication ISM / DSM</li>
+            <li>Levier qui reste bloqué en P</li>
           </ul>
           <div>
             <p>Ces symptômes peuvent aussi venir d'une batterie faible, d'un faisceau abîmé ou d'un autre calculateur. Indiquez-nous les codes défaut relevés au diagnostic dans votre demande : nous vous disons avant l'envoi si le boîtier est probablement en cause.</p>
@@ -240,6 +241,8 @@
             <tr><td><code>U0101</code></td><td>Perte de communication avec le calculateur de boîte</td></tr>
             <tr><td><span class="rep-codes-sans">sans code normalisé</span></td><td>ISM : position de rapport non plausible</td></tr>
             <tr><td><span class="rep-codes-sans">sans code normalisé</span></td><td>ISM : moteur de sélection défaillant (« P » non engagé)</td></tr>
+            <tr><td><code>P179A77</code></td><td>Code Mercedes (DIRECT SELECT ISM / DSM) : position commandée non atteinte (redondance)</td></tr>
+            <tr><td><code>P179D00</code></td><td>Code Mercedes (DIRECT SELECT ISM / DSM) : mode redondance activé</td></tr>
           </tbody>
         </table>
       </section>
