@@ -63,3 +63,4 @@
   .bt-card .rep-card-desc, .bt-card-opts { display: none; }
   .bt-card .rep-card-go { display: none; }
 }
+.bt-note { margin-top: .9rem; font-size: .9rem; line-height: 1.6; color: var(--text2); border-left: 3px solid var(--blue); padding: .2rem 0 .2rem .8rem; }

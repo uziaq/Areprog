@@ -115,7 +115,7 @@ function carte(p) {
           <span class="bt-card-body">
             <span class="rep-card-brand">${esc(p.marque)}</span>
             <span class="rep-card-title">${esc(p.famille)}</span>
-            <span class="rep-card-desc">${esc(p.moteurs)}${p.modeles.length ? ' : ' + esc(p.modeles.slice(0, 5).join(', ')) + (p.modeles.length > 5 ? '…' : '') : ''}</span>
+            <span class="rep-card-desc">${esc(p.moteurs)} : ${esc(p.modeles.slice(0, 4).join(', '))}${p.modeles.length > 4 ? '…' : ''}</span>
             <span class="bt-card-opts"><span>Vierge ${euro(p.prixVierge)}</span><span>Dans l'état ${euro(p.prixEtat)}</span></span>
             <span class="rep-card-foot"><span class="rep-card-price"><small style="margin:0 .25rem 0 0">dès</small>${euro(prixMin(p))}<small>TTC</small></span><span class="rep-card-go" data-dispo>Voir la fiche →</span></span>
           </span>
@@ -124,12 +124,12 @@ function carte(p) {
 
 function faqGenerale() {
   return [
-    { q: 'Vierge immo off ou dans l\'état avec clonage : que choisir ?', a: `Avec le clonage, nous recopions les données de votre calculateur d'origine (logiciel, immobilisation, codage) sur le calculateur d'occasion : il se monte et démarre sans passage chez le concessionnaire. Il faut nous envoyer votre calculateur d'origine. Le calculateur vierge immo off arrive sans antidémarrage actif, prêt à recevoir le logiciel de votre véhicule : à choisir si votre calculateur d'origine est illisible ou perdu, ou si votre garagiste sait le programmer.` },
-    { q: 'Comment être sûr que le calculateur est compatible ?', a: 'Relevez sur l\'étiquette de votre calculateur d\'origine le numéro du fabricant (Bosch 0 281…, Continental, Delphi) et le numéro constructeur, et indiquez-les à la commande avec le VIN. Nous vérifions la compatibilité avant expédition et vous remboursons intégralement si nous ne pouvons pas fournir la bonne pièce.' },
+    { q: 'Vierge immo off ou dans l\'état avec clonage : que choisir ?', a: `Avec le clonage, nous recopions les données de votre calculateur d'origine (logiciel, immobilisation, codage) sur le calculateur d'occasion : il se monte et démarre sans passage chez le concessionnaire. Il faut nous envoyer votre calculateur d'origine. Le calculateur vierge immo off est réinitialisé, antidémarrage désactivé (pas d'apprentissage de clé) ; il reste à charger le logiciel et le codage de votre véhicule, par votre garagiste ou par nous. À choisir si votre calculateur d'origine est illisible ou perdu. L'antidémarrage n'étant plus actif, renseignez-vous auprès de votre assureur.` },
+    { q: 'Comment être sûr que le calculateur est compatible ?', a: 'Relevez sur l\'étiquette de votre calculateur d\'origine le numéro du fabricant (Bosch 0 281… en diesel, 0 261… en essence ; Continental A2C… ; Delphi 28…) et le numéro constructeur, et indiquez-les à la commande avec le VIN. Une même famille existe en plusieurs références, et le clonage demande la même référence matérielle : nous vérifions la compatibilité avant expédition et vous remboursons intégralement si nous ne pouvons pas fournir la bonne pièce.' },
     { q: 'Quand est payé le clonage ?', a: `Le calculateur et le port sont payés à la commande. Le clonage (${euro(CONFIG.CLONAGE_TTC)} TTC) est payé seulement une fois le clone prêt, juste avant le renvoi : la facture apparaît dans votre espace client avec un bouton de paiement par carte.` },
     { q: 'Comment suivre ma commande ?', a: 'Chaque commande a un numéro BTQ-… et s\'affiche dans votre espace client, étape par étape : paiement, préparation ou réception de votre calculateur d\'origine, clonage, expédition avec le numéro de suivi.' },
     { q: 'Les photos correspondent-elles à la pièce livrée ?', a: 'Les visuels présentent la famille de calculateur, ils ne sont pas contractuels : la pièce livrée est un calculateur d\'occasion de la même famille, contrôlé à l\'atelier, dont les références exactes vous sont confirmées avant l\'envoi.' },
-    ...(CONFIG.GARANTIE_MOIS ? [{ q: 'Le calculateur est-il garanti ?', a: `Oui, ${CONFIG.GARANTIE_MOIS} mois, hors dommages extérieurs (eau, choc, surtension, ouverture du boîtier) et erreur de montage.` }] : []),
+    { q: 'Le calculateur est-il garanti ?', a: `Oui. Pour les particuliers, la garantie légale de conformité s'applique pendant 2 ans (défaut présumé exister à la livraison pendant 12 mois pour une pièce d'occasion), ainsi que la garantie des vices cachés.${CONFIG.GARANTIE_MOIS ? ` S'y ajoute notre garantie commerciale de ${CONFIG.GARANTIE_MOIS} mois.` : ''} Hors dommages extérieurs (eau, choc, surtension, ouverture du boîtier) et erreur de montage ou de programmation.` },
   ];
 }
 
@@ -164,16 +164,22 @@ ${e.map(([t, d]) => `        <div class="rep-step"><h3>${esc(t)}</h3><p>${esc(d)
 function fiche(p) {
   const u = SITE + url(p);
   const n = nomCourt(p);
-  const title = `Calculateur moteur ${n} d'occasion, vierge ou cloné | AREPROG`;
-  const description = `Calculateur ${n} d'occasion pour ${p.moteurs}${p.modeles.length ? ' (' + p.modeles.slice(0, 4).join(', ') + '…)' : ''} : vierge immo off ${euro(p.prixVierge)} ou dans l'état + clonage dès ${euro(p.prixEtat)} TTC. Atelier AREPROG, Biarritz.`;
+  const title = `Calculateur ${p.marque} ${p.famille.split(' / ')[0]} ${p.cible} | AREPROG`;
+  const description = `Calculateur ${n} d'occasion pour ${p.modeles.slice(0, 4).join(', ')}… (${p.moteurs}) : vierge immo off ${euro(p.prixVierge)} ou dans l'état ${euro(p.prixEtat)} + clonage ${euro(CONFIG.CLONAGE_TTC)}. Atelier AREPROG, Biarritz.`;
   const faq = faqGenerale();
   const commande = (o) => `/boutique/commande?p=${encodeURIComponent(p.slug)}&o=${o}`;
+  // Disponibilité « limitée » : le stock réel vit dans Firestore et change sans régénérer les pages.
   const offre = (prix, nomOffre) => ({ '@type': 'Offer', name: nomOffre, price: prix.toFixed(2), priceCurrency: 'EUR',
-    itemCondition: 'https://schema.org/UsedCondition', availability: 'https://schema.org/InStock', url: u, seller: { '@type': 'Organization', name: 'AREPROG' } });
+    itemCondition: 'https://schema.org/UsedCondition', availability: 'https://schema.org/LimitedAvailability', url: u, seller: { '@type': 'Organization', name: 'AREPROG' },
+    shippingDetails: { '@type': 'OfferShippingDetails', shippingRate: { '@type': 'MonetaryAmount', value: CONFIG.LIVRAISON_TTC.toFixed(2), currency: 'EUR' },
+      shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'FR' } },
+    hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', applicableCountry: 'FR', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+      merchantReturnDays: 14, returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+      merchantReturnLink: SITE + '/conditions-generales-de-vente' } });
   const schemas = [
     { '@context': 'https://schema.org', '@type': 'Product', name: `Calculateur moteur ${n} d'occasion`, brand: { '@type': 'Brand', name: p.marque },
       model: p.famille, category: 'Calculateur moteur automobile', image: [SITE + p.image + '.jpg'], description,
-      offers: [offre(p.prixVierge, OPTIONS.vierge.nom), offre(p.prixEtat, OPTIONS.clonage.nom + ' (clonage ' + CONFIG.CLONAGE_TTC + ' € en plus)')],
+      offers: [offre(p.prixVierge, OPTIONS.vierge.nom), offre(p.prixEtat, `Dans l'état (clonage ${CONFIG.CLONAGE_TTC} € en plus)`)],
       additionalProperty: [{ '@type': 'PropertyValue', name: 'Moteurs', value: p.moteurs }, { '@type': 'PropertyValue', name: 'Véhicules', value: p.modeles.join(', ') }] },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Accueil', item: SITE + '/' },
@@ -206,7 +212,8 @@ function fiche(p) {
         <div>
           <div class="section-tag">Calculateur moteur d'occasion · ${esc(p.marque)}</div>
           <h1>Calculateur ${esc(n)}</h1>
-          <p class="rep-lead">${esc(p.moteurs)}${p.modeles.length ? ' : ' + esc(p.modeles.join(', ')) : ''}.</p>
+          <p class="rep-lead">${esc(p.moteurs)} : ${esc(p.cible)} et autres modèles compatibles ci-dessous.</p>
+          ${p.note ? `<p class="bt-note">${esc(p.note)}</p>` : ''}
           <p class="bt-dispo" data-dispo-texte hidden></p>
 
           <div class="bt-options" role="list">
@@ -220,11 +227,11 @@ function fiche(p) {
             <a class="bt-option" role="listitem" href="${commande('vierge')}" data-dispo-lien>
               <b>${esc(OPTIONS.vierge.nom)}</b>
               <span class="bt-option-prix">${euro(p.prixVierge)} <small>TTC</small></span>
-              <span class="bt-option-desc">${esc(OPTIONS.vierge.desc)}</span>
+              <span class="bt-option-desc">${esc(OPTIONS.vierge.desc)} ${esc(OPTIONS.vierge.avertissement)}</span>
               <span class="bt-option-go">Commander vierge →</span>
             </a>
           </div>
-          <p class="bt-port">Envoi suivi ${euro(CONFIG.LIVRAISON_TTC)} TTC, ou retrait gratuit à l'atelier de Biarritz. Paiement par carte sécurisé (Stripe). Rétractation 14 jours pour les particuliers (calculateur non cloné), voir les <a href="/conditions-generales-de-vente">CGV</a>.${CONFIG.GARANTIE_MOIS ? ` Garantie ${CONFIG.GARANTIE_MOIS} mois.` : ''}</p>
+          <p class="bt-port">Envoi suivi ${euro(CONFIG.LIVRAISON_TTC)} TTC, ou retrait gratuit à l'atelier de Biarritz. Paiement par carte sécurisé (Stripe). Rétractation 14 jours pour les particuliers (calculateur non cloné). Garantie légale de conformité 2 ans${CONFIG.GARANTIE_MOIS ? ` + garantie commerciale ${CONFIG.GARANTIE_MOIS} mois` : ''}, voir les <a href="/conditions-generales-de-vente">CGV</a>.</p>
         </div>
       </div>
     </div>
@@ -236,11 +243,11 @@ function fiche(p) {
         <table class="rep-table">
           <tr><th scope="row">Famille</th><td><code>${esc(p.famille)}</code> (${esc(p.marque)})</td></tr>
           <tr><th scope="row">Moteurs</th><td>${esc(p.moteurs)}</td></tr>
-          ${p.modeles.length ? `<tr><th scope="row">Véhicules</th><td>${p.modeles.map(esc).join(', ')}</td></tr>` : ''}
+          <tr><th scope="row">Véhicules</th><td>${p.modeles.map(esc).join(', ')}</td></tr>
           <tr><th scope="row">Clonage</th><td>${esc(CONFIG.DELAI_CLONAGE)}</td></tr>
           <tr><th scope="row">Vierge</th><td>${esc(CONFIG.DELAI_VIERGE)}</td></tr>
         </table>
-        <p class="rep-lead" style="font-size:.9rem">Une même famille couvre plusieurs références matérielles et logicielles. À la commande, indiquez les numéros de l'étiquette de votre calculateur d'origine (fabricant et constructeur) et votre VIN : nous confirmons la compatibilité avant l'expédition, ou nous vous remboursons.</p>
+        <p class="rep-lead" style="font-size:.9rem">Une même famille couvre plusieurs références matérielles et logicielles, et les modèles marqués « à confirmer » n'ont pas encore été vérifiés sur une pièce. À la commande, indiquez les numéros de l'étiquette de votre calculateur d'origine (fabricant et constructeur) et votre VIN : nous confirmons la compatibilité avant l'expédition, ou nous vous remboursons.</p>
       </section>
 
       <section class="rep-section">
@@ -449,8 +456,8 @@ function commande() {
             </div>
             <div class="rc-fg">
               <label for="f-ref">Références de l'étiquette de votre calculateur d'origine <i aria-hidden="true" id="ref-req">*</i></label>
-              <input id="f-ref" class="rc-input" maxlength="120" placeholder="ex. 0 281 031 xxx · 98 xxx xxx 80"/>
-              <small class="rc-aide">Le numéro du fabricant (Bosch 0 281…, Continental, Delphi) et le numéro constructeur : ils nous permettent de vérifier la compatibilité avant l'envoi.</small>
+              <input id="f-ref" class="rc-input" maxlength="120" placeholder="ex. Bosch 0 281 0xx xxx · PSA 98 xxx xxx 80"/>
+              <small class="rc-aide">Le numéro du fabricant (Bosch 0 281… en diesel, 0 261… en essence ; Continental A2C… ; Delphi 28…) et le numéro constructeur : ils nous permettent de vérifier la compatibilité avant l'envoi.</small>
             </div>
           </section>
 
