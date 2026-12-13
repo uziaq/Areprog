@@ -221,7 +221,10 @@
             <li>Télécommande et verrouillage centralisé qui ne répondent plus</li>
             <li>Message ou voyant d'antivol de direction (ELV), volant qui reste bloqué</li>
             <li>Contact impossible : tableau de bord, radio et accessoires restent éteints</li>
-            <li>Batterie à plat après quelques jours d'arrêt</li>
+            <li>Batterie à plat après quelques jours d'arrêt : le CAS ne se met plus en veille</li>
+            <li>Démarreur muet alors que le contact est bien mis</li>
+            <li>Panne de démarrage quand l'habitacle est chaud, fréquente sur MINI</li>
+            <li>Point rouge au compteur : kilométrage ou numéro de châssis du CAS et du combiné incohérents</li>
             <li>Pannes apparues juste après un démarrage aux câbles, un changement de batterie ou une infiltration d'eau</li>
           </ul>
         </div>
@@ -249,8 +252,16 @@
             <li><strong>P0513</strong> — Clé d'antidémarrage non valide</li>
             <li><strong>P0633</strong> — Clé d'antidémarrage non programmée dans le calculateur moteur</li>
             <li><strong>U0140</strong> — Perte de communication avec le module de carrosserie</li>
-            <li>EWS : échange de code CAS / DME refusé</li>
+            <li><strong>2F49</strong> — Code BMW (DME) : protection antimanipulation EWS, code CAS / DME refusé (n° selon calculateur moteur)</li>
             <li>Alimentation borne 15 / borne R absente</li>
+            <li><strong>A0A9</strong> — Code BMW (CAS) : défaut interne du calculateur CAS</li>
+            <li><strong>A0AA</strong> — Code BMW (CAS) : défaut du calculateur CAS, ne s'efface pas</li>
+            <li><strong>A0AF</strong> — Code BMW (CAS) : défaut du processeur du CAS</li>
+            <li><strong>A0B4</strong> — Code BMW (CAS) : commande du démarreur en défaut</li>
+            <li><strong>A0BE–A0C0</strong> — Code BMW (CAS) : sorties borne 15 (1 à 3) en défaut</li>
+            <li><strong>A111</strong> — Code BMW (CAS) : alimentation de l'antivol de colonne ELV</li>
+            <li><strong>A11E</strong> — Code BMW (CAS) : défaut de l'antivol de colonne ELV</li>
+            <li><strong>A082</strong> — Code BMW (CAS) : alimentation borne 30 du CAS</li>
           </ul>
         </div>
         <div class="odis-real-text">
