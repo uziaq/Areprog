@@ -118,7 +118,7 @@ async function payer(event) {
     && crypto.timingSafeEqual(Buffer.from(d.payToken), Buffer.from(jeton));
   if (!ok) return page('invalide');
   if (d.statut === 'annulé') return page('annulee');
-  if (d.type === 'devis') return payerAcompte(d, jeton);
+  if (d.type === 'devis') return payerAcompte(db, d, jeton, q);
   const reste = P.resteDu(d);
   if (d.type !== 'facture' || reste <= 0) return page('deja', '&f=' + encodeURIComponent(d.num || ''));
   if (reste < 0.5) return page('erreur', '&code=montant-trop-faible'); // minimum Stripe
@@ -142,14 +142,46 @@ async function payer(event) {
 }
 
 // Acompte demandé sur un devis (dossier de réparation).
-async function payerAcompte(d, jeton) {
+// Modes d'envoi proposés au client (cochés dans la gestion) : `reparation.acompte.options`,
+// à défaut l'option unique `reparation.acompte.etiquette` des premières demandes.
+function optionsEnvoi(lead) {
+  const ac = (lead && lead.reparation && lead.reparation.acompte) || {};
+  const liste = Array.isArray(ac.options) && ac.options.length ? ac.options : ac.etiquette && ac.etiquette.code ? [ac.etiquette] : [];
+  return liste.filter((o) => o && o.code);
+}
+
+const jsonRep = (status, body) => ({ statusCode: status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
+
+// Acompte : si plusieurs modes d'envoi sont proposés, le client choisit le sien
+// (page /paiement?statut=choix, qui lit ?info=1) avant d'être envoyé chez Stripe ;
+// le code choisi voyage dans les métadonnées Stripe (`envoi`) jusqu'au webhook.
+async function payerAcompte(db, d, jeton, q) {
   const a = d.acompteDemande;
   const retour = `&f=${encodeURIComponent(d.num || '')}&a=1`;
-  if (!a || !(Number(a.montant) > 0)) return page('invalide');
-  if (d.acompte && d.acompte.recu) return page('deja', retour);
+  if (!a || !(Number(a.montant) > 0)) return q.info ? jsonRep(404, { error: 'invalide' }) : page('invalide');
+  if (d.acompte && d.acompte.recu) return q.info ? jsonRep(409, { error: 'deja', num: d.num || '' }) : page('deja', retour);
   const montant = P.round2(a.montant);
   if (montant < 0.5) return page('erreur', '&code=montant-trop-faible');
-  const meta = { docId: String(d.id), num: d.num || '', acompte: '1', lead: String(a.leadId || '') };
+  const leadSnap = a.leadId ? await db.collection('leads').doc(String(a.leadId)).get() : null;
+  const lead = leadSnap && leadSnap.exists ? leadSnap.data() : null;
+  const options = lead && (lead.reparation || {}).envoi === 'postal' ? optionsEnvoi(lead) : [];
+  if (q.info) {
+    return jsonRep(200, {
+      num: d.num || '', dossier: a.dossier || '', montant, ttc: P.round2(d.ttc),
+      boitier: (lead && lead.reparation && lead.reparation.boitierNom) || '',
+      options: options.map((o) => ({ code: o.code, nom: o.nom || o.code, transporteur: o.transporteur || '' })),
+    });
+  }
+  let envoi = '';
+  if (options.length === 1) envoi = options[0].code;
+  else if (options.length > 1) {
+    const voulu = String(q.o || '').slice(0, 200);
+    if (!options.some((o) => o.code === voulu)) {
+      return redirection(`${SITE}/paiement?statut=choix&d=${encodeURIComponent(d.id)}&t=${encodeURIComponent(jeton)}`);
+    }
+    envoi = voulu;
+  }
+  const meta = { docId: String(d.id), num: d.num || '', acompte: '1', lead: String(a.leadId || ''), envoi };
   const session = await stripe('checkout/sessions', {
     mode: 'payment',
     locale: 'fr',
@@ -306,10 +338,18 @@ async function enregistrerAcompte(s) {
     let lead = null;
     if (leadSnap && leadSnap.exists) {
       lead = leadSnap.data();
-      tx.update(leadRef, {
+      const majLead = {
         'reparation.acompte.statut': 'paye', 'reparation.acompte.payeLe': maintenant,
         'reparation.acompte.ref': ref, 'reparation.acompte.montant': montant,
-      });
+      };
+      // Mode d'envoi choisi par le client sur la page de paiement.
+      const choisi = optionsEnvoi(lead).find((o) => o.code === String(s.metadata.envoi || ''));
+      if (choisi) {
+        majLead['reparation.acompte.etiquette'] = choisi;
+        majLead['reparation.acompte.choixClient'] = true;
+        lead = { ...lead, reparation: { ...lead.reparation, acompte: { ...lead.reparation.acompte, etiquette: choisi } } };
+      }
+      tx.update(leadRef, majLead);
     }
     tx.set(archive, { ...base, enregistre: true, lead: leadId || '' });
     return { d: { ...d, ...upd }, leadId, lead };

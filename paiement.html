@@ -23,6 +23,13 @@
     .pay__titre em { font-style: italic; font-weight: 300; color: var(--blue); }
     .pay .c-lead { margin-bottom: 1.75rem; }
     .pay__note { margin-top: 1.5rem; font-size: .9rem; color: var(--text-muted, #5b6270); }
+    .pay__choix { display: grid; gap: .6rem; margin: 0 0 1.5rem; padding: 0; border: 0; }
+    .pay__choix legend { font-weight: 600; margin-bottom: .6rem; }
+    .pay__opt { display: flex; align-items: center; gap: .75rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-lg); cursor: pointer; }
+    .pay__opt:has(input:checked) { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); background: #f3f7fc; }
+    .pay__opt input { accent-color: var(--blue); width: 1.1rem; height: 1.1rem; flex: none; }
+    .pay__opt span { display: flex; flex-direction: column; }
+    .pay__opt small { color: var(--text-muted, #5b6270); }
   </style>
 </head>
 <body data-page="paiement">
@@ -59,6 +66,39 @@
     var r = q.get('r') || '';
     var reprise = /^f=\d{1,20}&t=[A-Za-z0-9_-]{20,64}$/.test(r) ? '/payer?' + r : '';
     var acompte = q.get('a') === '1';
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function eur(n) { return (Number(n) || 0).toFixed(2).replace('.', ',') + ' €'; }
+    // Acompte d'une réparation : le client choisit le mode d'envoi de son étiquette prépayée, puis paie.
+    function choixEnvoi() {
+      var id = q.get('d') || '', t = q.get('t') || '';
+      if (!/^\d{1,20}$/.test(id) || !/^[A-Za-z0-9_-]{20,64}$/.test(t)) {
+        afficher('Lien <em>invalide</em>', 'Ce lien de paiement est incomplet. Reprenez le lien complet de l\'e-mail ou passez par votre espace client.', compte);
+        return;
+      }
+      var base = '/payer?f=' + id + '&t=' + encodeURIComponent(t);
+      afficher('Votre <em>envoi</em>', 'Chargement…');
+      fetch(base + '&info=1', { headers: { Accept: 'application/json' } }).then(function (r) {
+        return r.json().catch(function () { return { error: 'invalide' }; });
+      }).then(function (j) {
+        if (j.error === 'deja') { afficher('Acompte <em>déjà réglé</em>', 'Cet acompte est déjà payé. Merci ! Votre étiquette d\'envoi est dans votre espace client.', compte, true); return; }
+        if (j.error || !j.options) { afficher('Lien <em>invalide</em>', 'Ce lien de paiement n\'est plus valable. Contactez-nous pour en recevoir un nouveau.', compte); return; }
+        afficher('Choisissez votre <em>envoi</em>',
+          'Dossier ' + (j.dossier || '') + (j.boitier ? ' · ' + j.boitier : '') + '. Choisissez comment vous déposerez votre colis : l\'étiquette prépayée correspondante vous est envoyée par e-mail dès le paiement de l\'acompte de ' + eur(j.montant) + ' (déduit de votre facture). L\'envoi ne vous coûte rien de plus.');
+        $('p-actions').innerHTML = '<form id="p-form" style="width:100%"><fieldset class="pay__choix"><legend>Mode d\'envoi</legend>'
+          + j.options.map(function (o, i) {
+            return '<label class="pay__opt"><input type="radio" name="o" value="' + esc(o.code) + '"' + (i === 0 ? ' checked' : '') + '/>'
+              + '<span><b>' + esc(o.nom) + '</b>' + (o.transporteur ? '<small>' + esc(o.transporteur) + '</small>' : '') + '</span></label>';
+          }).join('')
+          + '</fieldset><button type="submit" class="c-btn c-btn--primary">Payer l\'acompte de ' + esc(eur(j.montant)) + '</button></form>';
+        $('p-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var c = $('p-form').querySelector('input[name="o"]:checked');
+          if (c) location.href = base + '&o=' + encodeURIComponent(c.value);
+        });
+      }, function () {
+        afficher('Paiement <em>indisponible</em>', 'Le chargement a échoué. Réessayez dans quelques minutes ou contactez-nous.', compte);
+      });
+    }
     switch (q.get('statut')) {
       case 'ok':
         if (acompte) { afficher('Merci, acompte <em>reçu</em>', 'Votre acompte est confirmé et sera déduit de votre facture. Vous recevez dans quelques minutes, par e-mail, votre étiquette d\'envoi prépayée et la fiche à glisser dans le colis. Elles restent aussi disponibles dans votre espace client.', compte, true); break; }
@@ -67,6 +107,9 @@
       case 'deja':
         if (acompte) { afficher('Acompte <em>déjà réglé</em>', 'Cet acompte est déjà payé. Merci ! Votre étiquette d\'envoi est dans votre espace client.', compte, true); break; }
         afficher('Facture <em>déjà réglée</em>', 'Il ne reste rien à payer sur ' + fac + '. Merci !', compte, true);
+        break;
+      case 'choix':
+        choixEnvoi();
         break;
       case 'abandon':
         afficher('Paiement <em>non effectué</em>', 'Vous avez quitté la page de paiement : rien n\'a été débité. Vous pouvez réessayer quand vous voulez.',
