@@ -24,7 +24,7 @@
 <script src="/boutique-data.js?v=202612132"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=202612133"/>
+<link rel="stylesheet" href="/gestion.css?v=202612141"/>
 </head>
 <body>
 
@@ -865,9 +865,11 @@
         <button class="filter-chip" id="bchip-termines" onclick="setBtqFilter('termines')">✅ Terminées <span class="filter-count" id="bcount-termines"></span></button>
         <button class="filter-chip" id="bchip-abandon" onclick="setBtqFilter('abandon')">🕓 Paiement abandonné <span class="filter-count" id="bcount-abandon"></span></button>
         <button class="filter-chip" id="bchip-stock" onclick="setBtqFilter('stock')">📦 Stock <span class="filter-count" id="bcount-stock"></span></button>
+        <button class="filter-chip" id="bchip-bord" onclick="setBtqFilter('bord')">📊 Tableau de bord</button>
       </div>
       <div class="fr" id="btq-search-row"><input id="btq-search" type="search" placeholder="Rechercher : n° de commande, client, calculateur, VIN, n° de suivi…" autocomplete="off" oninput="paintBoutique()"/></div>
       <div id="btq-stock" hidden></div>
+      <div id="btq-bord" hidden></div>
       <div id="btq-body"></div>
     </div>
 
@@ -1607,7 +1609,7 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=202612133"></script>
+<script src="/gestion.js?v=202612141"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {
