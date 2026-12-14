@@ -203,6 +203,7 @@ async function session(event) {
   if (!snap.exists) return null;
   const c = snap.data();
   if (C.empreinte(c.mdp) !== p.v) return null; // mot de passe changé depuis
+  if (c.bloque) return null; // compte suspendu depuis la gestion
   return { id: p.c, c };
 }
 
@@ -276,6 +277,7 @@ async function connexion(body) {
   if (!snap.exists) { await C.hacher(mdp); return refus; } // même durée qu'un vrai essai
   const c = snap.data();
   if (!(await C.verifier(mdp, c.mdp))) return refus;
+  if (c.bloque) return { status: 403, body: { error: 'Cet espace client est suspendu. Contactez-nous au 06 67 92 46 30.' } };
   return { status: 200, body: { ok: true, jeton: C.jetonSession(id, c.mdp), compte: C.publicCompte(id, c) } };
 }
 
@@ -287,6 +289,7 @@ async function oubli(body) {
   const snap = await comptes().doc(id).get();
   if (!snap.exists) return ok;
   const c = snap.data();
+  if (c.bloque) return ok;
   const lien = `${SITE}/reparation/compte?reinit=${encodeURIComponent(C.jetonReset(id, c.mdp))}`;
   try {
     await envoyerMail({ to: email, subject: 'Nouveau mot de passe — espace client AREPROG',
@@ -307,7 +310,7 @@ async function reinit(body) {
   if (mdp.length < C.MDP_MIN || mdp.length > 200) return { status: 400, body: { error: `Mot de passe : ${C.MDP_MIN} caractères minimum` } };
   const ref = comptes().doc(p.c);
   const snap = await ref.get();
-  if (!snap.exists || C.empreinte(snap.data().mdp) !== p.v) return perime; // déjà utilisé
+  if (!snap.exists || C.empreinte(snap.data().mdp) !== p.v || snap.data().bloque) return perime; // déjà utilisé (ou compte suspendu)
   const hash = await C.hacher(mdp);
   await ref.update({ mdp: hash, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
   const c = { ...snap.data(), mdp: hash };
@@ -631,6 +634,8 @@ async function commande(s, body, event) {
 }
 
 exports.ETAPES = ETAPES;
+// Réutilisés par la fonction `comptes-clients` (fiche compte de la gestion).
+exports._admin = { oubli, lireCoordonnees, erreurCoordonnees, emailValide };
 
 // Débit par famille d'actions (par IP, fenêtre de 10 min).
 const LIMITES = {

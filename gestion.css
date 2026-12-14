@@ -1485,6 +1485,51 @@ a.tb-icon-btn{text-decoration:none}
   .rep-cols{grid-template-columns:1fr}
 }
 
+/* ── Comptes clients (filtre de l'onglet Réparations + fiche en fenêtre) ── */
+.cc-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.cc-ligne .rep-top{grid-template-columns:150px minmax(0,1fr) 120px auto}
+.cc-stat{font-size:12.5px;color:var(--text-dim);text-align:right;line-height:1.3}
+.cc-stat b{font-family:var(--fm);font-size:15px;color:var(--text)}
+.cc-stat small{display:block;color:var(--blue);font-size:11.5px}
+.rdv-box.cc-box{width:760px;max-width:100%;position:relative}
+.cc-x{position:absolute;top:14px;right:14px;border:none;background:transparent;font-size:18px;color:var(--muted);cursor:pointer;padding:4px 8px}
+.cc-tete{padding-right:28px;margin-bottom:14px}
+.cc-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.cc-contacts{display:flex;flex-wrap:wrap;gap:6px}
+.cc-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 16px}
+.cc-kpis>div{background:var(--bg3);border-radius:6px;padding:8px 10px}
+.cc-kpis b{display:block;font-family:var(--fm);font-size:16px;color:var(--text)}
+.cc-kpis span{font-size:11.5px;color:var(--muted)}
+.cc-kpis .due b{color:var(--red)}
+.cc-liste{margin:0 0 16px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cc-dos{display:grid;grid-template-columns:130px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 10px;font-size:13px;cursor:pointer;border-top:1px solid var(--line)}
+.cc-dos:first-child{border-top:none}
+.cc-dos:hover{background:var(--bg3)}
+.cc-dos .rep-num{width:auto}
+.cc-dos-main{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-dim)}
+.cc-dos-main b{color:var(--text);font-weight:600}
+.cc-dos-etape{font-size:11.5px;padding:2px 7px;border-radius:3px;background:rgba(13,91,175,.1);color:var(--blue);white-space:nowrap}
+.cc-dos-etape.ok{background:rgba(11,122,82,.12);color:var(--green)}
+.cc-dos-etape.off{background:var(--bg3);color:var(--muted)}
+.cc-vide{padding:12px;font-size:13px;color:var(--muted)}
+.cc-edit{margin:0 0 16px}
+.cc-edit summary{cursor:pointer;list-style:revert}
+.cc-grille,.cc-pro{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.cc-pro{grid-column:1/-1}
+.cc-pro[hidden]{display:none}
+.cc-grille .fr input,.cc-grille .fr select{width:100%}
+.cc-actions{margin-top:0;padding-top:0;border-top:none}
+.cc-danger{color:var(--red)}
+@media(max-width:1000px){
+  .cc-ligne .rep-top{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:640px){
+  .cc-kpis{grid-template-columns:1fr 1fr}
+  .cc-dos{grid-template-columns:minmax(0,1fr) auto}
+  .cc-dos .rep-date,.cc-dos .rep-prix{display:none}
+  .cc-grille,.cc-pro{grid-template-columns:1fr}
+}
+
 /* ── Recherche rapide Ctrl/⌘+K ── */
 .qs-modal{position:fixed;inset:0;z-index:400;background:var(--overlay);display:flex;justify-content:center;align-items:flex-start;padding:11vh 16px 16px}
 .qs-modal[hidden]{display:none}
