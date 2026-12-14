@@ -11,6 +11,9 @@
 //                                             e-mail : l'identifiant change, ses dossiers
 //                                             suivent, le client se reconnecte)
 //   POST {action:'bloquer', id, bloque}       suspend / réactive (connexion et sessions refusées)
+//   POST {action:'conditions', id, sansAcompte, factureMensuelle}
+//                                             conditions d'un compte pro : `conditionsPro =
+//                                             {sansAcompte, factureMensuelle, majLe, majPar}`
 //   POST {action:'reinit', id}                envoie au client un lien de nouveau mot de passe
 //   POST {action:'supprimer', id, email}      supprime le compte (ses dossiers restent)
 
@@ -44,6 +47,7 @@ function vueCompte(id, c) {
   return {
     ...C.publicCompte(id, c),
     bloque: !!c.bloque, creeLe: iso(c.createdAt), majLe: iso(c.updatedAt),
+    conditionsPro: c.conditionsPro ? { sansAcompte: !!c.conditionsPro.sansAcompte, factureMensuelle: !!c.conditionsPro.factureMensuelle, majLe: c.conditionsPro.majLe || null, majPar: c.conditionsPro.majPar || '' } : null,
   };
 }
 
@@ -138,6 +142,16 @@ async function bloquer(body, par) {
   return { status: 200, body: { ok: true, bloque } };
 }
 
+// Garage de confiance (pas d'acompte demandé) / facturation groupée en fin de mois.
+async function conditions(body, par) {
+  const snap = await lireCompte(body.id);
+  if (!snap) return { status: 404, body: { error: 'Compte introuvable' } };
+  if (snap.data().type !== 'pro') return { status: 400, body: { error: 'Réservé aux comptes professionnels' } };
+  const conditionsPro = { sansAcompte: !!body.sansAcompte, factureMensuelle: !!body.factureMensuelle, majLe: new Date().toISOString(), majPar: par };
+  await snap.ref.update({ conditionsPro, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  return { status: 200, body: { ok: true, conditionsPro } };
+}
+
 async function reinit(body) {
   const snap = await lireCompte(body.id);
   if (!snap) return { status: 404, body: { error: 'Compte introuvable' } };
@@ -184,6 +198,7 @@ exports.handler = async (event) => {
     else if (body.action === 'compte') res = await compte(body);
     else if (body.action === 'maj') res = await maj(body, par);
     else if (body.action === 'bloquer') res = await bloquer(body, par);
+    else if (body.action === 'conditions') res = await conditions(body, par);
     else if (body.action === 'reinit') res = await reinit(body);
     else if (body.action === 'supprimer') res = await supprimer(body);
     else res = { status: 400, body: { error: 'Action inconnue' } };

@@ -8236,6 +8236,11 @@ function paintCompte() {
     + '</div>'
     + '<div class="rep-h">Dossiers</div><div class="cc-liste">' + lignesDossiers + '</div>'
     + '<div class="rep-h">Devis &amp; factures</div><div class="cc-liste">' + lignesDocs + '</div>'
+    + (pro ? '<div class="rep-h">Conditions pro</div><div class="cc-cond">'
+        + '<label><input type="checkbox" id="cc-sansAcompte"' + (c.conditionsPro && c.conditionsPro.sansAcompte ? ' checked' : '') + ' onchange="ccConditions()"/> <span><b>Garage de confiance</b> : pas d\'acompte demandé</span></label>'
+        + '<label><input type="checkbox" id="cc-factureMensuelle"' + (c.conditionsPro && c.conditionsPro.factureMensuelle ? ' checked' : '') + ' onchange="ccConditions()"/> <span><b>Facturation groupée</b> en fin de mois</span></label>'
+        + '<small id="cc-cond-etat">' + (c.conditionsPro && c.conditionsPro.majLe ? 'Modifié le ' + escHtml(new Date(c.conditionsPro.majLe).toLocaleDateString('fr-FR')) + (c.conditionsPro.majPar ? ' par ' + escHtml(c.conditionsPro.majPar) : '') : '') + '</small>'
+      + '</div>' : '')
     + '<details class="cc-edit"><summary class="rep-h">Coordonnées du compte</summary>'
       + '<div class="cc-grille">'
         + '<div class="fr"><label for="cc-type">Type de compte</label><select id="cc-type" onchange="ccTypeChange()"><option value="part"' + (pro ? '' : ' selected') + '>Particulier</option><option value="pro"' + (pro ? ' selected' : '') + '>Professionnel (tarif pro)</option></select></div>'
@@ -8293,6 +8298,22 @@ async function ccEnregistrer() {
     $('cc-err').style.color = '';
     $('cc-err').textContent = e.message;
     $('cc-save').disabled = false;
+  }
+}
+
+async function ccConditions() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  var corps = { action: 'conditions', id: c.id, sansAcompte: $('cc-sansAcompte').checked, factureMensuelle: $('cc-factureMensuelle').checked };
+  $('cc-cond-etat').textContent = 'Enregistrement…';
+  try {
+    var j = await comptesApi(corps);
+    c.conditionsPro = j.conditionsPro;
+    ccMajListe(c.id, { conditionsPro: j.conditionsPro });
+    $('cc-cond-etat').textContent = '✓ Enregistré';
+  } catch (e) {
+    $('cc-sansAcompte').checked = !!(c.conditionsPro && c.conditionsPro.sansAcompte);
+    $('cc-factureMensuelle').checked = !!(c.conditionsPro && c.conditionsPro.factureMensuelle);
+    $('cc-cond-etat').textContent = 'Impossible : ' + e.message;
   }
 }
 

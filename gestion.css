@@ -1512,6 +1512,9 @@ a.tb-icon-btn{text-decoration:none}
 .cc-dos-etape.ok{background:rgba(11,122,82,.12);color:var(--green)}
 .cc-dos-etape.off{background:var(--bg3);color:var(--muted)}
 .cc-vide{padding:12px;font-size:13px;color:var(--muted)}
+.cc-cond{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:0 0 16px;font-size:13px}
+.cc-cond label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.cc-cond small{color:var(--muted);font-size:11.5px}
 .cc-edit{margin:0 0 16px}
 .cc-edit summary{cursor:pointer;list-style:revert}
 .cc-grille,.cc-pro{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
