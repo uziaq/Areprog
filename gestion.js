@@ -5713,9 +5713,9 @@ function majBadgesNav() {
   };
   setB('envois', d.envois.length);
   setB('impayes', d.impayesTous);
-  setB('reparations', d.reparations.filter(function(x){ return !estBoutique(x); }).length);
+  setB('reparations', d.reparations.filter(function(x){ return !estBoutique(x); }).length + avisEnAttente());
   setB('boutique', d.reparations.filter(estBoutique).length);
-  setB('traiter', d.demandes.length + d.reparations.length + d.envois.length + d.impayes.length);
+  setB('traiter', d.demandes.length + d.reparations.length + d.envois.length + d.impayes.length + avisEnAttente());
 }
 
 // ── Écran « Aujourd'hui » (lecture seule) ──────────────────────
@@ -7288,6 +7288,7 @@ function renderDemandes() {
   }
   el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;text-align:center;padding:20px">Chargement…</div>';
 
+  chargerAvis();
   db.collection('leads').orderBy('createdAt', 'desc').limit(200).get()
     .then(function(snap) {
       var out = [];
@@ -7583,7 +7584,10 @@ function paintReparations() {
     var b = $('rchip-' + f);
     if (b) b.classList.toggle('active', f === _repFilter);
   });
+  if ($('rcount-avis')) $('rcount-avis').textContent = avisEnAttente() || '';
+  if ($('rchip-avis')) $('rchip-avis').classList.toggle('active', _repFilter === 'avis');
   if (!el) return;
+  if (_repFilter === 'avis') { el.innerHTML = listeAvis(); return; }
   if (_demandesEtat === 'attente' && !tous.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
 
   var q = ($('rep-search') && $('rep-search').value || '').trim().toLowerCase();
@@ -8093,6 +8097,127 @@ function ligneComptePro(d) {
         + (d.statut === 'nouveau' ? '<button class="btn-s btn-sm" onclick="marquerDemande(\'' + ref + '\',\'traite\')">✓ Vu</button>' : '')
       + '</div>'
     + '</div></div>';
+}
+
+// ── Avis clients (leads.avis, déposés via /reparation/avis) ─────────────
+// Publiés sur la fiche du boîtier une fois validés ici. Règle (art. L111-7-2 et
+// D111-16 s. C. conso, rappelée sur le site) : on publie les avis négatifs comme
+// les positifs ; un refus seulement pour injure, données personnelles, pub ou
+// hors sujet, et le client reçoit le motif par e-mail.
+var _avis = [];
+var _avisEtat = 'attente';
+var AVIS_MOTIFS = [
+  'propos injurieux ou diffamatoires',
+  'données personnelles (nom complet, téléphone, plaque, adresse…)',
+  'contenu sans rapport avec la réparation',
+  'publicité ou lien vers un autre site'
+];
+
+function chargerAvis() {
+  if (!db) return;
+  db.collection('leads').where('avis.statut', 'in', ['attente', 'publie', 'refuse']).get()
+    .then(function(snap) {
+      var out = [];
+      snap.forEach(function(doc) {
+        var x = doc.data();
+        out.push({ id: doc.id, dossier: x.dossier || '', nom: x.name || '', email: x.email || ((x.reparation || {}).contact || {}).email || '', avis: x.avis });
+      });
+      _avis = out.sort(function(a, b) { return String(b.avis.at || '').localeCompare(String(a.avis.at || '')); });
+      _avisEtat = 'ok';
+      paintReparations();
+      majBadgesNav();
+    })
+    .catch(function(e) { _avisEtat = 'erreur:' + e.message; paintReparations(); });
+}
+
+function avisEnAttente() {
+  return (_avis || []).filter(function(x){ return x.avis.statut === 'attente'; }).length;
+}
+
+function etoilesTxt(n) { return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(n); }
+
+function listeAvis() {
+  if (_avisEtat === 'attente') return '<div class="rep-vide">Chargement…</div>';
+  if (_avisEtat.indexOf('erreur:') === 0) return '<div class="rep-vide" style="color:#ef4444">Erreur : ' + escHtml(_avisEtat.slice(7)) + '</div>';
+  var pub = _avis.filter(function(x){ return x.avis.statut === 'publie'; });
+  var moy = pub.length ? pub.reduce(function(s, x){ return s + x.avis.note; }, 0) / pub.length : 0;
+  var tete = '<div class="av-g-tete">' + (pub.length ? '<b>' + moy.toFixed(1).replace('.', ',') + ' / 5</b> sur ' + pub.length + ' avis publié' + (pub.length > 1 ? 's' : '') + ' · ' : '')
+    + 'Demande automatique par e-mail 15 jours après « Expédiée ». À publier, que l\'avis soit bon ou mauvais : un refus ne se justifie que par un motif de la charte (injure, données personnelles, hors sujet, pub).</div>';
+  if (!_avis.length) return tete + '<div class="rep-vide">Aucun avis pour l\'instant.</div>';
+  return tete + _avis.map(ligneAvis).join('');
+}
+
+function ligneAvis(x) {
+  var a = x.avis;
+  var id = escHtml(x.id);
+  var tag = a.statut === 'publie' ? '<span class="rep-tag ok">En ligne</span>'
+    : a.statut === 'refuse' ? '<span class="rep-tag">Refusé</span>' : '<span class="rep-tag new">À valider</span>';
+  var quand = a.at ? new Date(a.at).toLocaleDateString('fr-FR') : '';
+  return '<div class="rep-ligne av-g' + (a.statut === 'attente' ? ' is-new' : '') + '" data-avis="' + id + '">'
+    + '<div class="rep-top">'
+      + '<div class="rep-id"><span class="rep-num">' + escHtml(x.dossier) + '</span>' + tag + '<span class="rep-date">' + escHtml(quand) + '</span></div>'
+      + '<div class="rep-main"><div class="rep-boitier"><span class="av-g-stars" title="' + a.note + ' / 5">' + etoilesTxt(a.note) + '</span> ' + escHtml(a.auteur || '') + '</div>'
+        + '<div class="rep-sub">' + escHtml([a.boitierNom, a.vehicule, x.nom].filter(Boolean).join(' · ')) + '</div></div>'
+    + '</div>'
+    + '<div class="av-g-texte">' + (a.texte ? escHtml(a.texte).replace(/\n/g, '<br>') : '<i>Sans commentaire, note seule.</i>') + '</div>'
+    + (a.reponse ? '<div class="av-g-rep"><b>Votre réponse :</b> ' + escHtml(a.reponse).replace(/\n/g, '<br>') + '</div>' : '')
+    + (a.statut === 'refuse' && a.motif ? '<div class="av-g-rep"><b>Motif du refus :</b> ' + escHtml(a.motif) + '</div>' : '')
+    + '<div class="rep-actions">'
+      + (a.statut !== 'publie' ? '<button class="btn-p btn-sm" onclick="modererAvis(\'' + id + '\',\'publie\')">✓ Publier</button>' : '<button class="btn-s btn-sm" onclick="modererAvis(\'' + id + '\',\'attente\')">Retirer du site</button>')
+      + (a.statut !== 'refuse' ? '<button class="btn-s btn-sm" onclick="refuserAvis(\'' + id + '\')">✕ Refuser</button>' : '')
+      + '<button class="btn-s btn-sm" onclick="repondreAvis(\'' + id + '\')">💬 ' + (a.reponse ? 'Modifier la réponse' : 'Répondre publiquement') + '</button>'
+      + (a.boitier && a.boitier !== 'autre' ? '<a class="btn-s btn-sm" href="/reparation/' + escHtml(a.boitier) + '#avis" target="_blank" rel="noopener">Voir la fiche</a>' : '')
+    + '</div></div>';
+}
+
+function trouverAvis(id) { return _avis.filter(function(x){ return x.id === id; })[0]; }
+
+function majAvis(id, champs) {
+  var x = trouverAvis(id);
+  if (!x || !db) return Promise.reject(new Error('Avis introuvable'));
+  var maj = {};
+  Object.keys(champs).forEach(function(k){ maj['avis.' + k] = champs[k]; });
+  maj['avis.modereLe'] = new Date().toISOString();
+  return db.collection('leads').doc(id).update(maj).then(function() {
+    Object.keys(champs).forEach(function(k){ x.avis[k] = champs[k]; });
+    paintReparations();
+    majBadgesNav();
+  }).catch(function(e) { alert('Impossible d\'enregistrer : ' + e.message); throw e; });
+}
+
+function modererAvis(id, statut) {
+  majAvis(id, statut === 'publie' ? { statut: 'publie', motif: '' } : { statut: statut });
+}
+
+function refuserAvis(id) {
+  var x = trouverAvis(id);
+  if (!x) return;
+  var choix = prompt('Motif du refus (envoyé au client) :\n'
+    + AVIS_MOTIFS.map(function(m, i){ return (i + 1) + '. ' + m; }).join('\n')
+    + '\n\nTapez 1 à ' + AVIS_MOTIFS.length + ', ou écrivez un autre motif. Une note basse ou une critique n\'est pas un motif de refus.', '1');
+  if (choix === null) return;
+  choix = choix.trim();
+  var motif = AVIS_MOTIFS[Number(choix) - 1] || choix;
+  if (!motif) return;
+  majAvis(id, { statut: 'refuse', motif: motif.slice(0, 300) }).then(function() {
+    if (!x.email) { alert('Avis refusé. Pas d\'e-mail connu : prévenez le client du motif par un autre moyen.'); return; }
+    var html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55">'
+      + '<p>Bonjour,</p><p>Merci d\'avoir pris le temps de donner votre avis sur la réparation de votre ' + escHtml(x.avis.boitierNom || 'boîtier') + ' (dossier ' + escHtml(x.dossier) + ').</p>'
+      + '<p>Nous ne pouvons pas le publier tel quel, pour le motif suivant : <strong>' + escHtml(motif) + '</strong>.</p>'
+      + '<p>Si vous le souhaitez, répondez à cet e-mail avec une version modifiée : nous la publierons. Et si un problème persiste avec votre boîtier, appelez-nous au 06 67 92 46 30, la réparation est garantie.</p>'
+      + '<p>Cordialement,<br><strong>AREPROG</strong></p></div>';
+    envoyerEmail(x.email, 'Votre avis sur le dossier ' + x.dossier, html)
+      .then(function(){ alert('Avis refusé, motif envoyé au client.'); })
+      .catch(function(e){ alert('Avis refusé, mais l\'e-mail au client a échoué (' + (e.text || e.message) + ') : prévenez-le du motif.'); });
+  }).catch(function(){});
+}
+
+function repondreAvis(id) {
+  var x = trouverAvis(id);
+  if (!x) return;
+  var r = prompt('Réponse publique de l\'atelier, affichée sous l\'avis (vide = aucune) :', x.avis.reponse || '');
+  if (r === null) return;
+  majAvis(id, { reponse: r.trim().slice(0, 1000) }).catch(function(){});
 }
 
 function toggleReparation(ref) {
