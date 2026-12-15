@@ -1,0 +1,248 @@
+// Suivi des dossiers de réparation et des commandes de la boutique — partie
+// serveur partagée par `reparation` (réponse au devis complémentaire),
+// `livraison` (action `notifier` appelée par la gestion après un changement
+// d'étape), `paiement` (solde réglé) et `mcp` (modifier_statut_demande).
+//
+//   ETAPES              étapes d'une réparation vues par le client (mêmes clés que
+//                       REP_ETAPES dans gestion.js)
+//   notifierEtape()     e-mail au client pour l'étape en cours du dossier. Idempotent :
+//                       `reparation.notifs[etape]` compte les e-mails déjà envoyés pour
+//                       cette étape, comparé au nombre de passages dans `etapes[]`
+//                       (une étape revisitée renvoie un e-mail, un double appel non).
+//   facturesDossier()   factures liées au dossier (`demandeRef == 'leads:<id>'`)
+//   soldeDossier()      reste dû total de ces factures → règle « solde avant retour »
+//
+// Pas de SMS : aucun fournisseur n'est configuré (Resend ne fait que l'e-mail).
+
+const P = require('./paiement');
+const BQ = require('./boutique');
+
+const SITE = P.SITE;
+const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
+const NOTIF_TO_EMAIL = 'contact@areprog.fr';
+
+// Étapes d'une réparation, dans l'ordre. `option: true` : affichée seulement si le
+// dossier y est passé. Après un refus du devis complémentaire, le dossier passe par
+// `non_reparee` (retour sans réparation) au lieu de `reparation` → `prete`.
+const ETAPES = [
+  { k: 'enregistree', t: 'Demande enregistrée', d: 'Nous attendons votre colis.' },
+  { k: 'recue', t: 'Pièce reçue', d: 'Votre boîtier est arrivé à l\'atelier.' },
+  { k: 'diagnostic', t: 'Diagnostic en cours', d: 'Sauvegarde et tests du boîtier.' },
+  { k: 'attente_accord', t: 'Devis complémentaire à valider', d: 'La panne dépasse le forfait : acceptez ou refusez le devis dans votre espace.', option: true },
+  { k: 'reparation', t: 'Réparation en cours', d: 'Intervention sur la carte et essais.' },
+  { k: 'non_reparee', t: 'Retour sans réparation', d: 'Devis refusé : le boîtier vous est renvoyé en l\'état.', option: true },
+  { k: 'prete', t: 'Réparée, en attente de règlement', d: 'Réglez la facture en ligne : le boîtier repart dès le paiement.' },
+  { k: 'expediee', t: 'Expédiée', d: 'Votre boîtier est en route.' },
+];
+const ANNULEE = { k: 'annulee', t: 'Dossier clos', d: 'Contactez-nous pour toute question.' };
+
+// Étapes du dossier telles que le client les voit (barre d'avancement).
+function etapesVisibles(etape, passees) {
+  if (etape === 'annulee') return [...ETAPES.filter((e) => passees[e.k]), ANNULEE];
+  const refus = etape === 'non_reparee' || (passees.non_reparee && etape === 'expediee' && !passees.reparation);
+  return ETAPES.filter((e) => {
+    if (refus) return e.k !== 'reparation' && e.k !== 'prete' && (!e.option || passees[e.k] || e.k === etape);
+    if (e.k === 'non_reparee') return false;
+    return !e.option || passees[e.k] || e.k === etape;
+  });
+}
+
+function libelleEtape(lead, etape) {
+  if (lead.source === 'boutique') {
+    const b = (lead.reparation && lead.reparation.boutique) || {};
+    const liste = BQ.ETAPES[b.option === 'clonage' ? 'clonage' : 'vierge'];
+    return liste.find((e) => e.k === etape) || (etape === 'annulee' ? BQ.ANNULEE : null);
+  }
+  return ETAPES.find((e) => e.k === etape) || (etape === 'annulee' ? ANNULEE : null);
+}
+
+const escape = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const eur = (n) => P.round2(n).toFixed(2).replace('.', ',') + ' €';
+const STYLE = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55';
+const bouton = (href, txt, couleur) => `<a href="${href}" style="display:inline-block;background:${couleur || '#0d5baf'};color:#fff;text-decoration:none;padding:11px 20px;border-radius:6px;font-weight:bold">${txt}</a>`;
+
+async function envoyerMail({ to, subject, html, replyTo, attachments }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !to) return false;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || NOTIF_TO_EMAIL, subject, html, attachments: attachments && attachments.length ? attachments : undefined }),
+  });
+  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
+  return true;
+}
+
+// ── Factures du dossier ─────────────────────────────────────────────────
+async function facturesDossier(db, leadId) {
+  const snap = await db.collection('docs').where('demandeRef', '==', 'leads:' + leadId).get();
+  return snap.docs.map((x) => x.data()).filter((d) => d.type === 'facture' && d.statut !== 'annulé');
+}
+
+// Reste dû total du dossier. `aucune` : aucune facture émise.
+async function soldeDossier(db, leadId) {
+  const f = await facturesDossier(db, leadId);
+  return { reste: P.round2(f.reduce((s, d) => s + P.resteDu(d), 0)), aucune: !f.length, factures: f };
+}
+
+// Le retour d'un dossier exige-t-il encore un paiement ? → message d'erreur ou ''.
+// Réparation réparée : au moins une facture, entièrement réglée. Retour sans
+// réparation ou commande de la boutique : les factures émises doivent être réglées.
+async function blocageRetour(db, leadId, lead) {
+  const s = await soldeDossier(db, leadId);
+  const r = lead.reparation || {};
+  if (s.reste > 0) return { message: `Solde non réglé : ${eur(s.reste)} restent dus sur ${s.factures.length > 1 ? 'les factures' : 'la facture'} du dossier.`, reste: s.reste };
+  if (s.aucune && lead.source === 'reparation' && r.etape !== 'non_reparee' && r.etape !== 'annulee') {
+    return { message: 'Aucune facture sur ce dossier : créez-la et faites-la régler avant l\'étiquette retour.', reste: 0, aucune: true };
+  }
+  return null;
+}
+
+// ── Devis complémentaire ────────────────────────────────────────────────
+// Lignes du devis telles que le client les voit (libellé, quantité, total HT).
+function lignesDevis(d) {
+  return (d.lines || []).filter((l) => l.label).map((l) => {
+    const brut = (Number(l.pu) || 0) * (Number(l.qte) || 1);
+    const remise = l.remiseType === 'eur' ? Number(l.remise) || 0 : brut * (Number(l.remise) || 0) / 100;
+    return { label: String(l.label).slice(0, 160), desc: String(l.desc || '').slice(0, 300), qte: Number(l.qte) || 1, ht: P.round2(brut - remise) };
+  });
+}
+
+async function devisComplement(db, r) {
+  const c = r && r.complement;
+  if (!c || !c.devisId) return null;
+  const snap = await db.collection('docs').doc(String(c.devisId)).get();
+  if (!snap.exists) return null;
+  const d = snap.data();
+  return { num: d.num || c.devisNum || '', lignes: lignesDevis(d), ht: P.round2(d.ht), tva: P.round2(d.tva), ttc: P.round2(d.ttc), statutDevis: d.statut };
+}
+
+function tableauDevis(dv) {
+  return '<table style="font-size:14px;border-collapse:collapse;width:100%;margin:8px 0 14px">'
+    + dv.lignes.map((l) => `<tr><td style="padding:6px 10px 6px 0;border-bottom:1px solid #e5e7eb">${escape(l.label)}${l.qte !== 1 ? ' × ' + l.qte : ''}${l.desc ? `<br><span style="color:#666;font-size:12.5px">${escape(l.desc)}</span>` : ''}</td><td style="padding:6px 0;border-bottom:1px solid #e5e7eb;text-align:right;white-space:nowrap">${escape(eur(l.ht))} HT</td></tr>`).join('')
+    + `<tr><td style="padding:8px 10px 0 0;text-align:right;color:#666">Total HT</td><td style="padding:8px 0 0;text-align:right">${escape(eur(dv.ht))}</td></tr>`
+    + `<tr><td style="padding:2px 10px 0 0;text-align:right;color:#666">TVA</td><td style="padding:2px 0 0;text-align:right">${escape(eur(dv.tva))}</td></tr>`
+    + `<tr><td style="padding:2px 10px 0 0;text-align:right"><strong>Total TTC</strong></td><td style="padding:2px 0 0;text-align:right"><strong>${escape(eur(dv.ttc))}</strong></td></tr>`
+    + '</table>';
+}
+
+// ── E-mail de suivi ─────────────────────────────────────────────────────
+// Étapes sans e-mail : la création du dossier et le paiement d'une commande ont déjà le leur.
+const SANS_MAIL = ['enregistree', 'attente_paiement', 'payee'];
+
+async function contenuMail(db, leadId, lead, etape) {
+  const r = lead.reparation || {};
+  const ct = r.contact || {};
+  const btq = lead.source === 'boutique';
+  const e = libelleEtape(lead, etape);
+  if (!e) return null;
+  const lienEspace = `${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier || '')}`;
+  const objet = btq ? 'commande' : 'réparation';
+  let corps = '', sujet = `${e.t} — ${btq ? 'commande' : 'dossier'} ${lead.dossier}`, cta = bouton(lienEspace, btq ? 'Suivre ma commande' : 'Suivre ma réparation');
+
+  if (etape === 'recue') {
+    corps = btq ? '<p>Votre calculateur d\'origine est bien arrivé à l\'atelier. Nous lançons le clonage.</p>'
+      : `<p>Votre boîtier est bien arrivé à l'atelier${r.envoi === 'atelier' ? '' : ' en bon état'}. Le diagnostic démarre : vous êtes prévenu par e-mail à chaque étape.</p>`;
+  } else if (etape === 'diagnostic') {
+    corps = '<p>Nous sauvegardons les données de votre boîtier et le testons sur banc. Si la panne dépasse le forfait annoncé, vous recevez un devis complémentaire <strong>avant toute intervention</strong> : rien n\'est fait sans votre accord.</p>';
+  } else if (etape === 'attente_accord') {
+    const dv = await devisComplement(db, r);
+    sujet = `Devis complémentaire à valider — dossier ${lead.dossier}`;
+    corps = '<p>Le diagnostic est terminé : la panne de votre boîtier dépasse le forfait de réparation. Voici le devis complémentaire'
+      + (dv && dv.num ? ` <strong>${escape(dv.num)}</strong>` : '') + ' :</p>'
+      + (dv ? tableauDevis(dv) : '')
+      + '<p>Dans votre espace client, vous pouvez :</p><ul style="padding-left:18px;margin:0 0 12px">'
+      + '<li><strong>accepter</strong> le devis : nous lançons la réparation ;</li>'
+      + '<li>ou le <strong>refuser</strong> : votre boîtier vous est renvoyé <strong>sans réparation</strong>, en l\'état.</li></ul>';
+    cta = bouton(lienEspace, 'Répondre au devis', '#0b7a52');
+  } else if (etape === 'reparation') {
+    corps = r.complement && r.complement.statut === 'accepte'
+      ? '<p>Merci pour votre accord sur le devis complémentaire. La réparation est en cours : intervention sur la carte puis essais sur banc.</p>'
+      : '<p>Le diagnostic est fait et la panne entre dans le forfait : la réparation est en cours (intervention sur la carte puis essais sur banc).</p>';
+  } else if (etape === 'non_reparee') {
+    const s = await soldeDossier(db, leadId);
+    corps = '<p>Vous avez choisi de ne pas faire réaliser le devis complémentaire : votre boîtier vous est renvoyé <strong>sans réparation</strong>, dans l\'état où nous l\'avons reçu.</p>'
+      + (s.reste > 0 ? `<p>Reste à régler avant le retour : <strong>${escape(eur(s.reste))}</strong>. Le paiement se fait par carte depuis votre espace client.</p>` : '<p>Nous préparons le colis retour : vous recevez le n° de suivi dès l\'expédition.</p>');
+  } else if (etape === 'prete' && !btq) {
+    const s = await soldeDossier(db, leadId);
+    const liens = [];
+    if (P.actif()) {
+      for (const f of s.factures) if (P.resteDu(f) > 0) liens.push({ f, url: await P.assurerLien(db, f) });
+    }
+    corps = '<p>Bonne nouvelle : <strong>votre boîtier est réparé</strong> et a passé les essais sur banc.</p>'
+      + (s.reste > 0
+        ? `<p>Reste à régler : <strong>${escape(eur(s.reste))}</strong>. ${r.envoi === 'atelier' ? 'Vous pouvez régler en ligne ou à l\'atelier, au retrait.' : 'Le boîtier repart en envoi suivi <strong>dès le règlement</strong> : l\'étiquette retour est créée automatiquement au paiement.'}</p>`
+          + liens.map((x) => `<p>${bouton(x.url, `Payer ${escape(eur(P.resteDu(x.f)))} par carte`, '#0b7a52')} <span style="color:#666;font-size:12.5px">facture ${escape(x.f.num || '')}</span></p>`).join('')
+        : s.aucune ? '<p>La facture vous parvient très vite ; le boîtier repart dès son règlement.</p>'
+        : `<p>Votre facture est réglée : ${r.envoi === 'atelier' ? 'nous vous appelons pour le retrait à l\'atelier.' : 'le boîtier repart très vite en envoi suivi.'}</p>`);
+  } else if (etape === 'prete' && btq) {
+    corps = '<p>Le clonage est terminé. Réglez la facture du clonage depuis votre espace client : vos deux calculateurs repartent dès le paiement.</p>';
+  } else if (etape === 'preparation') {
+    corps = '<p>Votre calculateur est compatible avec vos références : nous le contrôlons et l\'emballons.</p>';
+  } else if (etape === 'clonage') {
+    corps = '<p>Nous lisons les données de votre calculateur d\'origine pour les écrire sur le calculateur d\'occasion.</p>';
+  } else if (etape === 'expediee') {
+    const retrait = btq ? (r.boutique || {}).livraison === 'retrait' : r.envoi === 'atelier';
+    const url = r.colis && /^https:\/\//.test(r.colis.suiviUrl || '') ? r.colis.suiviUrl : '';
+    sujet = retrait ? `${btq ? 'Commande' : 'Dossier'} ${lead.dossier} remis` : `${btq ? 'Votre commande' : 'Votre boîtier'} est en route — ${lead.dossier}`;
+    corps = retrait ? `<p>${btq ? 'Votre commande vous a été remise' : 'Votre boîtier vous a été rendu'} à l'atelier. Merci de votre confiance !</p>`
+      : `<p>${btq ? 'Votre colis' : 'Votre boîtier'} vient de partir en envoi suivi${r.colis && r.colis.transporteur ? ` (${escape(r.colis.transporteur)})` : ''}.</p>`
+        + (r.suiviColis ? `<p>N° de suivi : <strong>${escape(r.suiviColis)}</strong>${url ? ` — <a href="${escape(url)}">suivre le colis</a>` : ''}</p>` : '')
+        + (btq ? '' : '<p><strong>Au remontage</strong> : batterie débranchée pendant le branchement du boîtier, puis effacez les codes défaut. Un souci ? Appelez-nous avant toute autre manipulation.</p>');
+  } else if (etape === 'annulee') {
+    corps = `<p>Votre ${objet} ${escape(lead.dossier)} est close. Pour toute question, répondez simplement à cet e-mail.</p>`;
+  } else {
+    corps = `<p>${escape(e.d)}</p>`;
+  }
+
+  const html = `<div style="${STYLE}"><p>Bonjour ${escape(ct.prenom || '')},</p>`
+    + `<p style="margin:0 0 6px;color:#666;font-size:13px">${btq ? 'Commande' : 'Dossier'} ${escape(lead.dossier)} · ${escape(r.boitierNom || '')}</p>`
+    + `<p style="margin:0 0 14px;font-size:17px"><strong>${escape(e.t)}</strong></p>`
+    + corps
+    + `<p style="margin-top:18px">${cta}</p>`
+    + '<p style="color:#666;font-size:13px;margin-top:20px">Une question ? Répondez à cet e-mail ou appelez le <a href="tel:+33667924630">06 67 92 46 30</a>.<br><strong>AREPROG</strong> — Réparation électronique automobile · Biarritz</p></div>';
+  return { sujet, html, to: ct.email || lead.email };
+}
+
+// Envoie l'e-mail de l'étape en cours (ou `o.etape` si c'est bien l'étape en cours).
+// → { envoye: bool, raison?: string }
+async function notifierEtape(db, leadId, o) {
+  o = o || {};
+  const ref = db.collection('leads').doc(String(leadId));
+  const snap = await ref.get();
+  if (!snap.exists) return { envoye: false, raison: 'dossier introuvable' };
+  const lead = snap.data();
+  const r = lead.reparation;
+  if (!r || (lead.source !== 'reparation' && lead.source !== 'boutique')) return { envoye: false, raison: 'pas un dossier' };
+  const etape = r.etape || 'enregistree';
+  if (o.etape && o.etape !== etape) return { envoye: false, raison: 'étape changée depuis' };
+  if (SANS_MAIL.indexOf(etape) >= 0) return { envoye: false, raison: 'pas d\'e-mail pour cette étape' };
+  const passages = (lead.etapes || []).filter((e) => e.etape === etape).length || 1;
+  const deja = Number((r.notifs || {})[etape]) || 0;
+  if (deja >= passages && !o.forcer) return { envoye: false, raison: 'déjà envoyé' };
+  const m = await contenuMail(db, leadId, lead, etape);
+  if (!m || !m.to) return { envoye: false, raison: 'pas d\'adresse e-mail' };
+  // Réserve l'envoi avant d'envoyer : deux appels simultanés n'envoient qu'un e-mail.
+  const reserve = await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const n = Number((((s.data() || {}).reparation || {}).notifs || {})[etape]) || 0;
+    if (n >= passages && !o.forcer) return false;
+    tx.update(ref, { ['reparation.notifs.' + etape]: passages });
+    return true;
+  });
+  if (!reserve) return { envoye: false, raison: 'déjà envoyé' };
+  try {
+    const ok = await envoyerMail({ to: m.to, subject: m.sujet, html: m.html });
+    if (!ok) throw new Error('RESEND_API_KEY absente');
+    await ref.update({ 'reparation.dernierMail': { etape, at: new Date().toISOString(), sujet: m.sujet } });
+    return { envoye: true, etape };
+  } catch (e) {
+    await ref.update({ ['reparation.notifs.' + etape]: deja }).catch(() => {});
+    throw e;
+  }
+}
+
+module.exports = {
+  ETAPES, ANNULEE, SANS_MAIL, etapesVisibles, libelleEtape, facturesDossier, soldeDossier, blocageRetour,
+  lignesDevis, devisComplement, contenuMail, notifierEtape, envoyerMail, eur, escape,
+};

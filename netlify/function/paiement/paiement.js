@@ -20,6 +20,10 @@
 //        l'étiquette d'envoi prépayée (Sendcloud, sens « aller ») est créée avec
 //        l'option choisie dans la gestion et envoyée au client avec la fiche de
 //        prise en charge. Aucune étiquette n'est payée tant que l'acompte ne l'est pas.
+//   Solde d'un dossier : une facture portant `demandeRef = 'leads:<id>'` payée en ligne
+//        → si toutes les factures du dossier sont réglées et qu'une étiquette retour a été
+//        programmée dans la gestion (`reparation.retourAuto`), elle est créée ici et
+//        envoyée à l'atelier (PDF joint) : jamais d'étiquette retour avant le solde.
 //
 // Env vars : STRIPE_SECRET_KEY (sk_live_… ou sk_test_…), STRIPE_WEBHOOK_SECRET
 //            (whsec_…), FIREBASE_SERVICE_ACCOUNT, RESEND_API_KEY (optionnel).
@@ -30,6 +34,7 @@ const { checkRateLimit } = require('../_lib/rate-limit');
 const P = require('../_lib/paiement');
 const BQ = require('../_lib/boutique');
 const SC = require('../_lib/sendcloud');
+const SUIVI = require('../_lib/suivi');
 const { buildFiche } = require('../reparation/fiche');
 const REP = require('../../../reparation-data.js');
 
@@ -208,21 +213,71 @@ async function enregistrer(s) {
     tx.set(archive, { ...base, enregistre: true });
     return { d, p, reste: P.resteDu(apres) };
   });
-  if (res) await notifier(res).catch((e) => console.warn('paiement : notification —', e.message));
+  if (!res) return res;
+  let retour = null;
+  const m = /^leads:([A-Za-z0-9_-]{1,64})$/.exec(String(res.d.demandeRef || ''));
+  if (m) retour = await apresSolde(db, m[1]).catch((e) => { console.error('paiement : étiquette retour —', e.message); return { erreur: e.message }; });
+  await notifier({ ...res, retour }).catch((e) => console.warn('paiement : notification —', e.message));
   return res;
 }
 
-async function notifier({ d, p, reste }) {
+// ── Solde d'un dossier réglé : étiquette retour programmée ──────────────
+// La gestion a pu « programmer » l'étiquette retour (`reparation.retourAuto` =
+// option Sendcloud choisie d'avance, rien d'acheté) tant que le solde n'était pas
+// réglé. Une fois toutes les factures du dossier payées, on la crée ici et on
+// l'envoie à l'atelier pour impression. → { creee, suivi, transporteur } | { attente } | null
+async function apresSolde(db, leadId) {
+  const ref = db.collection('leads').doc(leadId);
+  const snap = await ref.get();
+  if (!snap.exists) return null;
+  const lead = snap.data();
+  const r = lead.reparation || {};
+  const prog = r.retourAuto;
+  if (!prog || prog.statut !== 'attente' || (r.colis && r.colis.parcelId)) return { soldeRegle: !(await SUIVI.blocageRetour(db, leadId, lead)), dossier: lead.dossier };
+  const bloque = await SUIVI.blocageRetour(db, leadId, lead);
+  if (bloque) return { attente: bloque.message, dossier: lead.dossier };
+  // Réservation : un seul webhook crée l'étiquette.
+  const ok = await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const ra = ((s.data() || {}).reparation || {}).retourAuto;
+    if (!ra || ra.statut !== 'attente') return false;
+    tx.update(ref, { 'reparation.retourAuto.statut': 'creation' });
+    return true;
+  });
+  if (!ok) return null;
+  let e;
+  try {
+    if (!SC.actif()) throw new Error('Sendcloud non configuré');
+    e = await SC.creerEtiquette(db, leadId, { sens: 'retour', code: prog.code, contrat: prog.contrat, poids: prog.poids, auteur: 'solde payé en ligne' });
+    if (e.status !== 200) throw new Error(e.body.error || 'Sendcloud ' + e.status);
+  } catch (err) {
+    const msg = String(err.message || err).slice(0, 300);
+    await ref.update({ 'reparation.retourAuto.statut': 'erreur', 'reparation.retourAuto.erreur': msg }).catch(() => {});
+    return { erreur: msg, dossier: lead.dossier };
+  }
+  await ref.update({ 'reparation.retourAuto.statut': 'creee', 'reparation.retourAuto.creeLe': new Date().toISOString() }).catch(() => {});
+  return { creee: true, suivi: e.body.suivi, transporteur: e.body.transporteur, pdf: e.body.pdf, dossier: lead.dossier };
+}
+
+async function notifier({ d, p, reste, retour }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return;
+  const dossier = retour && retour.dossier ? ` du dossier <strong>${escape(retour.dossier)}</strong>` : '';
+  const ligneRetour = !retour ? ''
+    : retour.creee ? `<p>📦 <strong>Solde réglé${dossier} : l'étiquette retour est créée</strong>${retour.transporteur ? ' (' + escape(retour.transporteur) + ')' : ''}${retour.suivi ? ', suivi ' + escape(retour.suivi) : ''}. ${retour.pdf ? 'Elle est jointe : imprimez-la et collez-la sur le colis.' : 'Téléchargez-la depuis la gestion (onglet Réparations, « 🖨️ Étiquette »).'} Cliquez « Expédiée » une fois le colis déposé.</p>`
+    : retour.erreur ? `<p><strong>⚠️ Solde réglé${dossier}, mais l'étiquette retour programmée n'a pas pu être créée</strong> : ${escape(retour.erreur)}. Créez-la depuis la gestion.</p>`
+    : retour.attente ? `<p>Dossier ${escape(retour.dossier || '')} : ${escape(retour.attente)} L'étiquette retour attend le reste du règlement.</p>`
+    : retour.soldeRegle ? `<p>📦 Solde réglé${dossier} : vous pouvez créer l'étiquette retour.</p>` : '';
   const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;line-height:1.55">'
     + `<p>Paiement en ligne reçu : <strong>${escape(eur(p.montant))}</strong> sur la facture <strong>${escape(d.num || d.id)}</strong> (${escape(d.cn || '')}).</p>`
     + `<p>${reste > 0 ? 'Reste dû : ' + escape(eur(reste)) + '.' : 'La facture est entièrement réglée et passée en « payé ».'}<br>Référence Stripe : ${escape(p.ref)}</p>`
+    + ligneRetour
     + '<p>Le règlement est déjà enregistré dans la gestion (Liste › Encaissements).</p></div>';
+  const pj = retour && retour.creee && retour.pdf ? [{ filename: `etiquette-retour-${retour.dossier || d.num || 'colis'}.pdf`, content: retour.pdf }] : undefined;
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [NOTIF_TO_EMAIL], subject: `💳 Paiement en ligne ${eur(p.montant)} — ${d.num || ''} — ${d.cn || ''}`, html }),
+    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [NOTIF_TO_EMAIL], subject: `💳 Paiement en ligne ${eur(p.montant)} — ${d.num || ''} — ${d.cn || ''}${retour && retour.creee ? ' — étiquette retour prête' : ''}`, html, attachments: pj }),
   });
   if (!r.ok) throw new Error('Resend ' + r.status);
 }

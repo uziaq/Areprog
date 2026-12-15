@@ -19,6 +19,8 @@
 //                             leurs factures (reste dû, lien de paiement en ligne)
 //     {action:'profil'}       mise à jour des coordonnées
 //     {action:'fiche'}        fiche de prise en charge PDF d'un de ses dossiers
+//     {action:'complement'}  réponse au devis complémentaire d'un de ses dossiers :
+//                             accepter (→ réparation) ou refuser (→ retour sans réparation)
 //     {action:'etiquette'}    étiquette d'envoi prépayée (Sendcloud, créée au paiement
 //                             de l'acompte) d'un de ses dossiers
 //   Boutique de calculateurs (/boutique, catalogue boutique-data.js, cf. _lib/boutique.js) :
@@ -41,6 +43,7 @@ const PAY = require('../_lib/paiement');
 const REP = require('../../../reparation-data.js');
 const BQ = require('../_lib/boutique');
 const SC = require('../_lib/sendcloud');
+const S = require('../_lib/suivi');
 const BTQ = BQ.BTQ;
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
@@ -48,18 +51,10 @@ const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
 const SITE = 'https://areprog.fr';
 
-// Étapes d'un dossier, dans l'ordre (affichées dans l'espace client). `reparation.etape` vaut l'une de ces clés ;
-// l'atelier la fait avancer depuis l'onglet Demandes de gestion.
-const ETAPES = [
-  { k: 'enregistree', t: 'Demande enregistrée', d: 'Nous attendons votre colis.' },
-  { k: 'recue', t: 'Pièce reçue', d: 'Votre boîtier est arrivé à l\'atelier.' },
-  { k: 'diagnostic', t: 'Diagnostic en cours', d: 'Sauvegarde et tests du boîtier.' },
-  { k: 'attente_accord', t: 'Devis en attente de votre accord', d: 'La panne dépasse le forfait : un devis vous a été envoyé.', option: true },
-  { k: 'reparation', t: 'Réparation en cours', d: 'Intervention sur la carte et essais.' },
-  { k: 'prete', t: 'Réparée, en attente de règlement', d: 'La facture vous a été envoyée.' },
-  { k: 'expediee', t: 'Expédiée', d: 'Votre boîtier est en route.' },
-];
-const ANNULEE = { k: 'annulee', t: 'Dossier clos', d: 'Contactez-nous pour toute question.' };
+// Étapes d'un dossier (affichées dans l'espace client) : définies dans _lib/suivi.js,
+// qui envoie aussi l'e-mail de suivi de chaque étape. L'atelier les fait avancer
+// depuis l'onglet Réparations de la gestion.
+const ETAPES = S.ETAPES;
 
 function initFirebase() {
   if (admin.apps.length) return;
@@ -320,10 +315,8 @@ function avancement(doc) {
   const etape = r.etape || 'enregistree';
   const passees = {};
   (doc.etapes || []).forEach((e) => { passees[e.etape] = e.at; });
-  // L'étape « devis en attente » n'apparaît que si le dossier y est passé.
-  const liste = etape === 'annulee'
-    ? [...ETAPES.filter((e) => passees[e.k]), ANNULEE]
-    : ETAPES.filter((e) => !e.option || passees[e.k] || e.k === etape);
+  // « Devis complémentaire » et « retour sans réparation » n'apparaissent que si le dossier y est passé.
+  const liste = S.etapesVisibles(etape, passees);
   const v = doc.vehicle || {};
   return {
     dossier: doc.dossier, boitier: r.boitierNom || '', slug: r.boitier || '', ref: r.ref || '', envoi: r.envoi || 'postal', etape,
@@ -338,6 +331,12 @@ function avancement(doc) {
     acompte: r.acompte && r.acompte.statut ? { statut: r.acompte.statut, montant: Number(r.acompte.montant) || 0, devisId: r.acompte.devisId || null } : null,
     etiquetteAller: !!(r.colisAller && r.colisAller.parcelId),
     suiviAller: r.suiviAller || '',
+    // Devis complémentaire proposé après diagnostic (détail ajouté par moi()).
+    complement: r.complement && ['propose', 'accepte', 'refuse'].indexOf(r.complement.statut) >= 0
+      ? { statut: r.complement.statut, proposeLe: r.complement.proposeLe || null, reponduLe: r.complement.reponduLe || null }
+      : null,
+    // Étiquette retour programmée : créée automatiquement au paiement du solde.
+    retourAuPaiement: !!(r.retourAuto && r.retourAuto.statut === 'attente' && !(r.colis && r.colis.parcelId)),
   };
 }
 
@@ -368,7 +367,7 @@ function avancementBoutique(doc) {
 // Factures émises pour un dossier (posées sur le devis créé depuis la demande via
 // `demandeRef`, recopié sur la facture) : montant, reste dû et lien de paiement en ligne.
 async function factures(leadId, etape) {
-  const prete = etape === 'prete' || etape === 'expediee';
+  const prete = etape === 'prete' || etape === 'expediee' || etape === 'non_reparee';
   const db = admin.firestore();
   const snap = await db.collection('docs').where('demandeRef', '==', 'leads:' + leadId).get();
   const out = [];
@@ -393,6 +392,13 @@ async function moi(s) {
   const dossiers = (await Promise.all(docs.map(async (x) => {
     const a = avancement(x.data());
     try { a.factures = await factures(x.id, a.etape); } catch (e) { console.warn('reparation : factures —', e.message); a.factures = []; }
+    if (a.complement) {
+      try {
+        const dv = await S.devisComplement(admin.firestore(), x.data().reparation);
+        if (dv) Object.assign(a.complement, { num: dv.num, lignes: dv.lignes, ht: dv.ht, tva: dv.tva, ttc: dv.ttc });
+        else a.complement = null;
+      } catch (e) { console.warn('reparation : devis complémentaire —', e.message); a.complement = null; }
+    }
     if (a.acompte) {
       const devisId = a.acompte.devisId;
       delete a.acompte.devisId;
@@ -418,12 +424,65 @@ async function profil(s, body) {
   return { status: 200, body: { ok: true, compte: C.publicCompte(s.id, { ...s.c, ...co }) } };
 }
 
-async function trouverDossier(s, numero) {
+async function trouverDossier(s, numero, avecRef) {
   const dossier = String(numero || '').trim().toUpperCase();
   if (!/^REP-\d{6}-[0-9A-F]{4}$/.test(dossier)) return null;
   const snap = await admin.firestore().collection('leads').where('dossier', '==', dossier).limit(1).get();
   const doc = snap.empty ? null : snap.docs[0].data();
-  return doc && doc.source === 'reparation' && doc.reparation && doc.reparation.compteId === s.id ? doc : null;
+  const ok = doc && doc.source === 'reparation' && doc.reparation && doc.reparation.compteId === s.id;
+  if (!ok) return null;
+  return avecRef ? { doc, ref: snap.docs[0].ref } : doc;
+}
+
+// ── Réponse au devis complémentaire ─────────────────────────────────────
+// {action:'complement', dossier, choix:'accepter'|'refuser'} : le client accepte
+// (→ réparation) ou refuse (→ retour sans réparation, boîtier renvoyé en l'état).
+async function complement(s, body) {
+  const choix = body.choix === 'accepter' ? 'accepter' : body.choix === 'refuser' ? 'refuser' : '';
+  if (!choix) return { status: 400, body: { error: 'Réponse attendue : accepter ou refuser' } };
+  const t = await trouverDossier(s, body.dossier, true);
+  if (!t) return { status: 404, body: { error: 'Dossier introuvable' } };
+  const db = admin.firestore();
+  const maintenant = new Date().toISOString();
+  const etape = choix === 'accepter' ? 'reparation' : 'non_reparee';
+  const res = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(t.ref);
+    const lead = snap.data();
+    const r = lead.reparation || {};
+    const c = r.complement || {};
+    if (c.statut !== 'propose' || r.etape !== 'attente_accord') return { deja: c.statut === 'accepte' || c.statut === 'refuse' ? c.statut : 'fermé' };
+    const devisRef = c.devisId ? db.collection('docs').doc(String(c.devisId)) : null;
+    const devis = devisRef ? await tx.get(devisRef) : null;
+    tx.update(t.ref, {
+      'reparation.complement.statut': choix === 'accepter' ? 'accepte' : 'refuse',
+      'reparation.complement.reponduLe': maintenant,
+      'reparation.etape': etape,
+      etapes: admin.firestore.FieldValue.arrayUnion({ etape, at: maintenant, par: 'client' }),
+      status: 'nouveau', // l'atelier voit la réponse en tête de liste
+    });
+    if (devis && devis.exists && devis.data().statut !== 'annulé') {
+      // Pas de statut « refusé » dans la gestion : un devis refusé est annulé.
+      tx.update(devisRef, { statut: choix === 'accepter' ? 'accepté' : 'annulé', reponseClient: { choix, at: maintenant } });
+    }
+    return { lead, c };
+  });
+  if (res.deja) {
+    return { status: 409, body: { error: res.deja === 'accepte' ? 'Vous avez déjà accepté ce devis.' : res.deja === 'refuse' ? 'Vous avez déjà refusé ce devis.' : 'Ce devis n\'attend plus de réponse : contactez-nous au 06 67 92 46 30.' } };
+  }
+  const lead = res.lead, r = lead.reparation;
+  try {
+    await envoyerMail({
+      to: NOTIF_TO_EMAIL, replyTo: r.contact && r.contact.email,
+      subject: `${choix === 'accepter' ? '✅ Devis accepté' : '↩️ Devis refusé, retour sans réparation'} — ${lead.dossier} — ${lead.name || ''}`,
+      html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'
+        + `<p>Le client a <strong>${choix === 'accepter' ? 'accepté' : 'refusé'}</strong> le devis complémentaire ${escape(res.c.devisNum || '')} du dossier <strong>${escape(lead.dossier)}</strong> (${escape(r.boitierNom || '')}).</p>`
+        + (choix === 'accepter' ? '<p>Le dossier est passé en « Réparation en cours ».</p>'
+          : '<p>Le dossier est passé en « Retour sans réparation » et le devis est annulé. Facturez ce qui doit l\'être (ou rien), puis préparez l\'étiquette retour : elle n\'est créée qu\'une fois les factures du dossier réglées.</p>')
+        + '</div>',
+    });
+  } catch (e) { console.warn('reparation : notification réponse devis —', e.message); }
+  try { await S.notifierEtape(db, t.ref.id, { etape }); } catch (e) { console.warn('reparation : e-mail de suivi —', e.message); }
+  return { status: 200, body: { ok: true, etape } };
 }
 
 async function fichePdf(r, dossier, vehicle) {
@@ -636,6 +695,7 @@ exports.ETAPES = ETAPES;
 const LIMITES = {
   connexion: ['reparation-auth', 10], inscription: ['reparation-auth', 10], oubli: ['reparation-auth', 10], reinit: ['reparation-auth', 10],
   demande: ['reparation', 8], commande: ['reparation', 8], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60], etiquette: ['reparation-lecture', 60],
+  complement: ['reparation', 8],
 };
 
 exports.handler = async (event) => {
@@ -683,6 +743,7 @@ exports.handler = async (event) => {
       else if (a === 'profil') res = await profil(s, body);
       else if (a === 'fiche') res = await fiche(s, body);
       else if (a === 'etiquette') res = await etiquette(s, body);
+      else if (a === 'complement') res = await complement(s, body);
       else if (a === 'commande') res = await commande(s, body, event);
       else res = await demande(s, body, event);
     }

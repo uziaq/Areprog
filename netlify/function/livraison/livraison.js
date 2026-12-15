@@ -3,6 +3,10 @@
 //     { action: 'options', poids }                       → options d'expédition FR → FR avec prix
 //     { action: 'etiquette', ref: 'leads:<id>', code, contrat, poids, sens } → crée l'expédition, renvoie le PDF
 //     { action: 'pdf', ref, sens }                       → retélécharge l'étiquette déjà créée
+//     { action: 'notifier', ref, etape }                 → e-mail de suivi de l'étape en cours (_lib/suivi.js)
+//   Étiquette retour : refusée (402, `solde: true`) tant que les factures du dossier ne
+//   sont pas réglées, sauf `force: true`. La gestion peut la programmer à la place
+//   (`reparation.retourAuto`) : le webhook Stripe la crée au paiement du solde.
 //   sens : 'retour' (défaut, atelier → client) ou 'aller' (étiquette prépayée du client
 //   vers l'atelier, d'ordinaire créée toute seule au paiement de l'acompte, cf. paiement.js).
 //   POST /livraison/webhook   événements Sendcloud (parcel_status_changed), signés en
@@ -41,6 +45,7 @@ function cheminDemande(event) {
 }
 
 const SC = require('../_lib/sendcloud');
+const SUIVI = require('../_lib/suivi');
 
 // ── Signature du webhook ──
 function signatureValide(brut, signature, secret) {
@@ -65,9 +70,28 @@ function lireRef(ref) {
 async function actionEtiquette(body, auteur) {
   const id = lireRef(body.ref);
   if (!id) return { status: 400, body: { error: 'Dossier requis' } };
-  return SC.creerEtiquette(admin.firestore(), id, {
+  const db = admin.firestore();
+  // Règle de l'atelier : pas d'étiquette retour tant que le client n'a pas réglé
+  // le solde. La gestion propose alors de la programmer (créée au paiement, cf.
+  // paiement.js) ; `force` (confirmé à la main dans la gestion) passe outre.
+  if (body.sens !== 'aller' && !body.force) {
+    const snap = await db.collection('leads').doc(id).get();
+    if (!snap.exists) return { status: 404, body: { error: 'Dossier introuvable' } };
+    const b = await SUIVI.blocageRetour(db, id, snap.data());
+    if (b) return { status: 402, body: { error: b.message, solde: true, reste: b.reste, aucune: !!b.aucune } };
+  }
+  return SC.creerEtiquette(db, id, {
     sens: body.sens, code: body.code, contrat: body.contrat, poids: body.poids, nouvelle: !!body.nouvelle, auteur,
   });
+}
+
+// E-mail de suivi au client pour l'étape en cours (appelé par la gestion juste après
+// un changement d'étape ; sans effet si l'e-mail de cette étape est déjà parti).
+async function actionNotifier(body) {
+  const id = lireRef(body.ref);
+  if (!id) return { status: 400, body: { error: 'Dossier requis' } };
+  const r = await SUIVI.notifierEtape(admin.firestore(), id, { etape: body.etape ? String(body.etape).slice(0, 40) : undefined });
+  return { status: 200, body: { ok: true, ...r } };
 }
 
 async function actionPdf(body) {
@@ -152,6 +176,7 @@ exports.handler = async (event) => {
     if (body.action === 'options') out = await actionOptions(body);
     else if (body.action === 'etiquette') out = await actionEtiquette(body, user.email || user.uid);
     else if (body.action === 'pdf') out = await actionPdf(body);
+    else if (body.action === 'notifier') out = await actionNotifier(body);
     else out = { status: 400, body: { error: 'Action inconnue' } };
     return { statusCode: out.status, headers: cors, body: JSON.stringify(out.body) };
   } catch (e) {
