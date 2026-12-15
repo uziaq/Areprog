@@ -3,6 +3,10 @@
 //     { action: 'options', poids }                       → options d'expédition FR → FR avec prix
 //     { action: 'etiquette', ref: 'leads:<id>', code, contrat, poids, sens } → crée l'expédition, renvoie le PDF
 //     { action: 'pdf', ref, sens }                       → retélécharge l'étiquette déjà créée
+//     { action: 'notifier', ref, etape }                 → e-mail de suivi de l'étape en cours (_lib/suivi.js)
+//   Étiquette retour : refusée (402, `solde: true`) tant que les factures du dossier ne
+//   sont pas réglées, sauf `force: true`. La gestion peut la programmer à la place
+//   (`reparation.retourAuto`) : le webhook Stripe la crée au paiement du solde.
 //   sens : 'retour' (défaut, atelier → client) ou 'aller' (étiquette prépayée du client
 //   vers l'atelier, d'ordinaire créée toute seule au paiement de l'acompte, cf. paiement.js).
 //   Commandes de la boutique (e-mails et retours, cf. _lib/mails-boutique.js) :
@@ -47,6 +51,7 @@ function cheminDemande(event) {
 }
 
 const SC = require('../_lib/sendcloud');
+const SUIVI = require('../_lib/suivi');
 const MB = require('../_lib/mails-boutique');
 const { buildFiche } = require('../reparation/fiche');
 const REP = require('../../../reparation-data.js');
@@ -80,7 +85,17 @@ async function actionEtiquette(body, auteur) {
   if (body.sens === 'sav') return actionEtiquetteRetour(body, auteur);
   const id = lireRef(body.ref);
   if (!id) return { status: 400, body: { error: 'Dossier requis' } };
-  const res = await SC.creerEtiquette(admin.firestore(), id, {
+  const db = admin.firestore();
+  // Règle de l'atelier : pas d'étiquette retour tant que le client n'a pas réglé
+  // le solde. La gestion propose alors de la programmer (créée au paiement, cf.
+  // paiement.js) ; `force` (confirmé à la main dans la gestion) passe outre.
+  if (body.sens !== 'aller' && !body.force) {
+    const snap = await db.collection('leads').doc(id).get();
+    if (!snap.exists) return { status: 404, body: { error: 'Dossier introuvable' } };
+    const b = await SUIVI.blocageRetour(db, id, snap.data());
+    if (b) return { status: 402, body: { error: b.message, solde: true, reste: b.reste, aucune: !!b.aucune } };
+  }
+  const res = await SC.creerEtiquette(db, id, {
     sens: body.sens, code: body.code, contrat: body.contrat, poids: body.poids, nouvelle: !!body.nouvelle, auteur,
   });
   // Étiquette d'envoi du client créée depuis la gestion (garage de confiance sans
@@ -147,13 +162,15 @@ async function actionPdf(body) {
   return { status: 200, body: { pdf } };
 }
 
-// ── E-mail de l'étape au client (commande de la boutique) ──
+// ── E-mail de l'étape au client (appelé par la gestion juste après un changement
+// d'étape) : réparation → _lib/suivi.js, commande de la boutique → _lib/mails-boutique.js
+// (SUIVI.notifierEtape aiguille). Sans effet si l'e-mail de cette étape est déjà parti.
 async function actionNotifier(body) {
   const id = lireRef(body.ref);
   if (!id) return { status: 400, body: { error: 'Dossier requis' } };
-  const etape = body.etape ? String(body.etape).slice(0, 30) : undefined;
-  const r = await MB.notifierEtape(admin.firestore(), id, { force: body.force === true, etape });
-  return { status: 200, body: r };
+  const etape = body.etape ? String(body.etape).slice(0, 40) : undefined;
+  const r = await SUIVI.notifierEtape(admin.firestore(), id, { forcer: body.force === true, etape });
+  return { status: 200, body: { ok: true, ...r } };
 }
 
 // ── Retours / garantie des commandes de la boutique (reparation.sav) ──
@@ -260,8 +277,13 @@ async function webhook(event) {
   };
   if (p.tracking_number) maj['reparation.' + f.suivi] = String(p.tracking_number).slice(0, 60);
   if (p.tracking_url) maj['reparation.' + f.colis + '.suiviUrl'] = String(p.tracking_url).slice(0, 500);
-  Object.assign(maj, majReception(snap.data(), sens, p.status && p.status.id, quand));
+  const reception = majReception(snap.data(), sens, p.status && p.status.id, quand);
+  Object.assign(maj, reception);
   await snap.ref.update(maj);
+  // Passage automatique à « Pièce reçue » : le client reçoit l'e-mail de l'étape.
+  if (reception['reparation.etape']) {
+    try { await SUIVI.notifierEtape(db, snap.id, { etape: 'recue' }); } catch (e) { console.warn('livraison : e-mail « pièce reçue » —', e.message); }
+  }
   return json(200, { recu: true });
 }
 

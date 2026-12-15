@@ -895,6 +895,7 @@ function initApp() {
 function resetForm(goToForm) {
   editId = null;
   _demandeActuelle = null;
+  _complementActuel = null;
   _rdvActuel = null;
   loadedType = 'devis';
   loadedNum = null;
@@ -1835,7 +1836,10 @@ function buildObj() {
     accordUsage: getAccordUsage(),
     // Demande ("collection:id") dont ce devis est issu — permet de le retrouver
     // localement sans dépendre du lien devisId écrit sur la demande.
-    demandeRef: _demandeActuelle || null,
+    demandeRef: _demandeActuelle || _complementActuel || null,
+    // Devis complémentaire d'un dossier de réparation (« 🧾 Devis complémentaire ») :
+    // même demandeRef (il apparaît dans l'espace client), sans remplacer le devis initial.
+    complementDe: _complementActuel || null,
   };
   return garderChampsServeur(obj);
 }
@@ -1848,6 +1852,7 @@ function garderChampsServeur(obj) {
   if (!avant) return obj;
   if (avant.payToken && !obj.payToken) obj.payToken = avant.payToken;
   if (avant.acompteDemande && obj.type === 'devis') obj.acompteDemande = avant.acompteDemande;
+  if (avant.reponseClient) obj.reponseClient = avant.reponseClient;
   if (avant.acompte && avant.acompte.enLigne && !(obj.acompte && obj.acompte.recu)) obj.acompte = avant.acompte;
   // Facture groupée de fin de mois (compte pro) : dossiers couverts et répartition du CA.
   if (avant.demandeRefs && !obj.demandeRefs) { obj.demandeRefs = avant.demandeRefs; obj.repartition = avant.repartition; obj.factureGroupee = avant.factureGroupee; }
@@ -1867,6 +1872,7 @@ function saveDoc() {
   editId = doc.id;
   saveDocs(docs);
   if (_demandeActuelle) lierDevisALaDemande(_demandeActuelle, doc);
+  if (_complementActuel) lierComplement(_complementActuel, doc);
   if (_rdvActuel && lierDocAuRdv(_rdvActuel, doc.id)) {
     showNotifBanner('📅', 'Document rattaché au RDV', doc.num || '');
     renderCalendar();
@@ -1977,7 +1983,8 @@ function loadDoc(docId) {
   var doc = loadDocs().find(function(d) { return d.id === docId; });
   if (!doc) return;
   editId = doc.id;
-  _demandeActuelle = doc.demandeRef || null;
+  _complementActuel = doc.type === 'devis' && doc.complementDe ? doc.complementDe : null;
+  _demandeActuelle = (_complementActuel || doc.complementDe) ? null : (doc.demandeRef || null);
   _rdvActuel = null;
   loadedType = doc.type;
   loadedNum = doc.num;
@@ -5118,6 +5125,8 @@ function devisToFacture(docId) {
   // la demande d'acompte et le lien de paiement du devis, non.
   delete facture.acompteDemande;
   delete facture.payToken;
+  delete facture.complementDe; // la facture garde demandeRef : elle s'affiche dans l'espace client
+  delete facture.reponseClient;
   docs.unshift(facture);
   // Marquer le devis comme accepté
   var devisIdx = docs.findIndex(function(d){ return d.id === docId; });
@@ -7453,6 +7462,7 @@ var _demFilter = 'nouveau';
 // ouvert dans le formulaire — permet de relier le devis enregistré à la
 // demande d'origine (voir lierDevisALaDemande).
 var _demandeActuelle = null;
+var _complementActuel = null; // "leads:<id>" du dossier dont le devis ouvert est le devis complémentaire
 
 function setDemFilter(f, btn) {
   _demFilter = f;
@@ -7587,7 +7597,7 @@ var SOURCE_LABEL = {
 var REP_ETAPES = [
   ['enregistree', 'Demande enregistrée'], ['recue', 'Pièce reçue'], ['diagnostic', 'Diagnostic en cours'],
   ['attente_accord', 'Devis en attente d\'accord'], ['reparation', 'Réparation en cours'],
-  ['prete', 'Réparée, attente règlement'], ['expediee', 'Expédiée'], ['annulee', 'Dossier clos']
+  ['non_reparee', 'Retour sans réparation'], ['prete', 'Réparée, attente règlement'], ['expediee', 'Expédiée'], ['annulee', 'Dossier clos']
 ];
 
 // Étapes d'une commande de la boutique (/boutique), selon l'option — mêmes clés
@@ -7604,9 +7614,13 @@ function repEtapesDe(d) {
   return REP_ETAPES_BTQ[btqInfo(d).option === 'clonage' ? 'clonage' : 'vierge'];
 }
 
-function majEtapeReparation(ref, etape) {
+// `demander` (liste déroulante, souvent une correction) : on demande avant de prévenir
+// le client ; le bouton « → étape suivante » le prévient directement.
+function majEtapeReparation(ref, etape, demander) {
   var d = trouverDemande(ref);
   if (!d || !db || !d.reparation) return;
+  var prevenir = estBoutique(d) || !demander || REP_SANS_MAIL.indexOf(etape) >= 0
+    || confirm('Envoyer au client l\'e-mail de suivi « ' + repLibelle(etape, d) + ' » ?');
   var maj = { 'reparation.etape': etape, etapes: firebase.firestore.FieldValue.arrayUnion({ etape: etape, at: new Date().toISOString() }) };
   if (etape !== 'enregistree' && d.statut === 'nouveau') maj.status = 'traite';
   if (etape === 'expediee' && !(estBoutique(d) && btqInfo(d).livraison === 'retrait')) {
@@ -7620,10 +7634,25 @@ function majEtapeReparation(ref, etape) {
       if (maj.status) d.statut = maj.status;
       if (maj['reparation.suiviColis'] !== undefined) d.reparation.suiviColis = maj['reparation.suiviColis'];
       paintDemandes();
-      // Commande de la boutique : e-mail automatique de l'étape au client (une fois par étape).
+      // Commande de la boutique : e-mail automatique de l'étape (_lib/mails-boutique.js, une fois par étape) ;
+      // réparation : e-mail de suivi (_lib/suivi.js), demandé d'abord depuis la liste déroulante.
       if (estBoutique(d)) btqNotifier(ref, false);
+      else if (prevenir && REP_SANS_MAIL.indexOf(etape) < 0) notifierClientEtape(ref, etape);
     })
     .catch(function(e){ alert('Impossible de mettre à jour : ' + e.message); });
+}
+
+// E-mail de suivi au client (fonction `livraison`, action `notifier` → _lib/suivi.js).
+// Sans effet si l'e-mail de cette étape est déjà parti pour ce passage.
+var REP_SANS_MAIL = ['enregistree', 'attente_paiement', 'payee'];
+function notifierClientEtape(ref, etape) {
+  var d = trouverDemande(ref);
+  livraisonApi({ action: 'notifier', ref: ref, etape: etape })
+    .then(function(j) {
+      if (j.envoye) showNotifBanner('✉️', 'Client prévenu par e-mail', (d && d.dossier ? d.dossier + ' · ' : '') + repLibelle(etape, d));
+      else if (j.raison && j.raison !== 'déjà envoyé' && j.raison !== 'pas d\'e-mail pour cette étape') showNotifBanner('⚠️', 'E-mail de suivi non envoyé', j.raison);
+    })
+    .catch(function(e) { showNotifBanner('⚠️', 'E-mail de suivi non envoyé', e.message || String(e)); });
 }
 
 function carteDemande(d) {
@@ -7719,7 +7748,7 @@ function carteDemande(d) {
     + '<div style="margin-top:8px">' + lignes + '</div>'
     + (d.reparation
       ? '<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px"><span style="color:var(--text-muted);min-width:88px">Étape suivi</span>'
-        + '<select onchange="majEtapeReparation(\'' + ref + '\', this.value)" style="font-size:12.5px;padding:3px 6px">'
+        + '<select onchange="majEtapeReparation(\'' + ref + '\', this.value, true)" style="font-size:12.5px;padding:3px 6px">'
         + REP_ETAPES.map(function(e){ return '<option value="' + e[0] + '"' + ((d.reparation.etape || 'enregistree') === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
         + '</select></div>'
       : '')
@@ -7743,11 +7772,11 @@ function estReparation(d) { return d.source === 'reparation' || d.source === 'co
 var REP_GROUPES = {
   recevoir: ['enregistree'],
   atelier:  ['recue', 'diagnostic', 'attente_accord', 'reparation'],
-  expedier: ['prete'],
+  expedier: ['prete', 'non_reparee'],
   termines: ['expediee', 'annulee']
 };
 // Étape suivante proposée en un clic (attente_accord reste au choix dans la liste)
-var REP_SUIVANTE = { enregistree: 'recue', recue: 'diagnostic', diagnostic: 'reparation', attente_accord: 'reparation', reparation: 'prete', prete: 'expediee' };
+var REP_SUIVANTE = { enregistree: 'recue', recue: 'diagnostic', diagnostic: 'reparation', attente_accord: 'reparation', reparation: 'prete', non_reparee: 'expediee', prete: 'expediee' };
 var REP_SUIVANTE_BTQ = {
   vierge: { payee: 'preparation', preparation: 'expediee' },
   clonage: { payee: 'recue', recue: 'clonage', clonage: 'prete', prete: 'expediee' }
@@ -7857,7 +7886,12 @@ function ligneReparation(d) {
     : 'à tarifer';
 
   // Barre d'avancement (attente_accord n'apparaît que si le dossier y est passé)
-  var etapes = repEtapesDe(d).filter(function(e){ return e[0] !== 'annulee' && (e[0] !== 'attente_accord' || etape === 'attente_accord'); });
+  var refus = etape === 'non_reparee' || (r.complement && r.complement.statut === 'refuse');
+  var etapes = repEtapesDe(d).filter(function(e){
+    if (e[0] === 'annulee' || (e[0] === 'attente_accord' && etape !== 'attente_accord' && !(r.complement && r.complement.statut !== 'brouillon'))) return false;
+    if (refus) return e[0] !== 'reparation' && e[0] !== 'prete';
+    return e[0] !== 'non_reparee';
+  });
   var pos = etapes.map(function(e){ return e[0]; }).indexOf(etape);
   var barre = '<div class="rep-barre' + (annulee ? ' is-annulee' : '') + '" title="' + escHtml(repLibelle(etape, d)) + '">'
     + etapes.map(function(e, i){ return '<span class="' + (i < pos ? 'ok' : i === pos ? 'cur' : '') + '"></span>'; }).join('') + '</div>';
@@ -7924,10 +7958,14 @@ function ligneReparation(d) {
         + (r.colisAller ? repInfo('Colis du client', (r.colisAller.statut || '') + (r.colisAller.statutLe ? ' · ' + new Date(r.colisAller.statutLe).toLocaleString('fr-FR') : '')) : '')
         + (ac && ac.etiquetteErreur && !r.colisAller ? repInfo('Étiquette client', '⚠️ non créée : ' + ac.etiquetteErreur) : '')
         + (d.clientNotified === false ? repInfo('Mail client', '⚠️ non envoyé — fiche et adresse d\'envoi à transmettre') : '')
+        + (r.complement ? repInfo('Devis complément.', repComplementTexte(r.complement)) : '')
+        + (!btq && ['reparation', 'non_reparee', 'prete', 'expediee'].indexOf(etape) >= 0 ? repInfo('Solde', repSoldeTexte(d, ref)) : '')
+        + (r.retourAuto ? repInfo('Étiquette retour', repRetourAutoTexte(r)) : '')
+        + (r.dernierMail ? repInfo('Dernier e-mail', repLibelle(r.dernierMail.etape, d) + ' · ' + new Date(r.dernierMail.at).toLocaleString('fr-FR')) : '')
       + '</div></div>'
       + (btq ? btqBlocMails(d, ref) + btqBlocSav(d, ref) : '')
       + '<div class="rep-actions">'
-        + '<label class="rep-etape">Étape <select onchange="majEtapeReparation(\'' + ref + '\', this.value)">'
+        + '<label class="rep-etape">Étape <select onchange="majEtapeReparation(\'' + ref + '\', this.value, true)">'
           + repEtapesDe(d).map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
         + '</select></label>'
         + (!btq && r.envoi === 'postal' && (etape === 'enregistree' || ac) && !(ac && ac.statut === 'paye') && !(r.sansAcompte && !ac)
@@ -7936,10 +7974,16 @@ function ligneReparation(d) {
           ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\',\'aller\')">🖨️ Étiquette du client</button>'
           : (ac && ac.statut === 'paye') || r.sansAcompte ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\',\'aller\')">📦 Étiquette d\'envoi client</button>' : ''))
         + (r.compteId && typeof ouvrirCompte === 'function' ? '<button class="btn-s btn-sm" onclick="ouvrirCompte(\'' + escHtml(r.compteId) + '\')">👤 Compte client</button>' : '')
+        + (!btq && ['recue', 'diagnostic', 'attente_accord'].indexOf(etape) >= 0 && !(r.complement && r.complement.statut === 'propose')
+          ? '<button class="btn-s btn-sm" onclick="devisComplementaire(\'' + ref + '\')">🧾 ' + (r.complement && r.complement.devisId ? 'Ouvrir le devis complémentaire' : 'Devis complémentaire') + '</button>' : '')
+        + (!btq && r.complement && r.complement.statut === 'brouillon' && ['recue', 'diagnostic', 'attente_accord'].indexOf(etape) >= 0
+          ? '<button class="btn-p btn-sm" onclick="soumettreComplement(\'' + ref + '\')">📨 Soumettre le devis au client</button>' : '')
         + (btq && btq.option !== 'clonage' ? '' : '<button class="btn-s btn-sm" onclick="demandeVersDevis(\'' + ref + '\')">' + (d.devisId ? '✏️ Ouvrir le devis' : btq ? '→ Devis clonage' : '→ Créer le devis') + '</button>')
         + (r.envoi === 'atelier' && !(btq && btq.livraison === 'envoi') ? '' : r.colis && r.colis.parcelId
           ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\')">🖨️ Étiquette</button>'
             + (r.colis.suiviUrl ? '<a class="btn-s btn-sm" href="' + escHtml(r.colis.suiviUrl) + '" target="_blank" rel="noopener">📍 Suivi</a>' : '')
+          : repSoldeBloque(d, ref) && !btq
+          ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\',\'retour\',true)" title="Le client n\'a pas réglé le solde : l\'étiquette sera créée automatiquement au paiement">📦 ' + (r.retourAuto && r.retourAuto.statut === 'attente' ? 'Modifier l\'étiquette programmée' : 'Étiquette retour au paiement') + '</button>'
           : '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\')">📦 Étiquette Sendcloud</button>')
         + (r.compteId ? '<button class="btn-s btn-sm" onclick="ouvrirCompte(\'' + escHtml(r.compteId) + '\')">👤 Compte client</button>' : '')
         + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(d.tel) + '</a>' : '')
@@ -7968,6 +8012,113 @@ function ligneReparation(d) {
     + '</div>';
 }
 
+// ── Solde du dossier (règle : pas d'étiquette retour avant le paiement) ──────────
+// Mêmes règles que blocageRetour() dans netlify/function/_lib/suivi.js, appliquées
+// sur les documents locaux pour choisir le bouton ; le serveur revérifie.
+function repFactures(ref) {
+  return loadDocs().filter(function(x){ return x.type === 'facture' && x.statut !== 'annulé' && x.demandeRef === ref; });
+}
+function repSolde(ref) {
+  var f = repFactures(ref);
+  return { reste: Math.round(f.reduce(function(s, x){ return s + docResteDu(x); }, 0) * 100) / 100, nb: f.length };
+}
+function repSoldeBloque(d, ref) {
+  var s = repSolde(ref), e = repEtape(d);
+  if (s.reste > 0) return true;
+  return !estBoutique(d) && !s.nb && e !== 'non_reparee' && e !== 'annulee';
+}
+function repSoldeTexte(d, ref) {
+  var s = repSolde(ref);
+  if (!s.nb) return repEtape(d) === 'non_reparee' ? 'aucune facture (retour sans réparation : étiquette possible)' : 'aucune facture émise';
+  return s.reste > 0 ? fmt(s.reste) + ' restent dus — étiquette retour créée au paiement' : '✅ factures réglées';
+}
+function repRetourAutoTexte(r) {
+  var a = r.retourAuto || {};
+  var opt = (a.nom || a.code || '') + (a.transporteur ? ' · ' + a.transporteur : '') + (a.poids ? ' · ' + String(a.poids).replace('.', ',') + ' kg' : '');
+  if (a.statut === 'attente') return 'programmée (' + opt + '), créée dès le paiement du solde';
+  if (a.statut === 'creee') return 'créée au paiement du solde (' + opt + ')';
+  if (a.statut === 'erreur') return '⚠️ non créée au paiement : ' + (a.erreur || '') + ' — créez-la à la main';
+  return a.statut || '';
+}
+function repComplementTexte(c) {
+  var n = c.devisNum ? 'devis ' + c.devisNum : 'devis';
+  var quand = function(iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR') : ''; };
+  if (c.statut === 'brouillon') return n + ' en préparation, pas encore soumis au client';
+  if (c.statut === 'propose') return n + (c.ttc ? ' (' + fmt(c.ttc) + ' TTC)' : '') + ' soumis le ' + quand(c.proposeLe) + ', en attente de la réponse du client';
+  if (c.statut === 'accepte') return '✅ ' + n + ' accepté en ligne le ' + quand(c.reponduLe);
+  if (c.statut === 'refuse') return '↩️ ' + n + ' refusé le ' + quand(c.reponduLe) + ' : retour sans réparation';
+  return n;
+}
+
+// ── Devis complémentaire (panne au-delà du forfait) ─────────────────────────
+// « 🧾 Devis complémentaire » ouvre un devis à part (complementDe = dossier), lié au
+// dossier sans remplacer le devis initial ; « 📨 Soumettre » le passe en « envoyé », met
+// le dossier en « Devis en attente d'accord » et envoie l'e-mail au client, qui
+// l'accepte (→ réparation) ou le refuse (→ retour sans réparation) dans son espace.
+function devisComplementaire(ref) {
+  var d = trouverDemande(ref);
+  if (!d || !d.reparation) return;
+  var r = d.reparation;
+  var existant = r.complement && r.complement.devisId
+    ? loadDocs().find(function(x){ return String(x.id) === String(r.complement.devisId); })
+    : loadDocs().find(function(x){ return x.type === 'devis' && x.complementDe === ref && x.statut !== 'annulé'; });
+  if (existant) { loadDoc(existant.id); showTab('form'); return; }
+  resetForm(false);
+  _complementActuel = ref;
+  $('f-type').value = 'devis';
+  $('f-cnom').value  = d.nom || '';
+  $('f-ctel').value  = d.tel || '';
+  $('f-cemail').value= d.email || '';
+  $('f-cville').value= d.ville || '';
+  $('f-vm').value    = d.marque || '';
+  $('f-vmo').value   = d.modele || '';
+  $('f-vmot').value  = d.moteur || '';
+  $('f-van').value   = d.annee || '';
+  lines = [{ id: Date.now() + Math.random(), label: 'RÉPARATION COMPLÉMENTAIRE — ' + (r.boitierNom || 'boîtier électronique'), qte: 1, pu: 0,
+    desc: 'Dossier ' + (d.dossier || '') + ' · panne au-delà du forfait, constatée au diagnostic', ref: '', remise: 0, remiseType: 'pct' }];
+  if ($('f-notes')) $('f-notes').value = 'Devis complémentaire du dossier ' + (d.dossier || '') + '. À soumettre au client depuis l\'onglet Réparations (« 📨 Soumettre le devis au client »).';
+  onTypeChange();
+  renderLines();
+  calcTotaux();
+  showTab('form');
+  showNotifBanner('🧾', 'Devis complémentaire', 'Complétez les lignes, enregistrez, puis « 📨 Soumettre » dans l\'onglet Réparations.');
+}
+function lierComplement(ref, doc) {
+  var d = trouverDemande(ref);
+  if (!d || !db || !d.reparation || doc.type !== 'devis') return;
+  var avant = d.reparation.complement || {};
+  var c = { devisId: doc.id, devisNum: doc.num || '', ttc: Math.round((doc.ttc || 0) * 100) / 100,
+    statut: avant.devisId === doc.id && avant.statut ? avant.statut : 'brouillon' };
+  if (avant.devisId === doc.id) { c.proposeLe = avant.proposeLe || null; c.reponduLe = avant.reponduLe || null; }
+  d.reparation.complement = c;
+  db.collection(d.collection).doc(d.id).update({ 'reparation.complement': c })
+    .catch(function(e){ showNotifBanner('⚠️', 'Devis complémentaire non lié au dossier', e.message || String(e)); });
+}
+function soumettreComplement(ref) {
+  var d = trouverDemande(ref);
+  if (!d || !db || !d.reparation || !d.reparation.complement) return;
+  var c = d.reparation.complement;
+  var doc = loadDocs().find(function(x){ return String(x.id) === String(c.devisId); });
+  if (!doc) { alert('Devis complémentaire introuvable : rouvrez-le et enregistrez-le.'); return; }
+  if (!(doc.ttc > 0) || (doc.lines || []).some(function(l){ return l.label && !(l.pu > 0); })) { alert('Le devis ' + (doc.num || '') + ' a des lignes sans prix : complétez-le avant de le soumettre.'); return; }
+  if (!d.email) { alert('Pas d\'e-mail sur ce dossier : le client ne pourrait pas être prévenu.'); return; }
+  if (!confirm('Soumettre le devis ' + (doc.num || '') + ' (' + fmt(doc.ttc) + ' TTC) au client ?\n\nLe dossier passe en « Devis en attente d\'accord » et le client reçoit un e-mail pour l\'accepter ou le refuser (retour sans réparation) dans son espace.')) return;
+  var maintenant = new Date().toISOString();
+  var maj = {
+    'reparation.complement': { devisId: doc.id, devisNum: doc.num || '', ttc: Math.round(doc.ttc * 100) / 100, statut: 'propose', proposeLe: maintenant, reponduLe: null },
+    'reparation.etape': 'attente_accord',
+    etapes: firebase.firestore.FieldValue.arrayUnion({ etape: 'attente_accord', at: maintenant })
+  };
+  db.collection(d.collection).doc(d.id).update(maj).then(function() {
+    d.reparation.complement = maj['reparation.complement'];
+    d.reparation.etape = 'attente_accord';
+    var docs = loadDocs(), i = docs.findIndex(function(x){ return x.id === doc.id; });
+    if (i >= 0 && docs[i].statut === 'créé') { docs[i].statut = 'envoyé'; saveDocs(docs); }
+    paintDemandes();
+    notifierClientEtape(ref, 'attente_accord');
+  }).catch(function(e){ alert('Impossible de soumettre le devis : ' + e.message); });
+}
+
 // ── Expédition Sendcloud (fonction `livraison`) : étiquette du colis aller (boutique)
 // ou retour (réparation). Le n° de suivi est posé sur le dossier par la fonction, le
 // statut du colis est mis à jour par le webhook Sendcloud.
@@ -7975,7 +8126,7 @@ async function livraisonApi(corps) {
   var res = await authedFetch('/livraison', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
   var j = {};
   try { j = await res.json(); } catch (e) { /* réponse vide */ }
-  if (!res.ok) throw new Error(j.error || ('Erreur ' + res.status));
+  if (!res.ok) { var err = new Error(j.error || ('Erreur ' + res.status)); err.solde = !!j.solde; throw err; }
   return j;
 }
 function ouvrirPdfBase64(b64, nom) {
@@ -7987,7 +8138,7 @@ function ouvrirPdfBase64(b64, nom) {
   setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
 }
 // Fenêtre « Étiquette Sendcloud » : poids → options avec prix → création + PDF.
-var _scRef = null, _scOptions = [], _scSens = 'retour';
+var _scRef = null, _scOptions = [], _scSens = 'retour', _scProgrammer = false;
 function scModal() {
   var m = $('sc-modal');
   if (m) return m;
@@ -8014,21 +8165,24 @@ function scModal() {
 }
 // sens 'retour' (défaut) : atelier → client ; 'aller' : étiquette prépayée client → atelier ;
 // 'sav' : retour accepté d'une commande de la boutique (client → atelier, envoyée au client).
-function etiquetteSendcloud(ref, sens) {
+// programmer : solde pas encore réglé → l'option est enregistrée sur le dossier
+// (`reparation.retourAuto`) et l'étiquette est créée par le webhook Stripe au paiement.
+function etiquetteSendcloud(ref, sens, programmer) {
   var d = trouverDemande(ref);
   if (!d || d.collection !== 'leads') return;
-  _scRef = ref; _scOptions = []; _scSens = sens === 'aller' || sens === 'sav' ? sens : 'retour';
+  _scRef = ref; _scOptions = []; _scSens = sens === 'aller' || sens === 'sav' ? sens : 'retour'; _scProgrammer = !!programmer && _scSens === 'retour';
   var m = scModal();
   var r = d.reparation || {}, ct = r.contact || {};
   var dest = r.retour && r.retour.adresse && _scSens === 'retour' ? r.retour : { nom: [ct.prenom, ct.nom].filter(Boolean).join(' '), adresse: ct.adresse, cp: ct.cp, ville: ct.ville };
   var sav = _scSens === 'sav';
   if (sav && r.retour && r.retour.adresse) dest = r.retour;
-  $('sc-titre').textContent = sav ? '↩️ Accepter le retour : étiquette prépayée' : _scSens === 'aller' ? '📦 Étiquette d\'envoi du client (vers l\'atelier)' : '📦 Étiquette Sendcloud';
+  $('sc-titre').textContent = sav ? '↩️ Accepter le retour : étiquette prépayée' : _scSens === 'aller' ? '📦 Étiquette d\'envoi du client (vers l\'atelier)' : _scProgrammer ? '📦 Étiquette retour, créée au paiement du solde' : '📦 Étiquette Sendcloud';
+  if (_scProgrammer && r.retourAuto && r.retourAuto.poids) $('sc-poids').value = r.retourAuto.poids;
   $('sc-dest').innerHTML = '<span>' + escHtml(d.dossier || '') + ' · ' + escHtml(r.boitierNom || '') + (_scSens !== 'retour' ? ' · expéditeur :' : '') + '</span><b>' + escHtml(dest.nom || d.nom || '') + '</b>'
     + escHtml([dest.adresse, [dest.cp, dest.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Adresse manquante') + (d.tel ? ' · ' + escHtml(d.tel) : '');
   $('sc-note-row').hidden = !sav;
   $('sc-note').value = '';
-  $('sc-go').textContent = sav ? 'Créer et envoyer au client' : 'Créer l\'étiquette';
+  $('sc-go').textContent = sav ? 'Créer et envoyer au client' : _scProgrammer ? 'Programmer l\'étiquette' : 'Créer l\'étiquette';
   $('sc-options').innerHTML = '';
   $('sc-err').textContent = '';
   $('sc-go').disabled = true;
@@ -8053,18 +8207,29 @@ async function scChargerOptions() {
     $('sc-go').disabled = false;
   } catch (err) { $('sc-options').innerHTML = ''; $('sc-err').textContent = 'Sendcloud : ' + err.message; }
 }
-async function scCreer() {
+async function scCreer(force) {
   var sel = document.querySelector('input[name="sc-opt"]:checked');
   var opt = sel && _scOptions[+sel.value];
   var poids = parseFloat(String($('sc-poids').value).replace(',', '.'));
   var d = trouverDemande(_scRef);
   if (!opt || !d) return;
   if (_scSens === 'sav') return scCreerRetour(opt, poids, d);
+  if (_scProgrammer) {
+    var ra = { statut: 'attente', code: opt.code, contrat: opt.contrat || null, poids: poids, nom: opt.nom || '', transporteur: opt.transporteur || '', prix: opt.prix, programmeLe: new Date().toISOString() };
+    try {
+      await db.collection(d.collection).doc(d.id).update({ 'reparation.retourAuto': ra });
+      d.reparation.retourAuto = ra;
+      $('sc-modal').classList.remove('open');
+      paintDemandes();
+      showNotifBanner('📦', 'Étiquette retour programmée', 'Elle sera créée et vous sera envoyée par e-mail dès que le client aura réglé le solde.');
+    } catch (err) { $('sc-err').textContent = 'Enregistrement impossible : ' + err.message; }
+    return;
+  }
   $('sc-go').disabled = true;
   $('sc-go').textContent = 'Création…';
   $('sc-err').textContent = '';
   try {
-    var e = await livraisonApi({ action: 'etiquette', ref: _scRef, sens: _scSens, code: opt.code, contrat: opt.contrat, poids: poids });
+    var e = await livraisonApi({ action: 'etiquette', ref: _scRef, sens: _scSens, code: opt.code, contrat: opt.contrat, poids: poids, force: !!force });
     if (_scSens === 'aller') {
       d.reparation.colisAller = e.colis; d.reparation.suiviAller = e.suivi;
       showNotifBanner(e.mailClient ? '✉️' : '⚠️', e.mailClient ? 'Étiquette envoyée au client' : 'Étiquette créée, e-mail au client non parti', e.mailClient ? 'avec la fiche de prise en charge' : 'transmettez-lui le PDF');
@@ -8074,7 +8239,12 @@ async function scCreer() {
     paintDemandes();
     if (e.pdf) ouvrirPdfBase64(e.pdf, (d.dossier || 'etiquette') + '.pdf');
     else alert('Étiquette créée (suivi ' + (e.suivi || '—') + '), mais le PDF n\'est pas encore prêt : utilisez « 🖨️ Étiquette » dans un instant.');
-  } catch (err) { $('sc-err').textContent = 'Sendcloud : ' + err.message; $('sc-go').disabled = false; }
+  } catch (err) {
+    $('sc-go').textContent = 'Créer l\'étiquette';
+    // Solde non réglé (402) : créer quand même seulement sur confirmation explicite.
+    if (err.solde && !force && confirm(err.message + '\n\nRègle de l\'atelier : pas d\'étiquette retour avant le paiement. Créer l\'étiquette quand même ?')) return scCreer(true);
+    $('sc-err').textContent = (err.solde ? '' : 'Sendcloud : ') + err.message; $('sc-go').disabled = false;
+  }
   $('sc-go').textContent = 'Créer l\'étiquette';
 }
 async function etiquetteSendcloudPdf(ref, sens) {
@@ -8122,7 +8292,7 @@ function acModal() {
 }
 // Devis déjà enregistré pour la demande, sinon null.
 function devisDeDemande(d, ref) {
-  return loadDocs().find(function(doc){ return doc.type === 'devis' && ((d.devisId && doc.id === d.devisId) || doc.demandeRef === ref); }) || null;
+  return loadDocs().find(function(doc){ return doc.type === 'devis' && ((d.devisId && doc.id === d.devisId) || (doc.demandeRef === ref && !doc.complementDe)); }) || null;
 }
 function demanderAcompte(ref) {
   var d = trouverDemande(ref);
@@ -9338,7 +9508,7 @@ function demandeVersDevis(ref) {
   // Recherche aussi par demandeRef, posé sur le devis lui-même : couvre le
   // cas où le lien devisId n'a pas (encore) été écrit côté Firestore.
   var existant = loadDocs().find(function(doc){
-    return (d.devisId && doc.id === d.devisId) || doc.demandeRef === ref;
+    return (d.devisId && doc.id === d.devisId) || (doc.demandeRef === ref && !doc.complementDe && doc.type === 'devis');
   });
   if (existant) {
     loadDoc(existant.id);

@@ -240,6 +240,19 @@ textarea.rc-input { resize: vertical; min-height: 5.5rem; }
 .rc-fact--due { border-color: var(--blue); background: #eef4fb; }
 .rc-fact--ok span::before { content: '✓ '; color: var(--green); font-weight: 700; }
 .rc-fact .btn { padding: .55rem 1rem; font-size: .9rem; }
+/* Devis complémentaire : réponse en ligne (accepter / retour sans réparation) */
+.rc-compl { margin-top: .9rem; padding: .9rem 1rem; border: 2px solid var(--green); border-radius: var(--radius-lg); background: #eef7f2; font-size: .88rem; }
+.rc-compl h4 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 800; text-transform: uppercase; margin-bottom: .3rem; }
+.rc-compl table { width: 100%; border-collapse: collapse; margin: .6rem 0; font-variant-numeric: tabular-nums; }
+.rc-compl td { padding: .35rem 0; border-bottom: 1px solid rgba(0,0,0,.08); vertical-align: top; }
+.rc-compl td + td { text-align: right; white-space: nowrap; padding-left: .8rem; }
+.rc-compl small { display: block; color: var(--muted); font-size: .78rem; }
+.rc-compl tfoot td { border: 0; padding-top: .2rem; }
+.rc-compl-act { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .7rem; }
+.rc-compl-act .btn { padding: .6rem 1rem; font-size: .9rem; }
+.rc-compl-refus { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.rc-compl--fait { border-width: 1px; border-color: var(--border); background: var(--surface2, #f8f9fb); }
+.rc-retour { margin-top: .6rem; font-size: .85rem; color: var(--muted); }
 .rc-dossier details { margin-top: 1rem; border-top: 1px dashed var(--border); padding-top: .8rem; }
 .rc-dossier summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--blue); }
 .rc-histo { list-style: none; margin-top: .8rem; display: grid; gap: .55rem; }

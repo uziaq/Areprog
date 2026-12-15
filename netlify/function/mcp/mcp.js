@@ -40,7 +40,7 @@ const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const { buildDocPdf } = require('./pdf');
 const PAY = require('../_lib/paiement');
-const MB = require('../_lib/mails-boutique');
+const SUIVI = require('../_lib/suivi');
 
 const BASE = 'https://areprog.fr';
 const RESOURCE = BASE + '/mcp';
@@ -1517,8 +1517,9 @@ const TOOLS = [
     description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation") ou une commande de la boutique (source "boutique"), "etapeReparation" fait avancer l\'avancement vu par le client dans son espace client (/reparation/compte) (et "suiviColis" note le n° de suivi du retour). Pour une commande de la boutique, le client reçoit automatiquement l\'e-mail de l\'étape (original reçu, clone prêt à payer, expédiée avec suivi) : poser suiviColis avant ou en même temps que "expediee".',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, statut: { type: 'string', enum: ['traite', 'nouveau'] },
-      etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'prete', 'expediee', 'annulee', 'payee', 'preparation', 'clonage'], description: 'Réparation : enregistree → recue → diagnostic → [attente_accord] → reparation → prete → expediee. Commande boutique (source "boutique", dossier BTQ-…) : vierge payee → preparation → expediee ; clonage payee → recue → clonage → prete → expediee.' },
+      etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'non_reparee', 'prete', 'expediee', 'annulee', 'payee', 'preparation', 'clonage'], description: 'Réparation : enregistree → recue → diagnostic → [attente_accord] → reparation → prete → expediee (devis complémentaire refusé : attente_accord → non_reparee → expediee). Le devis complémentaire se propose depuis la gestion (onglet Réparations), le client l\'accepte ou le refuse dans son espace. Commande boutique (source "boutique", dossier BTQ-…) : vierge payee → preparation → expediee ; clonage payee → recue → clonage → prete → expediee.' },
       suiviColis: { type: 'string' },
+      prevenirClient: { type: 'boolean', description: 'Avec etapeReparation : envoie au client l\'e-mail de suivi de la nouvelle étape (défaut true ; un seul e-mail par passage dans une étape).' },
     }, required: ['id'] },
     async run(a) {
       const ref = db().collection('leads').doc(String(a.id));
@@ -1536,10 +1537,10 @@ const TOOLS = [
       }
       if (!Object.keys(maj).length) throw new Error('rien à modifier : statut ou etapeReparation attendu');
       await ref.update(maj);
-      // Commande de la boutique : e-mail automatique de l'étape au client (une seule fois par étape).
-      let emailClient;
-      if (a.etapeReparation && snap.data().source === 'boutique') {
-        try { emailClient = await MB.notifierEtape(db(), a.id); } catch (e) { emailClient = { envoye: false, raison: e.message }; }
+      let emailClient = null;
+      if (a.etapeReparation && a.prevenirClient !== false) {
+        try { emailClient = await SUIVI.notifierEtape(db(), String(a.id), { etape: a.etapeReparation }); }
+        catch (e) { emailClient = { envoye: false, raison: e.message }; }
       }
       return { ok: true, id: a.id, statut: a.statut, etapeReparation: a.etapeReparation, emailClient };
     },
