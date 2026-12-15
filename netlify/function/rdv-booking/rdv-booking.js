@@ -16,10 +16,10 @@
 
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
+const MA = require('../_lib/mails-auto');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 
-const RESEND_FROM    = 'AREPROG <contact@areprog.fr>';
 const NOTIF_TO_EMAIL  = 'contact@areprog.fr';
 
 const MAX = { court: 120, moyen: 200, long: 2000 };
@@ -126,19 +126,9 @@ async function mailClientAutorise(db, email, bucket) {
   return !rl.limited;
 }
 
-async function envoyerEmail(to, subject, html) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.warn('rdv-booking : notification ignorée (RESEND_API_KEY absente)');
-    return false;
-  }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], subject, html }),
-  });
-  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
-  return true;
+// Mails automatiques (interrupteur + journal de la gestion, cf. _lib/mails-auto.js).
+async function envoyerEmail(type, to, subject, html, ref) {
+  return (await MA.envoyer(type, { to, subject, html, ref })).envoye;
 }
 
 function recapHtml(rdv) {
@@ -334,9 +324,10 @@ exports.handler = async (event) => {
     let notified = false;
     try {
       notified = await envoyerEmail(
-        NOTIF_TO_EMAIL,
+        'rdv-demande-atelier', NOTIF_TO_EMAIL,
         `Nouvelle demande de RDV — ${rdv.clientNom} (${formatDateFr(rdv.date)} ${rdv.heure})`,
-        recapHtml(rdv) + '<p style="margin-top:16px;font-size:13px;color:#666">Demande à confirmer dans l\'agenda de gestion.</p>'
+        recapHtml(rdv) + '<p style="margin-top:16px;font-size:13px;color:#666">Demande à confirmer dans l\'agenda de gestion.</p>',
+        rdv.clientNom
       );
     } catch (e) {
       console.error('rdv-booking : notification atelier échouée —', e.message);
@@ -364,12 +355,13 @@ exports.handler = async (event) => {
           message: '',
         };
         await envoyerEmail(
-          rdv.clientEmail,
+          'rdv-demande-client', rdv.clientEmail,
           `Votre demande de RDV AREPROG — ${formatDateFr(rdv.date)} à ${rdv.heure}`,
           '<p style="font-family:sans-serif;font-size:14px">Bonjour ' + escape(rdvClient.clientNom) + ',</p>'
           + '<p style="font-family:sans-serif;font-size:14px">Votre demande de rendez-vous a bien été reçue. Nous vous la confirmons rapidement par téléphone ou WhatsApp.</p>'
           + recapHtml(rdvClient)
-          + '<p style="font-family:sans-serif;font-size:13px;color:#666;margin-top:16px">Une question avant votre RDV ? Appelez le 06 67 92 46 30.</p>'
+          + '<p style="font-family:sans-serif;font-size:13px;color:#666;margin-top:16px">Une question avant votre RDV ? Appelez le 06 67 92 46 30.</p>',
+          rdv.clientNom
         );
       } catch (e) {
         console.error('rdv-booking : confirmation client échouée —', e.message);

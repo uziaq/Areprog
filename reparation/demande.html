@@ -18,7 +18,7 @@
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
   <link rel="stylesheet" href="/vehicule-select.css?v=20261206"/>
-  <link rel="stylesheet" href="/reparation.css?v=20261214"/>
+  <link rel="stylesheet" href="/reparation.css?v=202612156"/>
 </head>
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
@@ -49,9 +49,9 @@
               <button type="button" class="rc-lien" id="b-changer">Changer</button>
             </div>
             <div class="rc-fg rd-ref">
-              <label for="f-ref" id="l-ref">Référence lue sur l'étiquette</label>
-              <input id="f-ref" class="rc-input" maxlength="80" placeholder="ex. 9 135 963 - 01"/>
-              <small class="rc-aide" id="aide-ref">Facultative si vous l'ignorez : elle nous aide à confirmer la compatibilité.</small>
+              <label for="f-ref" id="l-ref">Référence lue sur l'étiquette <i aria-hidden="true">*</i></label>
+              <input id="f-ref" class="rc-input" maxlength="80" required aria-required="true" placeholder="ex. 9 135 963 - 01"/>
+              <small class="rc-aide" id="aide-ref">Recopiez la référence principale de l'étiquette : elle nous permet de confirmer la compatibilité.</small>
             </div>
           </section>
 
@@ -226,8 +226,8 @@
       } else {
         $('rb-nom').textContent = b.nom;
         $('rb-refs').textContent = 'Réf. ' + b.refs.slice(0, 6).join(', ') + (b.refs.length > 6 ? '…' : '');
-        $('l-ref').textContent = 'Référence lue sur l\'étiquette';
-        $('aide-ref').textContent = 'Facultative si vous l\'ignorez : elle nous aide à confirmer la compatibilité.';
+        $('l-ref').innerHTML = 'Référence lue sur l\'étiquette <i aria-hidden="true">*</i>';
+        $('aide-ref').textContent = 'Recopiez la référence principale de l\'étiquette : elle nous permet de confirmer la compatibilité.';
       }
       symptomes(); codesExemples(); recap();
     }
@@ -316,7 +316,7 @@
     $('rd-go').addEventListener('click', function () {
       $('rd-err').textContent = '';
       if (!boitier) return erreur('Choisissez le boîtier (étape 1).', $('q'));
-      if (boitier === 'autre' && !$('f-ref').value.trim()) return erreur('Indiquez la référence du boîtier (étape 1).', $('f-ref'));
+      if (!$('f-ref').value.trim()) return erreur('Indiquez la référence du boîtier (étape 1).', $('f-ref'));
       if (!$('f-marque').value.trim()) return erreur('Indiquez la marque du véhicule (étape 2).', cible('f-marque'));
       if (!$('f-modele').value.trim()) return erreur('Indiquez le modèle du véhicule (étape 2).', cible('f-modele'));
       var autre = envoi() === 'postal' && $('f-autre-retour').checked;

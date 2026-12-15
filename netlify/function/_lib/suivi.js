@@ -17,6 +17,7 @@
 
 const P = require('./paiement');
 const BQ = require('./boutique');
+const MA = require('./mails-auto');
 
 const SITE = P.SITE;
 // Frais de diagnostic facturés quand le client refuse le devis complémentaire
@@ -65,16 +66,10 @@ const eur = (n) => P.round2(n).toFixed(2).replace('.', ',') + ' €';
 const STYLE = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55';
 const bouton = (href, txt, couleur) => `<a href="${href}" style="display:inline-block;background:${couleur || '#0d5baf'};color:#fff;text-decoration:none;padding:11px 20px;border-radius:6px;font-weight:bold">${txt}</a>`;
 
-async function envoyerMail({ to, subject, html, replyTo, attachments }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !to) return false;
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || NOTIF_TO_EMAIL, subject, html, attachments: attachments && attachments.length ? attachments : undefined }),
-  });
-  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
-  return true;
+// E-mails de suivi : interrupteur + journal dans la gestion (onglet Mails auto).
+async function envoyerMail({ to, subject, html, replyTo, attachments, ref }) {
+  if (!to) return { envoye: false };
+  return MA.envoyer('reparation-etape-client', { to, subject, html, attachments, replyTo: replyTo || NOTIF_TO_EMAIL, ref });
 }
 
 // ── Factures du dossier ─────────────────────────────────────────────────
@@ -296,8 +291,9 @@ async function notifierEtape(db, leadId, o) {
   });
   if (!reserve) return { envoye: false, raison: 'déjà envoyé' };
   try {
-    const ok = await envoyerMail({ to: m.to, subject: m.sujet, html: m.html });
-    if (!ok) throw new Error('RESEND_API_KEY absente');
+    const r = await envoyerMail({ to: m.to, subject: m.sujet, html: m.html, ref: lead.dossier });
+    if (r.desactive) return { envoye: false, raison: 'désactivé dans Mails auto' };
+    if (!r.envoye) throw new Error('RESEND_API_KEY absente');
     await ref.update({ 'reparation.dernierMail': { etape, at: new Date().toISOString(), sujet: m.sujet } });
     return { envoye: true, etape };
   } catch (e) {

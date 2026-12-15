@@ -872,6 +872,8 @@ function initApp() {
       startRealtimeSync();
       syncTemplateToFirebase();
       ouvrirEnvoiDepuisUrl();
+      ouvrirOngletDepuisUrl();
+      pushVerifier();
       syncRdvsFromFirebase();
       syncVehiculesFromFirebase();
       setTimeout(function() {
@@ -1852,6 +1854,8 @@ function garderChampsServeur(obj) {
   if (avant.acompteDemande && obj.type === 'devis') obj.acompteDemande = avant.acompteDemande;
   if (avant.reponseClient) obj.reponseClient = avant.reponseClient;
   if (avant.acompte && avant.acompte.enLigne && !(obj.acompte && obj.acompte.recu)) obj.acompte = avant.acompte;
+  // Facture groupée de fin de mois (compte pro) : dossiers couverts et répartition du CA.
+  if (avant.demandeRefs && !obj.demandeRefs) { obj.demandeRefs = avant.demandeRefs; obj.repartition = avant.repartition; obj.factureGroupee = avant.factureGroupee; }
   return obj;
 }
 
@@ -4102,11 +4106,15 @@ function setRappels(arr) {
 }
 
 // ── Envoi email via la fonction Netlify send-email (Resend, authentifiée) ──
-function envoyerEmail(to, subject, html, replyTo, attachments) {
+// auto : { type, ref } pour un mail automatique (rappel RDV, alerte impayé) —
+// soumis à son interrupteur de l'onglet « Mails auto » ; la réponse dit
+// { desactive: true } s'il n'est pas parti.
+function envoyerEmail(to, subject, html, replyTo, attachments, auto) {
   return authedFetch('/.netlify/functions/send-email', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ to: to, subject: subject, html: html, replyTo: replyTo || undefined, attachments: attachments || undefined }),
+    body: JSON.stringify({ to: to, subject: subject, html: html, replyTo: replyTo || undefined, attachments: attachments || undefined,
+      auto: auto ? auto.type : undefined, autoRef: auto && auto.ref ? String(auto.ref) : undefined }),
   }).then(function(res) {
     if (!res.ok) return res.json().catch(function(){ return {}; }).then(function(j) {
       throw { status: res.status, text: j.error || ('HTTP ' + res.status) };
@@ -4115,6 +4123,7 @@ function envoyerEmail(to, subject, html, replyTo, attachments) {
     // de l'onglet Mail, ou tout de suite s'il est affiché.
     _sentMails = null;
     if ($('t-envoyes').classList.contains('on')) loadSentMails(true);
+    return res.json().catch(function(){ return {}; });
   });
 }
 
@@ -4139,9 +4148,9 @@ function sendReminderEmail(rdv, minutes) {
     + row('Client', cl ? cl.nom : 'Non précisé') + row('Véhicule', vehLabel||'Non précisé')
     + row('Notes', rdv.notes) + row('Rappel', label) + '</table>';
 
-  return envoyerEmail(NOTIF_EMAIL, subject, html).then(function(){
+  return envoyerEmail(NOTIF_EMAIL, subject, html, null, null, { type: 'rdv-rappel', ref: rdv.title || '' }).then(function(r){
     markRappelSent(rdv.id, minutes);
-    showNotifBanner('📧', 'Rappel envoyé', rdv.title||'');
+    if (!(r && r.desactive)) showNotifBanner('📧', 'Rappel envoyé', rdv.title||'');
     delete _rappelInFlight[key];
   }).catch(function(e){
     console.error('Rappel email:', e);
@@ -4259,7 +4268,7 @@ function checkTodayNotifs() {
         var subject = 'Facture impayée — '+(d.cn||'')+' — depuis '+days+' jours';
         var html = '<p>Montant : <strong>'+fmt(d.ttc||0)+'</strong> · Ref : '+escHtml(d.num||'')+'</p>'
           + '<p>Véhicule : '+escHtml([d.vm,d.vmo].filter(Boolean).join(' '))+'</p>';
-        envoyerEmail(NOTIF_EMAIL, subject, html).catch(function(){});
+        envoyerEmail(NOTIF_EMAIL, subject, html, null, null, { type: 'impaye-alerte', ref: d.num || '' }).catch(function(){});
       }, 5000);
     }
   });
@@ -5596,7 +5605,7 @@ function exportCSV() {
 // quel que soit le chemin (clic, showTab() appelé par le code, newDoc, lien
 // /gestion?envoi=, raccourcis). Ajouter un onglet : son id ici + un bouton
 // data-tab dans la bonne rubrique de gestion.html.
-var TABS = ['today','envois','dash','demandes','reparations','boutique','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes'];
+var TABS = ['today','envois','dash','demandes','reparations','boutique','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes','mailsauto'];
 
 function showTab(t) {
   TABS.forEach(function(x){ var el=$('t-'+x); if(el) el.classList.toggle('on',x===t); });
@@ -5616,6 +5625,8 @@ function showTab(t) {
   if(t==='codage')   initCodageTab();
   if(t==='mail')     initMailTab();
   if(t==='envoyes')  loadSentMails(false);
+  if(t==='mailsauto') chargerPush();
+  if(t==='mailsauto') loadMailsAuto(false); else if (typeof maArreterDirect === 'function') maArreterDirect();
 }
 
 // ── Navigation par rubriques ──────────────────────────────────
@@ -5909,6 +5920,7 @@ var QS_NAV = [
   { t:'Encaissements', s:'Ventes', tab:'liste', view:'encaissements' },
   { t:'Mail', s:'Communication', tab:'mail' },
   { t:'Envoyés', s:'Communication', tab:'envoyes' },
+  { t:'Mails automatiques', s:'Communication', tab:'mailsauto' },
   { t:'Catalogue', s:'Réglages', tab:'services' },
   { t:'Template', s:'Réglages', tab:'template' },
   { t:'Options codage', s:'Réglages', tab:'codage' },
@@ -6621,6 +6633,216 @@ function openSentMail(id) {
     });
 }
 
+// ── Onglet « Mails auto » : mails automatiques (catalogue, interrupteurs, journal en direct) ──
+// Données servies par emails-envoyes (?auto=1, POST mailsAuto) depuis le
+// catalogue de netlify/function/_lib/mails-auto.js et la collection Firestore
+// `mailsAuto` (journal écrit par chaque fonction à chaque envoi, échec ou
+// blocage). Rafraîchi toutes les MA_POLL_MS tant que l'onglet est affiché,
+// en ne demandant que les lignes plus récentes que la dernière reçue.
+var _ma = null;            // { types, off, journal }
+var _maLoading = false;
+var _maTimer = null;
+var _maFiltre = '';
+var _maNouveaux = {};      // id de ligne → arrivée pendant le direct (surlignée)
+var MA_POLL_MS = 15000;
+var MA_STATUT = {
+  envoye:    ['Envoyé',    'ma-ok'],
+  echec:     ['Échec',     'ma-ko'],
+  desactive: ['Bloqué',    'ma-off'],
+};
+
+function maFetch(after) {
+  return authedFetch('/.netlify/functions/emails-envoyes?auto=1' + (after ? '&after=' + encodeURIComponent(after) : ''))
+    .then(function(res) {
+      return res.json().catch(function(){ return {}; }).then(function(j) {
+        if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+        return j;
+      });
+    });
+}
+
+function loadMailsAuto(force) {
+  if (_maLoading) return;
+  if (_ma && !force) { renderMailsAuto(); maDemarrerDirect(); return; }
+  _maLoading = true;
+  var st = $('ma-status');
+  if (!_ma) { st.hidden = false; st.textContent = 'Chargement…'; }
+  $('ma-refresh').disabled = true;
+  maFetch('').then(function(j) {
+    _ma = { types: j.types || [], off: j.off || {}, journal: j.journal || [] };
+    _maNouveaux = {};
+    st.hidden = true;
+    remplirMaTypes();
+    renderMailsAuto();
+    maDemarrerDirect();
+  }).catch(function(e) {
+    st.hidden = false;
+    st.textContent = '⚠️ ' + (e.message || 'Chargement impossible.');
+  }).then(function() { _maLoading = false; $('ma-refresh').disabled = false; });
+}
+
+function maDemarrerDirect() {
+  maArreterDirect();
+  _maTimer = setInterval(maTick, MA_POLL_MS);
+  $('ma-live').classList.add('on');
+}
+
+function maArreterDirect() {
+  if (_maTimer) clearInterval(_maTimer);
+  _maTimer = null;
+  if ($('ma-live')) $('ma-live').classList.remove('on');
+}
+
+function maTick() {
+  if (!$('t-mailsauto').classList.contains('on')) { maArreterDirect(); return; }
+  if (document.hidden || _maLoading || !_ma) return;
+  var dernier = _ma.journal.length ? _ma.journal[0].at : '';
+  maFetch(dernier).then(function(j) {
+    _ma.types = j.types || _ma.types;
+    _ma.off = j.off || {};
+    var connus = {};
+    _ma.journal.forEach(function(e){ connus[e.id] = 1; });
+    var neufs = (j.journal || []).filter(function(e){ return !connus[e.id]; });
+    neufs.forEach(function(e){ _maNouveaux[e.id] = 1; });
+    _ma.journal = neufs.concat(_ma.journal);
+    renderMailsAuto();
+  }).catch(function(e) { console.warn('Mails auto (direct) :', e.message); });
+}
+
+function maType(id) {
+  return ((_ma && _ma.types) || []).find(function(t){ return t.id === id; }) || { id: id, titre: id, groupe: '' };
+}
+
+function remplirMaTypes() {
+  var sel = $('ma-type-filtre'), v = sel.value;
+  sel.innerHTML = '<option value="">Tous les mails</option>' + _ma.types.map(function(t) {
+    return '<option value="' + escHtml(t.id) + '">' + escHtml(t.groupe + ' — ' + t.titre) + '</option>';
+  }).join('');
+  sel.value = v;
+}
+
+function renderMailsAuto() {
+  if (!_ma) return;
+  var now = Date.now(), J = 86400000;
+  var stats = {};
+  _ma.journal.forEach(function(e) {
+    var s = stats[e.type] = stats[e.type] || { n30: 0, n7: 0, echecs: 0, bloques: 0, dernier: null };
+    var age = now - new Date(e.at).getTime();
+    if (e.statut === 'envoye') {
+      if (age <= 30 * J) s.n30++;
+      if (age <= 7 * J) s.n7++;
+      if (!s.dernier) s.dernier = e;
+    } else if (e.statut === 'echec' && age <= 30 * J) s.echecs++;
+    else if (e.statut === 'desactive' && age <= 30 * J) s.bloques++;
+  });
+  var j24 = _ma.journal.filter(function(e){ return e.statut === 'envoye' && now - new Date(e.at).getTime() <= J; }).length;
+  var j30 = _ma.journal.filter(function(e){ return e.statut === 'envoye' && now - new Date(e.at).getTime() <= 30 * J; }).length;
+  var ech7 = _ma.journal.filter(function(e){ return e.statut === 'echec' && now - new Date(e.at).getTime() <= 7 * J; }).length;
+  var nbOff = _ma.types.filter(function(t){ return _ma.off[t.id]; }).length;
+  $('ma-kpis').innerHTML =
+      '<div class="btq-kpi"><b>' + j24 + '</b><span>envoyé' + (j24 > 1 ? 's' : '') + ' ces dernières 24 h</span></div>'
+    + '<div class="btq-kpi"><b>' + j30 + '</b><span>envoyé' + (j30 > 1 ? 's' : '') + ' sur 30 jours</span></div>'
+    + '<div class="btq-kpi' + (ech7 ? ' warn' : '') + '"><b>' + ech7 + '</b><span>échec' + (ech7 > 1 ? 's' : '') + ' sur 7 jours</span></div>'
+    + '<div class="btq-kpi' + (nbOff ? ' warn' : '') + '"><b>' + nbOff + ' / ' + _ma.types.length + '</b><span>mail' + (nbOff > 1 ? 's' : '') + ' désactivé' + (nbOff > 1 ? 's' : '') + '</span></div>';
+  document.querySelectorAll('[data-badge="mailsauto"]').forEach(function(b) { b.textContent = ech7; b.hidden = !ech7; });
+
+  var groupes = [];
+  _ma.types.forEach(function(t) { if (groupes.indexOf(t.groupe) < 0) groupes.push(t.groupe); });
+  $('ma-types').innerHTML = groupes.map(function(g) {
+    return '<div class="ma-groupe"><div class="ma-groupe-titre">' + escHtml(g) + '</div><div class="ma-grid">'
+      + _ma.types.filter(function(t){ return t.groupe === g; }).map(function(t) {
+        var actif = !_ma.off[t.id];
+        var s = stats[t.id] || { n30: 0, n7: 0, echecs: 0, bloques: 0, dernier: null };
+        var dernier = s.dernier
+          ? 'Dernier : ' + escHtml(fmtSentMailDate(s.dernier.at)) + (s.dernier.resendId ? ' · <button class="ma-lien" onclick="openSentMail(\'' + escHtml(s.dernier.resendId) + '\')">voir le mail</button>' : '')
+          : 'Aucun envoi sur 60 jours';
+        return '<div class="ma-carte' + (actif ? '' : ' off') + '">'
+          + '<div class="ma-carte-tete">'
+          +   '<div style="min-width:0"><div class="ma-titre">' + escHtml(t.titre) + '</div>'
+          +   '<span class="ma-dest ' + (t.dest === 'client' ? 'cl' : 'at') + '">' + (t.dest === 'client' ? 'Au client' : 'À vous (atelier)') + '</span>'
+          +   (t.essentiel ? '<span class="ma-dest ess" title="Le désactiver bloque une étape du parcours client">Essentiel</span>' : '') + '</div>'
+          +   '<label class="ma-switch" title="' + (actif ? 'Actif — cliquer pour désactiver' : 'Désactivé — cliquer pour réactiver') + '">'
+          +     '<input type="checkbox"' + (actif ? ' checked' : '') + ' onchange="basculerMailAuto(\'' + escHtml(t.id) + '\', this)"/><span></span></label>'
+          + '</div>'
+          + '<div class="ma-quand">' + escHtml(t.quand) + '</div>'
+          + '<div class="ma-chiffres"><span><b>' + s.n7 + '</b> sur 7 j</span><span><b>' + s.n30 + '</b> sur 30 j</span>'
+          +   (s.echecs ? '<span class="ko"><b>' + s.echecs + '</b> échec' + (s.echecs > 1 ? 's' : '') + '</span>' : '')
+          +   (s.bloques ? '<span class="off"><b>' + s.bloques + '</b> bloqué' + (s.bloques > 1 ? 's' : '') + '</span>' : '')
+          + '</div>'
+          + '<div class="ma-dernier">' + dernier + ' <button class="ma-lien" onclick="voirJournalType(\'' + escHtml(t.id) + '\')">historique</button></div>'
+          + '</div>';
+      }).join('') + '</div></div>';
+  }).join('');
+  renderMaJournal();
+}
+
+function basculerMailAuto(id, el) {
+  var t = maType(id), actif = el.checked;
+  if (!actif && t.essentiel && !confirm('« ' + t.titre + ' » est essentiel :\n' + t.quand + '\n\nLe désactiver quand même ?')) { el.checked = true; return; }
+  el.disabled = true;
+  authedFetch('/.netlify/functions/emails-envoyes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'mailsAuto', type: id, actif: actif }),
+  }).then(function(res) {
+    return res.json().catch(function(){ return {}; }).then(function(j) {
+      if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+      _ma.off = j.off || {};
+      renderMailsAuto();
+      showNotifBanner(actif ? '✅' : '⏸', actif ? 'Mail réactivé' : 'Mail désactivé', t.titre);
+    });
+  }).catch(function(e) {
+    el.checked = !actif; el.disabled = false;
+    alert('Modification impossible : ' + (e.message || 'erreur'));
+  });
+}
+
+function setMaFiltre(btn) {
+  _maFiltre = btn.dataset.maStatut || '';
+  document.querySelectorAll('[data-ma-statut]').forEach(function(b){ b.classList.toggle('active', b === btn); });
+  renderMaJournal();
+}
+
+function voirJournalType(id) {
+  $('ma-type-filtre').value = id;
+  renderMaJournal();
+  $('ma-journal').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderMaJournal() {
+  if (!_ma) return;
+  var type = $('ma-type-filtre').value;
+  var q = normCodageStr($('ma-search').value);
+  var base = _ma.journal.filter(function(e) {
+    return (!type || e.type === type)
+      && (!q || normCodageStr([e.subject, (e.to || []).join(' '), e.ref, maType(e.type).titre].join(' ')).indexOf(q) >= 0);
+  });
+  ['', 'envoye', 'echec', 'desactive'].forEach(function(s) {
+    var n = s ? base.filter(function(e){ return e.statut === s; }).length : base.length;
+    if ($('ma-c-' + s)) $('ma-c-' + s).textContent = n;
+  });
+  var list = base.filter(function(e){ return !_maFiltre || e.statut === _maFiltre; }).slice(0, 300);
+  if (!list.length) {
+    $('ma-journal').innerHTML = '<div style="font-size:12.5px;color:var(--text-muted);padding:10px 0">'
+      + (_ma.journal.length ? 'Aucun envoi ne correspond.' : 'Aucun mail automatique sur les 60 derniers jours (le journal démarre avec cette mise à jour).') + '</div>';
+    return;
+  }
+  $('ma-journal').innerHTML = list.map(function(e) {
+    var st = MA_STATUT[e.statut] || [e.statut || '—', ''];
+    var t = maType(e.type);
+    var clic = e.resendId ? ' onclick="openSentMail(\'' + escHtml(e.resendId) + '\')" style="cursor:pointer"' : '';
+    return '<div class="ma-ligne' + (_maNouveaux[e.id] ? ' neuf' : '') + '"' + clic + '>'
+      + '<div class="ma-l-date">' + escHtml(fmtSentMailDate(e.at)) + '</div>'
+      + '<div class="ma-l-corps">'
+      +   '<div class="ma-l-type">' + escHtml(t.titre) + (e.ref ? ' · <span>' + escHtml(e.ref) + '</span>' : '') + '</div>'
+      +   '<div class="ma-l-sujet">' + escHtml(e.subject || '(sans objet)') + '</div>'
+      +   '<div class="ma-l-to">À ' + escHtml((e.to || []).join(', ')) + (e.erreur ? ' · <span class="ko">' + escHtml(e.erreur) + '</span>' : '') + '</div>'
+      + '</div>'
+      + '<span class="ma-badge ' + st[1] + '">' + escHtml(st[0]) + '</span>'
+      + '</div>';
+  }).join('');
+}
+
 function renderMailClientResults() {
   var q = normCodageStr($('mail-client-search').value);
   var box = $('mail-client-results');
@@ -7285,6 +7507,7 @@ function normaliserDemande(id, d, collection) {
     dossier: d.dossier || '',
     clientNotified: d.clientNotified,
     reparation: d.reparation || null,
+    etapes: Array.isArray(d.etapes) ? d.etapes : [],
     pro: d.pro || null
   };
 }
@@ -7406,6 +7629,7 @@ function majEtapeReparation(ref, etape, demander) {
   db.collection(d.collection).doc(d.id).update(maj)
     .then(function(){
       d.reparation.etape = etape;
+      (d.etapes = d.etapes || []).push({ etape: etape, at: new Date().toISOString() });
       if (maj.status) d.statut = maj.status;
       if (maj['reparation.suiviColis'] !== undefined) d.reparation.suiviColis = maj['reparation.suiviColis'];
       paintDemandes();
@@ -7586,7 +7810,6 @@ function repLibelleSuivante(d, k) {
 }
 
 function repDansFiltre(d, f) {
-  if (f === 'comptes') return d.source === 'compte-pro';
   if (d.source !== 'reparation' && !estBoutique(d)) return false;
   if (f === 'tous') return true;
   // Paiement abandonné : visible seulement sous « Boutique » et « Tous ».
@@ -7599,22 +7822,27 @@ function repDansFiltre(d, f) {
 
 function setRepFilter(f) {
   _repFilter = f;
+  if (f === 'comptes' && !_comptes && !_comptesCharge) chargerComptes();
   paintReparations();
 }
 
 function paintReparations() {
   var el = $('rep-body');
   var tous = (_demandes || []).filter(function(d){ return estReparation(d) && !estBoutique(d); });
-  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes'].forEach(function(f) {
+  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes', 'stats', 'mensuel'].forEach(function(f) {
     var c = $('rcount-' + f);
-    if (c) c.textContent = tous.filter(function(d){ return repDansFiltre(d, f); }).length;
+    if (c) c.textContent = f === 'comptes' ? (_comptes ? _comptes.length : '') : tous.filter(function(d){ return repDansFiltre(d, f); }).length;
     var b = $('rchip-' + f);
     if (b) b.classList.toggle('active', f === _repFilter);
   });
   if (!el) return;
+  if ($('rep-search-row')) $('rep-search-row').hidden = _repFilter === 'stats' || _repFilter === 'mensuel';
+  if (_repFilter === 'stats') { paintRepStats(el); return; }
+  if (_repFilter === 'mensuel') { paintRepMensuel(el); return; }
   if (_demandesEtat === 'attente' && !tous.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
 
   var q = ($('rep-search') && $('rep-search').value || '').trim().toLowerCase();
+  if (_repFilter === 'comptes') { paintComptes(el, q); return; }
   var liste = tous.filter(function(d){ return repDansFiltre(d, _repFilter); });
   if (q) liste = liste.filter(function(d) {
     var r = d.reparation || {};
@@ -7626,7 +7854,7 @@ function paintReparations() {
       : _repFilter === 'comptes' ? 'Aucun compte pro ouvert.' : 'Aucun dossier ici. 👌') + '</div>';
     return;
   }
-  el.innerHTML = liste.map(function(d){ return d.source === 'compte-pro' ? ligneComptePro(d) : ligneReparation(d); }).join('');
+  el.innerHTML = liste.map(ligneReparation).join('');
   if (_demandeFocus && ongletCourant() === 'reparations') {
     var l = el.querySelector('[data-ref="' + _demandeFocus.replace(/"/g, '') + '"]');
     _demandeFocus = null;
@@ -7666,15 +7894,23 @@ function ligneReparation(d) {
 
   var suivante = repSuivante(d);
   var ac = r.acompte || null;
-  var proposerAcompte = !btq && r.envoi === 'postal' && etape === 'enregistree' && !ac;
+  var proposerAcompte = !btq && r.envoi === 'postal' && etape === 'enregistree' && !ac && !r.sansAcompte;
+  // Garage de confiance (compte pro dispensé d'acompte) : l'étiquette d'envoi part tout de suite.
+  var proposerEtiquette = !btq && r.envoi === 'postal' && etape === 'enregistree' && r.sansAcompte && !(r.colisAller && r.colisAller.parcelId);
   var btnSuivante = proposerAcompte
     ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();demanderAcompte(\'' + ref + '\')">💶 Devis + acompte</button>'
+    : proposerEtiquette
+    ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();etiquetteSendcloud(\'' + ref + '\',\'aller\')">📦 Étiquette d\'envoi client</button>'
     : suivante
     ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();majEtapeReparation(\'' + ref + '\',\'' + suivante + '\')">→ ' + escHtml(repLibelleSuivante(d, suivante)) + '</button>'
     : '';
   var tagAcompte = !ac ? ''
     : ac.statut === 'paye' ? '<span class="rep-tag ok">💶 Acompte payé</span>'
-    : '<span class="rep-tag wait">💶 Acompte demandé</span>';
+    : ac.statut === 'abandonne' ? '<span class="rep-tag">💶 Acompte non payé, clos</span>'
+    : '<span class="rep-tag wait">💶 Acompte ' + (ac.relanceLe ? 'relancé' : 'demandé') + '</span>';
+  // Colis signalé par la relance automatique (statut Sendcloud inchangé depuis 5 jours).
+  var immobile = ['colisAller', 'colis'].some(function(k) { var c = r[k]; return c && c.alerteLe && c.alerteLe === (c.statutLe || c.creeLe); });
+  if (immobile && !annulee) tagAcompte += '<span class="rep-tag wait" title="Le statut Sendcloud n\'a pas bougé depuis 5 jours">📦 Colis immobile</span>';
 
   var detail = '';
   if (ouvert) {
@@ -7693,6 +7929,8 @@ function ligneReparation(d) {
       + '</div><div>'
         + '<div class="rep-h">Client &amp; logistique</div>'
         + repInfo('Client', d.nom) + repInfo('Profil', r.profil === 'pro' ? 'Pro — SIRET ' + r.siret + (r.tva ? ' · TVA ' + r.tva : '') : 'Particulier')
+        + repInfo('Conditions pro', [r.sansAcompte && 'garage de confiance, sans acompte', r.factureMensuelle && 'facture groupée en fin de mois'].filter(Boolean).join(' · '))
+        + (r.factureGroupee ? repInfo('Facture groupée', (r.factureGroupee.num || '') + ' (' + moisLibelle(r.factureGroupee.mois) + ')') : '')
         + repInfo('Adresse', ct.adresse ? ct.adresse + ', ' + ct.cp + ' ' + ct.ville + (ct.pays && ct.pays !== 'France' ? ', ' + ct.pays : '') : '')
  + repInfo(btq ? 'Livraison' : 'Formule', btq ? (btq.livraison === 'retrait' ? 'Retrait à l\'atelier' : 'Envoi suivi') : r.envoi === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal')
         + repInfo(btq ? 'Livrer à' : 'Retour à', r.retour ? r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville : '')
@@ -7701,8 +7939,14 @@ function ligneReparation(d) {
         + repInfo('Tarif', prix)
         + (ac ? repInfo('Acompte', fmt(ac.montant || 0) + (ac.statut === 'paye'
             ? ' payé en ligne le ' + new Date(ac.payeLe).toLocaleDateString('fr-FR') + (ac.ref ? ' (Stripe ' + ac.ref + ')' : '')
-            : ' demandé le ' + new Date(ac.demandeLe).toLocaleDateString('fr-FR') + ' avec le devis ' + (ac.devisNum || '') + ', pas encore payé')) : '')
-        + (ac && ac.etiquette ? repInfo('Envoi client', (ac.etiquette.nom || ac.etiquette.code) + (ac.etiquette.transporteur ? ' · ' + ac.etiquette.transporteur : '') + ' · ' + String(ac.etiquette.poids).replace('.', ',') + ' kg'
+            : ' demandé le ' + new Date(ac.demandeLe).toLocaleDateString('fr-FR') + ' avec le devis ' + (ac.devisNum || '')
+              + (ac.statut === 'abandonne' ? ', jamais payé : dossier clos automatiquement le ' + new Date(ac.abandonLe).toLocaleDateString('fr-FR')
+                : ', pas encore payé' + (ac.relanceLe ? ' (rappel ' + (ac.relanceEnvoyee === false ? 'non envoyé' : 'envoyé') + ' le ' + new Date(ac.relanceLe).toLocaleDateString('fr-FR') + ')' : '')))) : '')
+        + (r.recueAuto ? repInfo('Réception', 'Colis livré à l\'atelier (Sendcloud) le ' + new Date(r.recueAuto).toLocaleString('fr-FR') + ' : étape passée toute seule à « Pièce reçue »') : '')
+        + (ac && ac.etiquette ? repInfo('Envoi client', (ac.statut !== 'paye' && (ac.options || []).length > 1
+              ? 'au choix du client : ' + ac.options.map(function(o){ return o.nom || o.code; }).join(', ')
+              : (ac.etiquette.nom || ac.etiquette.code) + (ac.etiquette.transporteur ? ' · ' + ac.etiquette.transporteur : '') + (ac.choixClient ? ' (choisi par le client)' : ''))
+            + ' · ' + String(ac.etiquette.poids).replace('.', ',') + ' kg'
             + (r.suiviAller ? ' — suivi ' + r.suiviAller : ac.statut === 'paye' ? '' : ' — étiquette créée au paiement')) : '')
         + (r.colisAller ? repInfo('Colis du client', (r.colisAller.statut || '') + (r.colisAller.statutLe ? ' · ' + new Date(r.colisAller.statutLe).toLocaleString('fr-FR') : '')) : '')
         + (ac && ac.etiquetteErreur && !r.colisAller ? repInfo('Étiquette client', '⚠️ non créée : ' + ac.etiquetteErreur) : '')
@@ -7716,11 +7960,12 @@ function ligneReparation(d) {
         + '<label class="rep-etape">Étape <select onchange="majEtapeReparation(\'' + ref + '\', this.value, true)">'
           + repEtapesDe(d).map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
         + '</select></label>'
-        + (!btq && r.envoi === 'postal' && (etape === 'enregistree' || ac) && !(ac && ac.statut === 'paye')
+        + (!btq && r.envoi === 'postal' && (etape === 'enregistree' || ac) && !(ac && ac.statut === 'paye') && !(r.sansAcompte && !ac)
           ? '<button class="btn-p btn-sm" onclick="demanderAcompte(\'' + ref + '\')">💶 ' + (ac ? 'Renvoyer le devis + acompte' : 'Devis + acompte') + '</button>' : '')
         + (!btq && r.envoi === 'postal' && (r.colisAller && r.colisAller.parcelId
           ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\',\'aller\')">🖨️ Étiquette du client</button>'
-          : ac && ac.statut === 'paye' ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\',\'aller\')">📦 Étiquette d\'envoi client</button>' : ''))
+          : (ac && ac.statut === 'paye') || r.sansAcompte ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\',\'aller\')">📦 Étiquette d\'envoi client</button>' : ''))
+        + (r.compteId && typeof ouvrirCompte === 'function' ? '<button class="btn-s btn-sm" onclick="ouvrirCompte(\'' + escHtml(r.compteId) + '\')">👤 Compte client</button>' : '')
         + (!btq && ['recue', 'diagnostic', 'attente_accord'].indexOf(etape) >= 0 && !(r.complement && r.complement.statut === 'propose')
           ? '<button class="btn-s btn-sm" onclick="devisComplementaire(\'' + ref + '\')">🧾 ' + (r.complement && r.complement.devisId ? 'Ouvrir le devis complémentaire' : 'Devis complémentaire') + '</button>' : '')
         + (!btq && r.complement && r.complement.statut === 'brouillon' && ['recue', 'diagnostic', 'attente_accord'].indexOf(etape) >= 0
@@ -7732,6 +7977,7 @@ function ligneReparation(d) {
           : repSoldeBloque(d, ref) && !btq
           ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\',\'retour\',true)" title="Le client n\'a pas réglé le solde : l\'étiquette sera créée automatiquement au paiement">📦 ' + (r.retourAuto && r.retourAuto.statut === 'attente' ? 'Modifier l\'étiquette programmée' : 'Étiquette retour au paiement') + '</button>'
           : '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\')">📦 Étiquette Sendcloud</button>')
+        + (r.compteId ? '<button class="btn-s btn-sm" onclick="ouvrirCompte(\'' + escHtml(r.compteId) + '\')">👤 Compte client</button>' : '')
         + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(d.tel) + '</a>' : '')
         + (d.email ? '<a href="mailto:' + escHtml(d.email) + '?subject=' + encodeURIComponent('Dossier ' + (d.dossier || '')) + '" class="btn-s btn-sm">✉️ ' + escHtml(d.email) + '</a>' : '')
       + '</div></div>';
@@ -7742,6 +7988,8 @@ function ligneReparation(d) {
       + '<div class="rep-id"><span class="rep-num">' + escHtml(d.dossier || '—') + '</span>'
         + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
         + (r.profil === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '')
+        + (r.sansAcompte ? '<span class="rep-tag ok" title="Garage de confiance : pas d\'acompte">🤝 Sans acompte</span>' : '')
+        + (r.factureMensuelle ? '<span class="rep-tag" title="Facture groupée en fin de mois">🗓️ Mensuel</span>' : '')
         + (btq ? '<span class="rep-tag">🛒 ' + (btq.option === 'clonage' ? 'Clonage' : btq.option === 'etat' ? 'Dans l\'état' : 'Vierge') + '</span>'
           : '<span class="rep-tag">' + (r.envoi === 'atelier' ? 'Dépôt' : 'Colis') + '</span>' + tagAcompte)
         + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
@@ -7966,7 +8214,10 @@ async function scCreer(force) {
   $('sc-err').textContent = '';
   try {
     var e = await livraisonApi({ action: 'etiquette', ref: _scRef, sens: _scSens, code: opt.code, contrat: opt.contrat, poids: poids, force: !!force });
-    if (_scSens === 'aller') { d.reparation.colisAller = e.colis; d.reparation.suiviAller = e.suivi; }
+    if (_scSens === 'aller') {
+      d.reparation.colisAller = e.colis; d.reparation.suiviAller = e.suivi;
+      showNotifBanner(e.mailClient ? '✉️' : '⚠️', e.mailClient ? 'Étiquette envoyée au client' : 'Étiquette créée, e-mail au client non parti', e.mailClient ? 'avec la fiche de prise en charge' : 'transmettez-lui le PDF');
+    }
     else { d.reparation.colis = e.colis; d.reparation.suiviColis = e.suivi; }
     $('sc-modal').classList.remove('open');
     paintDemandes();
@@ -8011,13 +8262,14 @@ function acModal() {
     + '<div class="fr"><label for="ac-montant">Acompte à payer par carte (€ TTC, déduit de la facture)</label>'
     + '<input id="ac-montant" type="number" min="1" step="0.01" inputmode="decimal"/></div>'
     + '<div class="fr"><label for="ac-poids">Étiquette d\'envoi du client : poids du colis (kg)</label>'
+    + '<p class="btq-note" style="margin:0 0 6px">Cochez les modes d\'envoi proposés : le client choisit le sien juste avant de payer l\'acompte (un seul coché = imposé).</p>'
     + '<div class="sc-poids"><input id="ac-poids" type="number" min="0.1" max="30" step="0.1" inputmode="decimal" value="1"/>'
     + '<button type="button" class="btn-s" onclick="acChargerOptions()">Voir les tarifs</button></div></div>'
     + '<div id="ac-options" class="sc-options"></div>'
     + '<div class="sc-err" id="ac-err" role="alert"></div>'
     + '<div class="sc-actions"><button type="button" class="btn-s" onclick="$(\'ac-modal\').classList.remove(\'open\')">Annuler</button>'
     + '<button type="button" class="btn-p" id="ac-go" onclick="acValider()">Créer le devis et l\'envoyer</button></div>'
-    + '<p class="btq-note">Rien n\'est payé à Sendcloud maintenant : l\'étiquette n\'est créée (et facturée) qu\'une fois l\'acompte réglé, puis envoyée au client avec la fiche de prise en charge.</p>'
+    + '<p class="btq-note">Les prix affichés sont ceux de Sendcloud, payés par l\'atelier. Rien n\'est payé à Sendcloud maintenant : l\'étiquette n\'est créée (et facturée) qu\'une fois l\'acompte réglé, puis envoyée au client avec la fiche de prise en charge.</p>'
     + '</div>';
   document.body.appendChild(m);
   return m;
@@ -8052,7 +8304,8 @@ function demanderAcompte(ref) {
   $('ac-go').disabled = false;
   $('ac-go').textContent = devis ? 'Enregistrer et envoyer le devis' : 'Créer le devis et l\'envoyer';
   m.classList.add('open');
-  acChargerOptions(et && et.code);
+  var dejaProposes = (r.acompte && r.acompte.options || []).map(function(o){ return o.code; });
+  acChargerOptions(dejaProposes.length ? dejaProposes : et && et.code ? [et.code] : null);
 }
 async function acChargerOptions(codeVoulu) {
   var poids = parseFloat(String($('ac-poids').value).replace(',', '.'));
@@ -8063,10 +8316,13 @@ async function acChargerOptions(codeVoulu) {
     var o = await livraisonApi({ action: 'options', poids: poids });
     _acOptions = (o.options || []).slice(0, 20);
     if (!_acOptions.length) { $('ac-options').innerHTML = ''; $('ac-err').textContent = 'Aucune option d\'expédition active dans Sendcloud pour ce poids.'; return; }
-    var choisi = typeof codeVoulu === 'string' ? codeVoulu : (localStorage.getItem('ar_acompte_option') || '');
-    var iChoisi = Math.max(0, _acOptions.findIndex(function(x){ return x.code === choisi; }));
+    // Cochés : ceux déjà proposés sur ce dossier, sinon ceux de la dernière fois, sinon les 3 moins chers.
+    var voulus = Array.isArray(codeVoulu) ? codeVoulu : [];
+    if (!voulus.length) { try { voulus = JSON.parse(localStorage.getItem('ar_acompte_options') || '[]'); } catch (e) { voulus = []; } }
+    var coches = _acOptions.map(function(x){ return voulus.indexOf(x.code) >= 0; });
+    if (coches.indexOf(true) < 0) coches = _acOptions.map(function(x, i){ return i < 3; });
     $('ac-options').innerHTML = _acOptions.map(function(x, i) {
-      return '<label class="sc-opt"><input type="radio" name="ac-opt" value="' + i + '"' + (i === iChoisi ? ' checked' : '') + '/>'
+      return '<label class="sc-opt"><input type="checkbox" name="ac-opt" value="' + i + '"' + (coches[i] ? ' checked' : '') + '/>'
         + '<span><b>' + escHtml(x.nom) + '</b><small>' + escHtml(x.transporteur || '') + '</small></span>'
         + '<em>' + (x.prix != null ? fmt(x.prix) + ' HT' : '—') + '</em></label>';
     }).join('');
@@ -8083,10 +8339,13 @@ function acValider() {
     if (v > 0) prix[inp.dataset.i] = Math.round(v * 100) / 100; else manque = true;
   });
   if (manque) { $('ac-err').textContent = 'Indiquez le prix HT de chaque ligne à tarifer.'; return; }
-  var sel = document.querySelector('input[name="ac-opt"]:checked');
-  var opt = sel && _acOptions[+sel.value];
   var poids = parseFloat(String($('ac-poids').value).replace(',', '.'));
-  if (!opt && !confirm('Aucune option d\'expédition choisie : l\'étiquette ne sera pas créée automatiquement au paiement (vous pourrez la créer à la main). Continuer ?')) return;
+  var proposes = Array.prototype.map.call(document.querySelectorAll('input[name="ac-opt"]:checked'), function(c) {
+    var x = _acOptions[+c.value];
+    return { code: x.code, contrat: x.contrat || null, poids: poids, nom: x.nom || '', transporteur: x.transporteur || '', prix: x.prix };
+  });
+  var opt = proposes[0] || null;
+  if (!opt && !confirm('Aucun mode d\'envoi coché : l\'étiquette ne sera pas créée automatiquement au paiement (vous pourrez la créer à la main). Continuer ?')) return;
 
   // Devis : formulaire rempli depuis la demande (ou devis existant rouvert), prix complétés.
   demandeVersDevis(ref);
@@ -8107,14 +8366,22 @@ function acValider() {
   lierDevisALaDemande(ref, doc);
   var acompte = {
     statut: 'demande', montant: montant, devisId: doc.id, devisNum: doc.num || '', demandeLe: maintenant,
-    etiquette: opt ? { code: opt.code, contrat: opt.contrat || null, poids: poids, nom: opt.nom || '', transporteur: opt.transporteur || '', prix: opt.prix } : null
+    // Étiquette par défaut (1er mode coché) ; le client choisit parmi `options` au paiement.
+    etiquette: opt, options: proposes
   };
   d.reparation.acompte = acompte;
-  db.collection(d.collection).doc(d.id).update({ 'reparation.acompte': acompte })
+  var majAc = { 'reparation.acompte': acompte };
+  // Dossier clos faute d'acompte (relance automatique) : renvoyer le devis le rouvre.
+  if (repEtape(d) === 'annulee') {
+    majAc['reparation.etape'] = 'enregistree';
+    majAc.etapes = firebase.firestore.FieldValue.arrayUnion({ etape: 'enregistree', at: maintenant });
+    d.reparation.etape = 'enregistree';
+  }
+  db.collection(d.collection).doc(d.id).update(majAc)
     .catch(function(e){ showNotifBanner('⚠️', 'Acompte non enregistré sur le dossier', e.message || String(e)); });
   localStorage.setItem('ar_acompte_rep', String(montant));
   localStorage.setItem('ar_acompte_poids', String(poids || 1));
-  if (opt) localStorage.setItem('ar_acompte_option', opt.code);
+  if (proposes.length) localStorage.setItem('ar_acompte_options', JSON.stringify(proposes.map(function(o){ return o.code; })));
   $('ac-modal').classList.remove('open');
   renderDash();
   paintDemandes();
@@ -8127,6 +8394,7 @@ function acValider() {
   $('send-message').value = 'Bonjour' + (prenom ? ' ' + prenom : '') + ',\n\n'
     + 'Voici notre devis pour la réparation de votre boîtier (dossier ' + (d.dossier || '') + ').\n\n'
     + 'Pour lancer la prise en charge, réglez l\'acompte de ' + fmt(montant) + ' par carte avec le bouton ci-dessous : il sera déduit de la facture. '
+    + (proposes.length > 1 ? 'Juste avant le paiement, vous choisissez votre mode d\'envoi. ' : '')
     + 'Dès le paiement, vous recevez par e-mail votre étiquette d\'envoi prépayée et la fiche à glisser dans le colis.\n\n'
     + 'Cordialement,\nAREPROG';
   $('send-opt-paie').checked = true;
@@ -8136,7 +8404,7 @@ function acValider() {
 // ── Onglet Boutique : commandes /boutique (leads source 'boutique'), stock, expéditions ──
 var _btqFilter = 'actifs';
 var _btqStockCharge = false;
-function setBtqFilter(f) { _btqFilter = f; paintBoutique(); }
+function setBtqFilter(f) { _btqFilter = f; if (f === 'bord') _btqBord = null; paintBoutique(); }
 function btqDansFiltre(d, f) {
   if (f === 'tous') return true;
   var g = repGroupe(d);
@@ -8153,7 +8421,7 @@ function paintBoutique() {
     var c = $('bcount-' + f);
     if (c) c.textContent = cmds.filter(function(d){ return btqDansFiltre(d, f); }).length;
   });
-  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'stock'].forEach(function(f) {
+  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'stock', 'bord'].forEach(function(f) {
     var b = $('bchip-' + f);
     if (b) b.classList.toggle('active', f === _btqFilter);
   });
@@ -8176,10 +8444,11 @@ function paintBoutique() {
     + '<div class="btq-kpi' + (aFacturer ? ' warn' : '') + '"><b>' + aFacturer + '</b><span>clonage' + (aFacturer > 1 ? 's' : '') + ' prêt' + (aFacturer > 1 ? 's' : '') + ' à facturer</span></div>'
     + '<div class="btq-kpi' + (epuises ? ' warn' : '') + '"><b>' + (_btqStock ? epuises : '…') + '</b><span>référence' + (epuises > 1 ? 's' : '') + ' épuisée' + (epuises > 1 ? 's' : '') + '</span></div>';
 
-  var stock = _btqFilter === 'stock';
+  var stock = _btqFilter === 'stock' || _btqFilter === 'bord';
   if ($('btq-search-row')) $('btq-search-row').hidden = stock;
   el.hidden = stock;
   paintStockBoutique();
+  paintBordBoutique();
   if (stock) return;
   if (_demandesEtat === 'attente' && !cmds.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
   var q = ($('btq-search') && $('btq-search').value || '').trim().toLowerCase();
@@ -8227,7 +8496,7 @@ function paintStockBoutique() {
         + '<div class="btq-st-nom"><b>' + escHtml(p.marque + ' ' + p.famille) + '</b><small>Dans l\'état ' + fmt(p.prixEtat) + ' · vierge ' + fmt(p.prixVierge) + ' · <a href="/boutique/' + escHtml(p.slug) + '" target="_blank" rel="noopener">fiche ↗</a></small><small class="btq-st-etat">' + etat + '</small></div>'
         + '<div class="btq-st-qte">'
           + '<button type="button" class="btn-s btn-sm" aria-label="Retirer 1" onclick="stockBoutiquePas(\'' + p.slug + '\', -1)">−</button>'
-          + '<input type="number" min="0" step="1" inputmode="numeric" placeholder="—" aria-label="Stock ' + escHtml(p.famille) + '" value="' + (q == null ? '' : escHtml(q)) + '" onchange="majStockBoutique(\'' + p.slug + '\', this.value)"/>'
+          + '<input type="number" min="0" step="1" inputmode="numeric" placeholder="—" aria-label="Stock ' + escHtml(p.famille) + '" value="' + (q == null ? '' : escHtml(String(q))) + '" onchange="majStockBoutique(\'' + p.slug + '\', this.value)"/>'
           + '<button type="button" class="btn-s btn-sm" aria-label="Ajouter 1" onclick="stockBoutiquePas(\'' + p.slug + '\', 1)">+</button>'
         + '</div></div>';
     }).join('') + '</div>';
@@ -8248,21 +8517,460 @@ function majStockBoutique(slug, val) {
     .catch(function(e) { alert('Stock non enregistré : ' + e.message); });
 }
 
-function ligneComptePro(d) {
-  var ref = escHtml(d.collection) + ':' + escHtml(d.id);
-  var p = d.pro || {};
-  return '<div class="rep-ligne' + (d.statut === 'nouveau' ? ' is-new' : '') + '" data-ref="' + ref + '">'
-    + '<div class="rep-top">'
-      + '<div class="rep-id"><span class="rep-tag pro">Compte pro</span>' + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
-        + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
-      + '<div class="rep-main"><div class="rep-boitier">' + escHtml(p.societe || d.nom || '—') + '</div>'
-        + '<div class="rep-sub">' + escHtml([d.nom, p.siret && 'SIRET ' + p.siret, d.ville].filter(Boolean).join(' · ')) + '</div></div>'
-      + '<div class="rep-go">'
-        + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞</a>' : '')
-        + (d.email ? '<a href="mailto:' + escHtml(d.email) + '" class="btn-s btn-sm">✉️</a>' : '')
-        + (d.statut === 'nouveau' ? '<button class="btn-s btn-sm" onclick="marquerDemande(\'' + ref + '\',\'traite\')">✓ Vu</button>' : '')
+// ── Tableau de bord de la boutique : CA, marge par référence, délais ──
+// Toutes les commandes boutique sont relues (pas seulement les 200 dernières
+// demandes) ; le prix d'achat moyen par référence vit dans
+// config/boutique.achat = { <slug>: € } — jamais lu par le site public
+// (lireStock côté serveur ne prend que `stock`).
+var _btqPeriode = 'mois';
+var _btqBord = null;          // { cmds: [...], achat: {slug: €} } ou null = à charger
+var _btqBordCharge = false;
+function setBtqPeriode(p) { _btqPeriode = p; paintBoutique(); }
+function chargerBordBoutique() {
+  if (!db || _btqBordCharge) return;
+  _btqBordCharge = true;
+  Promise.all([
+    db.collection('leads').where('source', '==', 'boutique').get(),
+    db.collection('config').doc('boutique').get()
+  ]).then(function(r) {
+    var cmds = [];
+    r[0].forEach(function(x){ cmds.push(normaliserDemande(x.id, x.data(), 'leads')); });
+    var cfg = r[1].exists ? r[1].data() : {};
+    _btqStock = cfg.stock || {};
+    _btqBord = { cmds: cmds, achat: cfg.achat || {} };
+    _btqBordCharge = false;
+    paintBoutique();
+  }, function(e) {
+    _btqBordCharge = false;
+    if ($('btq-bord')) $('btq-bord').innerHTML = '<div class="rep-vide">Tableau de bord illisible : ' + escHtml(e.message) + '</div>';
+  });
+}
+
+// Début de la période (ISO) ; '' = depuis toujours.
+function btqDebutPeriode(p, now) {
+  now = now || new Date();
+  var y = now.getFullYear(), m = now.getMonth();
+  var d = p === 'mois' ? new Date(y, m, 1) : p === 'trim' ? new Date(y, m - 2, 1) : p === 'an' ? new Date(y, m - 11, 1) : p === 'annee' ? new Date(y, 0, 1) : null;
+  return d ? d.toISOString() : '';
+}
+
+// Date d'une étape (première fois qu'elle est atteinte) ; 'payee' retombe sur payeLe.
+function btqDateEtape(d, k, derniere) {
+  var l = (d.etapes || []).filter(function(e){ return e && e.etape === k && e.at; }).map(function(e){ return e.at; }).sort();
+  if (!l.length && k === 'payee') return (btqInfo(d).payeLe) || null;
+  return l.length ? (derniere ? l[l.length - 1] : l[0]) : null;
+}
+function btqDelai(d, de, a) {
+  var t0 = btqDateEtape(d, de), t1 = btqDateEtape(d, a, true);
+  if (!t0 || !t1) return null;
+  var j = (new Date(t1) - new Date(t0)) / 86400000;
+  return j >= 0 ? j : null;
+}
+
+// Calcul pur (testable) : cmds = commandes normalisées, docs = factures de la
+// gestion, achat = { slug: prix d'achat }, debut = ISO ('' = tout).
+function statsBoutique(cmds, docs, achat, debut) {
+  var TVA = 1.2;
+  var r2 = function(n){ return Math.round(n * 100) / 100; };
+  var dansPeriode = function(iso){ return !!iso && (!debut || String(iso) >= debut); };
+  var payees = cmds.filter(function(d){ var b = btqInfo(d); return b.paiement && dansPeriode(b.payeLe); });
+  var annulees = payees.filter(function(d){ return repEtape(d) === 'annulee'; });
+  var ventes = payees.filter(function(d){ return repEtape(d) !== 'annulee'; });
+  var creees = cmds.filter(function(d){ return d.quand && dansPeriode(d.quand.toISOString ? d.quand.toISOString() : d.quand); });
+  var abandons = creees.filter(function(d){ return repEtape(d) === 'attente_paiement'; }).length;
+
+  // Factures de clonage : celles liées à la commande, hors facture du calculateur.
+  var clonageDe = function(d) {
+    var ref = 'leads:' + d.id;
+    return (docs || []).filter(function(f){ return f.type === 'facture' && f.demandeRef === ref && f.source !== 'boutique' && f.statut !== 'annulé'; });
+  };
+
+  var parRef = {};
+  var tot = { ttc: 0, ht: 0, clonageHT: 0, clonageTTC: 0, cout: 0, margeHT: 0, htAvecAchat: 0, sansAchat: 0, n: ventes.length };
+  ventes.forEach(function(d) {
+    var b = btqInfo(d), prix = b.prix || {};
+    var calcTTC = Number(prix.calculateur) || 0, livTTC = Number(prix.livraison) || 0;
+    var encTTC = Number(b.paiement.montant) || (calcTTC + livTTC);
+    var clTTC = 0, clHT = 0;
+    clonageDe(d).forEach(function(f){
+      var enc = docEncaisse(f);
+      clTTC += enc;
+      clHT += f.ttc ? enc * (f.ht || 0) / f.ttc : enc / TVA;
+    });
+    var ht = encTTC / TVA + clHT;
+    var slug = b.produit || '?';
+    var a = achat && achat[slug] != null && achat[slug] !== '' ? Number(achat[slug]) : null;
+    var x = parRef[slug] || (parRef[slug] = { slug: slug, nom: b.produitNom || slug, n: 0, etat: 0, clonage: 0, vierge: 0, ttc: 0, ht: 0, clonageHT: 0, achat: a, cout: 0, marge: 0 });
+    x.n++; x[b.option === 'clonage' ? 'clonage' : b.option === 'vierge' ? 'vierge' : 'etat']++;
+    x.ttc += encTTC + clTTC; x.ht += ht; x.clonageHT += clHT;
+    tot.ttc += encTTC + clTTC; tot.ht += ht; tot.clonageHT += clHT; tot.clonageTTC += clTTC;
+    if (a != null) { x.cout += a; x.marge += ht - a; tot.cout += a; tot.margeHT += ht - a; tot.htAvecAchat += ht; }
+    else tot.sansAchat++;
+  });
+  var refs = Object.keys(parRef).map(function(k){
+    var x = parRef[k];
+    ['ttc', 'ht', 'clonageHT', 'cout', 'marge'].forEach(function(c){ x[c] = r2(x[c]); });
+    x.tauxMarge = x.achat != null && x.ht ? x.marge / x.ht : null;
+    return x;
+  }).sort(function(a, b){ return b.ht - a.ht; });
+  ['ttc', 'ht', 'clonageHT', 'clonageTTC', 'cout', 'margeHT', 'htAvecAchat'].forEach(function(c){ tot[c] = r2(tot[c]); });
+  tot.tauxMarge = tot.htAvecAchat ? tot.margeHT / tot.htAvecAchat : null;
+  tot.panier = ventes.length ? r2(tot.ttc / ventes.length) : 0;
+
+  // Délais moyens (jours calendaires), sur les commandes payées de la période.
+  var moy = function(liste, de, a) {
+    var v = liste.map(function(d){ return btqDelai(d, de, a); }).filter(function(j){ return j != null; });
+    return { n: v.length, j: v.length ? v.reduce(function(s, j){ return s + j; }, 0) / v.length : null };
+  };
+  var simples = ventes.filter(function(d){ return btqInfo(d).option !== 'clonage'; });
+  var clonages = ventes.filter(function(d){ return btqInfo(d).option === 'clonage'; });
+  var delais = [
+    { t: 'Dans l\'état / vierge : paiement → expédition', s: 'Délai annoncé : 48 h ouvrées', v: moy(simples, 'payee', 'expediee') },
+    { t: 'Clonage : paiement → original reçu', s: 'Côté client (envoi de son calculateur)', v: moy(clonages, 'payee', 'recue') },
+    { t: 'Clonage : original reçu → clone prêt', s: 'Côté atelier — annoncé 24 à 48 h ouvrées', v: moy(clonages, 'recue', 'prete') },
+    { t: 'Clonage : clone prêt → expédition', s: 'Attente du règlement du clonage compris', v: moy(clonages, 'prete', 'expediee') },
+    { t: 'Clonage : paiement → expédition', s: 'Délai total vu par le client', v: moy(clonages, 'payee', 'expediee') }
+  ];
+  return { tot: tot, refs: refs, delais: delais, annulees: annulees.length, abandons: abandons, creees: creees.length };
+}
+
+function fmtJours(j) {
+  if (j == null) return '—';
+  if (j < 1) return Math.max(1, Math.round(j * 24)) + ' h';
+  return (Math.round(j * 10) / 10).toString().replace('.', ',') + ' j';
+}
+
+function paintBordBoutique() {
+  var el = $('btq-bord');
+  if (!el) return;
+  el.hidden = _btqFilter !== 'bord';
+  if (el.hidden) return;
+  if (!_btqBord) { el.innerHTML = '<div class="rep-vide">Chargement du tableau de bord…</div>'; chargerBordBoutique(); return; }
+  var achat = _btqBord.achat;
+  var s = statsBoutique(_btqBord.cmds, loadDocs(), achat, btqDebutPeriode(_btqPeriode));
+  var t = s.tot;
+  var pct = function(x){ return x == null ? '—' : Math.round(x * 100) + ' %'; };
+  var periodes = [['mois', 'Ce mois'], ['trim', '3 mois'], ['an', '12 mois'], ['annee', 'Année ' + new Date().getFullYear()], ['tout', 'Tout']];
+  var html = '<div class="btq-periodes">' + periodes.map(function(p){
+      return '<button type="button" class="filter-chip' + (p[0] === _btqPeriode ? ' active' : '') + '" onclick="setBtqPeriode(\'' + p[0] + '\')">' + p[1] + '</button>';
+    }).join('') + '<button type="button" class="btn-s btn-sm" style="margin-left:auto" onclick="_btqBord=null;paintBoutique()">↻ Recalculer</button></div>'
+    + '<div class="btq-kpis">'
+      + '<div class="btq-kpi"><b>' + fmt(t.ttc) + '</b><span>CA encaissé TTC · ' + fmt(t.ht) + ' HT</span></div>'
+      + '<div class="btq-kpi' + (t.sansAchat ? ' warn' : '') + '"><b>' + (t.htAvecAchat ? fmt(t.margeHT) : '—') + '</b><span>marge HT ' + pct(t.tauxMarge) + (t.sansAchat ? ' · ' + t.sansAchat + ' vente' + (t.sansAchat > 1 ? 's' : '') + ' sans prix d\'achat' : '') + '</span></div>'
+      + '<div class="btq-kpi"><b>' + t.n + '</b><span>vente' + (t.n > 1 ? 's' : '') + ' · panier moyen ' + fmt(t.panier) + '</span></div>'
+      + '<div class="btq-kpi' + (s.annulees ? ' warn' : '') + '"><b>' + fmt(t.clonageHT) + '</b><span>dont clonages HT' + (s.annulees ? ' · ' + s.annulees + ' annulée' + (s.annulees > 1 ? 's' : '') + ' après paiement (hors CA)' : '') + '</span></div>'
+    + '</div>'
+    + (s.creees ? '<p class="btq-note" style="margin:0 0 12px">' + s.creees + ' commande' + (s.creees > 1 ? 's' : '') + ' créée' + (s.creees > 1 ? 's' : '') + ' sur la période, dont ' + s.abandons + ' paiement' + (s.abandons > 1 ? 's' : '') + ' abandonné' + (s.abandons > 1 ? 's' : '') + ' (' + Math.round(s.abandons / s.creees * 100) + ' %).</p>' : '');
+
+  // Marge par référence : toutes les références du catalogue, vendues ou non,
+  // pour pouvoir saisir le prix d'achat dès la réception du stock.
+  var vendues = {};
+  s.refs.forEach(function(x){ vendues[x.slug] = x; });
+  var lignes = (window.BOUTIQUE ? window.BOUTIQUE.PRODUITS : []).map(function(p){
+    if (vendues[p.slug]) { vendues[p.slug].nom = p.marque + ' ' + p.famille; return vendues[p.slug]; }
+    return { slug: p.slug, nom: p.marque + ' ' + p.famille, n: 0, etat: 0, clonage: 0, vierge: 0, ht: 0, achat: achat[p.slug] != null ? Number(achat[p.slug]) : null, cout: 0, marge: 0, tauxMarge: null };
+  });
+  s.refs.forEach(function(x){ if (!lignes.some(function(l){ return l.slug === x.slug; })) lignes.push(x); });
+  lignes.sort(function(a, b){ return (b.ht - a.ht) || a.nom.localeCompare(b.nom); });
+  html += '<h3 class="btq-h">Marge par référence</h3>'
+    + '<p class="btq-note" style="margin:0 0 8px">Prix d\'achat = ce que vous coûte en moyenne un calculateur de cette référence (achat + port d\'achat). La marge compare ce coût au CA HT encaissé (calculateur, envoi et clonage). Les frais d\'envoi Sendcloud ne sont pas déduits.</p>'
+    + '<div class="btq-table-wrap"><table class="btq-table"><thead><tr><th>Référence</th><th>Vendus</th><th>CA HT</th><th>Prix d\'achat</th><th>Coût</th><th>Marge HT</th><th>%</th></tr></thead><tbody>'
+    + lignes.map(function(x){
+      var detail = [x.etat && x.etat + ' état', x.clonage && x.clonage + ' clonage', x.vierge && x.vierge + ' vierge'].filter(Boolean).join(' · ');
+      return '<tr' + (x.n ? '' : ' class="is-muted"') + '><td><b>' + escHtml(x.nom) + '</b>' + (detail ? '<small>' + escHtml(detail) + '</small>' : '') + '</td>'
+        + '<td>' + x.n + '</td><td>' + (x.n ? fmt(x.ht) : '—') + '</td>'
+        + '<td><input type="number" min="0" step="1" inputmode="decimal" placeholder="—" aria-label="Prix d\'achat ' + escHtml(x.nom) + '" value="' + (x.achat == null ? '' : escHtml(String(x.achat))) + '" onchange="majAchatBoutique(\'' + escHtml(x.slug) + '\', this.value)"/> €</td>'
+        + '<td>' + (x.n && x.achat != null ? fmt(x.cout) : '—') + '</td>'
+        + '<td class="' + (x.n && x.achat != null ? (x.marge >= 0 ? 'pos' : 'neg') : '') + '">' + (x.n && x.achat != null ? fmt(x.marge) : '—') + '</td>'
+        + '<td>' + (x.n ? pct(x.tauxMarge) : '—') + '</td></tr>';
+    }).join('')
+    + '</tbody><tfoot><tr><td>Total</td><td>' + t.n + '</td><td>' + fmt(t.ht) + '</td><td></td><td>' + fmt(t.cout) + '</td><td class="' + (t.margeHT >= 0 ? 'pos' : 'neg') + '">' + (t.htAvecAchat ? fmt(t.margeHT) : '—') + '</td><td>' + pct(t.tauxMarge) + '</td></tr></tfoot></table></div>';
+
+  html += '<h3 class="btq-h">Délais moyens de traitement</h3>'
+    + '<p class="btq-note" style="margin:0 0 8px">Jours calendaires, mesurés sur les dates de changement d\'étape des commandes payées de la période.</p>'
+    + '<div class="btq-delais">' + s.delais.map(function(x){
+      return '<div class="btq-kpi"><b>' + fmtJours(x.v.j) + '</b><span>' + escHtml(x.t) + '</span><small>' + escHtml(x.s) + ' · ' + x.v.n + ' commande' + (x.v.n > 1 ? 's' : '') + '</small></div>';
+    }).join('') + '</div>';
+  el.innerHTML = html;
+}
+
+function majAchatBoutique(slug, val) {
+  if (!db || !_btqBord) return;
+  var v = String(val).trim().replace(',', '.');
+  var n = v === '' ? null : Math.max(0, Math.round((parseFloat(v) || 0) * 100) / 100);
+  var maj = {};
+  maj['achat.' + slug] = n == null ? firebase.firestore.FieldValue.delete() : n;
+  db.collection('config').doc('boutique').set({ achat: {} }, { merge: true })
+    .then(function() { return db.collection('config').doc('boutique').update(maj); })
+    .then(function() { if (n == null) delete _btqBord.achat[slug]; else _btqBord.achat[slug] = n; paintBoutique(); })
+    .catch(function(e) { alert('Prix d\'achat non enregistré : ' + e.message); });
+}
+
+// ══════════════════════════════════════════════════════════════
+//  COMPTES CLIENTS — espace client /reparation/compte (Firestore
+//  `comptesClients`, lisible seulement côté serveur : fonction
+//  `comptes-clients`). Liste sous le filtre « 👤 Comptes clients »
+//  de l'onglet Réparations, fiche en fenêtre : dossiers, devis et
+//  factures liés, coordonnées modifiables, mot de passe, suspension.
+// ══════════════════════════════════════════════════════════════
+var _comptes = null, _comptesCharge = false, _comptesErreur = '';
+var _ccId = null, _ccData = null;
+
+async function comptesApi(corps) {
+  var res = await authedFetch('/.netlify/functions/comptes-clients', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  var j = {};
+  try { j = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+  return j;
+}
+
+async function chargerComptes() {
+  _comptesCharge = true; _comptesErreur = '';
+  if (_repFilter === 'comptes') paintReparations();
+  try { _comptes = (await comptesApi({ action: 'liste' })).comptes || []; }
+  catch (e) { _comptesErreur = e.message; }
+  _comptesCharge = false;
+  paintReparations();
+}
+
+function ccNom(c) { return [c.prenom, c.nom].filter(Boolean).join(' ') || c.email; }
+function ccDate(s) { return s ? new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : ''; }
+// Ouverture de compte pro encore « nouvelle » dans les demandes (lead 'compte-pro').
+function ccLeadsPro(email) {
+  email = String(email || '').toLowerCase();
+  return (_demandes || []).filter(function(d){ return d.source === 'compte-pro' && d.statut === 'nouveau' && String(d.email).toLowerCase() === email; });
+}
+
+function paintComptes(el, q) {
+  var bar = '<div class="cc-bar"><span>' + (_comptes ? _comptes.length + ' compte' + (_comptes.length > 1 ? 's' : '') + ' ouverts sur l\'espace client' : '') + '</span>'
+    + '<button class="btn-s btn-sm" onclick="chargerComptes()"' + (_comptesCharge ? ' disabled' : '') + '>↻ Actualiser</button></div>';
+  if (_comptesErreur) { el.innerHTML = bar + '<div class="rep-vide" style="color:var(--red)">Comptes clients : ' + escHtml(_comptesErreur) + '</div>'; return; }
+  if (!_comptes) { el.innerHTML = '<div class="rep-vide">Chargement des comptes…</div>'; return; }
+  var liste = _comptes.filter(function(c) {
+    return !q || [c.email, c.prenom, c.nom, c.societe, c.siret, c.tel, c.ville, c.cp].join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  if (!liste.length) { el.innerHTML = bar + '<div class="rep-vide">' + (q ? 'Aucun compte ne correspond à « ' + escHtml(q) + ' ».' : 'Aucun compte client pour l\'instant.') + '</div>'; return; }
+  el.innerHTML = bar + liste.map(function(c) {
+    var nouveau = ccLeadsPro(c.email).length > 0;
+    return '<div class="rep-ligne cc-ligne' + (nouveau ? ' is-new' : '') + (c.bloque ? ' is-annulee' : '') + '" onclick="ouvrirCompte(\'' + escHtml(c.id) + '\')">'
+      + '<div class="rep-top">'
+        + '<div class="rep-id">' + (c.type === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '<span class="rep-tag">Particulier</span>')
+          + (nouveau ? '<span class="rep-tag new">Nouveau</span>' : '') + (c.bloque ? '<span class="rep-tag wait">Suspendu</span>' : '')
+          + '<span class="rep-date">depuis le ' + escHtml(ccDate(c.creeLe)) + '</span></div>'
+        + '<div class="rep-main"><div class="rep-boitier">' + escHtml(c.type === 'pro' && c.societe ? c.societe : ccNom(c)) + '</div>'
+          + '<div class="rep-sub">' + escHtml([c.type === 'pro' && c.societe ? ccNom(c) : '', c.email, c.tel, [c.cp, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · ')) + '</div></div>'
+        + '<div class="cc-stat"><b>' + c.dossiers + '</b> dossier' + (c.dossiers > 1 ? 's' : '') + (c.enCours ? '<small>' + c.enCours + ' en cours</small>' : '') + '</div>'
+        + '<div class="rep-go"><button class="btn-s btn-sm">Ouvrir la fiche</button></div>'
+      + '</div></div>';
+  }).join('');
+}
+
+function ccModal() {
+  var m = $('cc-modal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.className = 'rdv-modal';
+  m.id = 'cc-modal';
+  m.style.zIndex = 325;
+  m.onclick = function(e) { if (e.target === m) fermerCompte(); };
+  m.innerHTML = '<div class="rdv-box cc-box" role="dialog" aria-modal="true" aria-labelledby="cc-titre">'
+    + '<button type="button" class="cc-x" onclick="fermerCompte()" aria-label="Fermer">✕</button>'
+    + '<div id="cc-contenu"></div></div>';
+  document.body.appendChild(m);
+  return m;
+}
+function fermerCompte() { var m = $('cc-modal'); if (m) m.classList.remove('open'); _ccId = null; _ccData = null; }
+
+async function ouvrirCompte(id) {
+  _ccId = id; _ccData = null;
+  var m = ccModal();
+  $('cc-contenu').innerHTML = '<div class="rep-vide">Chargement de la fiche…</div>';
+  m.classList.add('open');
+  try {
+    var j = await comptesApi({ action: 'compte', id: id });
+    if (_ccId !== id) return;
+    // Dossiers absents de la liste chargée (au-delà des 200 dernières demandes) : ajoutés
+    // pour que « Ouvrir » et les actions du dossier les trouvent.
+    j.dossiers = j.dossiers.map(function(x) {
+      var ref = 'leads:' + x.id;
+      var d = trouverDemande(ref);
+      if (!d) { d = normaliserDemande(x.id, x.data, 'leads'); _demandes.push(d); }
+      return d;
+    }).sort(function(a, b){ return (b.quand ? b.quand.getTime() : 0) - (a.quand ? a.quand.getTime() : 0); });
+    _ccData = j;
+    // Ouverture de compte pro vue : la demande d'information n'est plus « nouvelle ».
+    ccLeadsPro(j.compte.email).forEach(function(d){ marquerDemande(d.collection + ':' + d.id, 'traite'); });
+    paintCompte();
+  } catch (e) {
+    $('cc-contenu').innerHTML = '<div class="rep-vide" style="color:var(--red)">Impossible d\'ouvrir la fiche : ' + escHtml(e.message) + '</div>';
+  }
+}
+
+function ccChamp(id, label, val, attrs) {
+  return '<div class="fr"><label for="cc-' + id + '">' + label + '</label><input id="cc-' + id + '" value="' + escHtml(val || '') + '"' + (attrs || '') + '/></div>';
+}
+
+function paintCompte() {
+  var j = _ccData; if (!j) return;
+  var c = j.compte, dossiers = j.dossiers;
+  var refs = dossiers.map(function(d){ return 'leads:' + d.id; });
+  var docs = loadDocs().filter(function(x){ return x.demandeRef && refs.indexOf(x.demandeRef) >= 0; })
+    .sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); });
+  var factures = docs.filter(function(x){ return x.type === 'facture' && x.statut !== 'annulé'; });
+  var totalFact = factures.reduce(function(s, x){ return s + (+x.ttc || 0); }, 0);
+  var reste = factures.reduce(function(s, x){ return s + (docResteDu(x) || 0); }, 0);
+  var carnet = loadClients().filter(function(x){ return x.email && String(x.email).toLowerCase() === String(c.email).toLowerCase(); })[0];
+
+  var lignesDossiers = dossiers.length ? dossiers.map(function(d) {
+    var r = d.reparation || {}, ref = 'leads:' + d.id, btq = estBoutique(d);
+    var etape = repEtape(d);
+    return '<div class="cc-dos" onclick="ccOuvrirDossier(\'' + escHtml(ref) + '\')" title="Ouvrir le dossier">'
+      + '<span class="rep-num">' + escHtml(d.dossier || '—') + '</span>'
+      + '<span class="cc-dos-main"><b>' + (btq ? '🛒 ' : '') + escHtml(r.boitierNom || 'Boîtier') + '</b>' + escHtml([r.ref, [d.marque, d.modele].filter(Boolean).join(' ')].filter(Boolean).join(' · ') ? ' · ' + [r.ref, [d.marque, d.modele].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : '') + '</span>'
+      + '<span class="cc-dos-etape' + (etape === 'annulee' || etape === 'attente_paiement' ? ' off' : etape === 'expediee' ? ' ok' : '') + '">' + escHtml(repLibelle(etape, d)) + '</span>'
+      + '<span class="rep-date">' + escHtml(d.quand ? ccDate(d.quand.toISOString()) : '') + '</span></div>';
+  }).join('') : '<div class="cc-vide">Aucun dossier pour l\'instant.</div>';
+
+  var lignesDocs = docs.length ? docs.map(function(x) {
+    var rd = x.type === 'facture' ? docResteDu(x) : 0;
+    return '<div class="cc-dos" onclick="fermerCompte();loadDoc(' + JSON.stringify(x.id).replace(/"/g, '&quot;') + ')" title="Ouvrir le document">'
+      + '<span class="rep-num">' + escHtml(x.num || '—') + '</span>'
+      + '<span class="cc-dos-main"><b>' + (x.type === 'facture' ? 'Facture' : x.type === 'devis' ? 'Devis' : 'Ordre') + '</b> · ' + escHtml(x.date ? new Date(x.date).toLocaleDateString('fr-FR') : '') + '</span>'
+      + '<span class="cc-dos-etape' + (x.statut === 'payé' ? ' ok' : x.statut === 'annulé' ? ' off' : '') + '">' + escHtml(x.statut || '') + (rd > 0.004 ? ' · reste ' + fmt(rd) : '') + '</span>'
+      + '<span class="rep-prix">' + fmt(+x.ttc || 0) + '</span></div>';
+  }).join('') : '<div class="cc-vide">Aucun devis ni facture lié à ses dossiers.</div>';
+
+  var pro = c.type === 'pro';
+  $('cc-contenu').innerHTML = ''
+    + '<div class="cc-tete">'
+      + '<div class="rdv-box-title" id="cc-titre" style="margin:0">👤 ' + escHtml(pro && c.societe ? c.societe : ccNom(c)) + '</div>'
+      + '<div class="cc-tags">' + (pro ? '<span class="rep-tag pro">Pro</span>' : '<span class="rep-tag">Particulier</span>')
+        + (c.bloque ? '<span class="rep-tag wait">Suspendu</span>' : '<span class="rep-tag ok">Actif</span>')
+        + '<span class="rep-date">Compte ouvert le ' + escHtml(c.creeLe ? new Date(c.creeLe).toLocaleDateString('fr-FR') : '—') + (c.majLe ? ' · modifié le ' + escHtml(new Date(c.majLe).toLocaleDateString('fr-FR')) : '') + '</span></div>'
+      + '<div class="cc-contacts">'
+        + (c.tel ? '<a href="tel:' + escHtml(c.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(c.tel) + '</a>' : '')
+        + '<a href="mailto:' + escHtml(c.email) + '" class="btn-s btn-sm">✉️ ' + escHtml(c.email) + '</a>'
+        + (pro && c.siret ? '<a class="btn-s btn-sm" target="_blank" rel="noopener" href="https://annuaire-entreprises.data.gouv.fr/etablissement/' + encodeURIComponent(c.siret) + '">🏢 SIRET ' + escHtml(c.siret) + '</a>' : '')
+        + (carnet ? '<button class="btn-s btn-sm" onclick="fermerCompte();showClientHistory(\'' + escHtml(carnet.id) + '\')">📋 Fiche carnet clients</button>' : '')
       + '</div>'
-    + '</div></div>';
+    + '</div>'
+    + '<div class="cc-kpis">'
+      + '<div><b>' + dossiers.length + '</b><span>dossier' + (dossiers.length > 1 ? 's' : '') + '</span></div>'
+      + '<div><b>' + dossiers.filter(function(d){ return ['expediee', 'annulee', 'attente_paiement'].indexOf(repEtape(d)) < 0; }).length + '</b><span>en cours</span></div>'
+      + '<div><b>' + fmt(totalFact) + '</b><span>facturé TTC</span></div>'
+      + '<div' + (reste > 0.004 ? ' class="due"' : '') + '><b>' + fmt(reste) + '</b><span>reste dû</span></div>'
+    + '</div>'
+    + '<div class="rep-h">Dossiers</div><div class="cc-liste">' + lignesDossiers + '</div>'
+    + '<div class="rep-h">Devis &amp; factures</div><div class="cc-liste">' + lignesDocs + '</div>'
+    + (pro ? '<div class="rep-h">Conditions pro</div><div class="cc-cond">'
+        + '<label><input type="checkbox" id="cc-sansAcompte"' + (c.conditionsPro && c.conditionsPro.sansAcompte ? ' checked' : '') + ' onchange="ccConditions()"/> <span><b>Garage de confiance</b> : pas d\'acompte demandé</span></label>'
+        + '<label><input type="checkbox" id="cc-factureMensuelle"' + (c.conditionsPro && c.conditionsPro.factureMensuelle ? ' checked' : '') + ' onchange="ccConditions()"/> <span><b>Facturation groupée</b> en fin de mois</span></label>'
+        + '<small id="cc-cond-etat">' + (c.conditionsPro && c.conditionsPro.majLe ? 'Modifié le ' + escHtml(new Date(c.conditionsPro.majLe).toLocaleDateString('fr-FR')) + (c.conditionsPro.majPar ? ' par ' + escHtml(c.conditionsPro.majPar) : '') : '') + '</small>'
+      + '</div>' : '')
+    + '<details class="cc-edit"><summary class="rep-h">Coordonnées du compte</summary>'
+      + '<div class="cc-grille">'
+        + '<div class="fr"><label for="cc-type">Type de compte</label><select id="cc-type" onchange="ccTypeChange()"><option value="part"' + (pro ? '' : ' selected') + '>Particulier</option><option value="pro"' + (pro ? ' selected' : '') + '>Professionnel (tarif pro)</option></select></div>'
+        + ccChamp('email', 'E-mail (identifiant de connexion)', c.email, ' type="email" autocomplete="off"')
+        + ccChamp('prenom', 'Prénom', c.prenom) + ccChamp('nom', 'Nom', c.nom)
+        + ccChamp('tel', 'Téléphone', c.tel, ' type="tel"') + ccChamp('adresse', 'Adresse', c.adresse)
+        + ccChamp('cp', 'Code postal', c.cp) + ccChamp('ville', 'Ville', c.ville) + ccChamp('pays', 'Pays', c.pays)
+        + '<div class="cc-pro"' + (pro ? '' : ' hidden') + '>' + ccChamp('societe', 'Raison sociale', c.societe) + ccChamp('siret', 'SIRET', c.siret, ' inputmode="numeric"') + ccChamp('tva', 'N° TVA', c.tva) + '</div>'
+      + '</div>'
+      + '<p class="btq-note">Changer l\'e-mail change l\'identifiant : ses dossiers suivent, et le client se reconnecte avec la nouvelle adresse (son mot de passe ne change pas). Passer un compte en pro applique le tarif pro à ses prochaines demandes seulement.</p>'
+      + '<div class="sc-err" id="cc-err" role="alert"></div>'
+      + '<div class="sc-actions"><button type="button" class="btn-p" id="cc-save" onclick="ccEnregistrer()">Enregistrer les coordonnées</button></div>'
+    + '</details>'
+    + '<div class="rep-h">Gérer le compte</div>'
+    + '<div class="rep-actions cc-actions">'
+      + (c.bloque ? '' : '<button class="btn-s btn-sm" onclick="ccReinit()">🔑 Envoyer un lien de nouveau mot de passe</button>')
+      + '<button class="btn-s btn-sm" onclick="ccBloquer(' + (c.bloque ? 'false' : 'true') + ')">' + (c.bloque ? '✅ Réactiver le compte' : '⛔ Suspendre le compte') + '</button>'
+      + '<button class="btn-s btn-sm cc-danger" onclick="ccSupprimer()">🗑 Supprimer le compte</button>'
+    + '</div>'
+    + '<p class="btq-note">Suspendu : le client ne peut plus se connecter ni faire de demande, ses sessions ouvertes sont coupées. Supprimer efface le compte mais garde ses dossiers, devis et factures.</p>';
+}
+
+function ccTypeChange() { var p = document.querySelector('#cc-modal .cc-pro'); if (p) p.hidden = $('cc-type').value !== 'pro'; }
+
+function ccOuvrirDossier(ref) {
+  fermerCompte();
+  todayOuvrirReparation(ref);
+}
+
+// Met à jour la ligne du compte dans la liste après une action.
+function ccMajListe(id, champs, nouvelId) {
+  if (!_comptes) return;
+  _comptes.forEach(function(x){ if (x.id === id) { Object.assign(x, champs); if (nouvelId) x.id = nouvelId; } });
+  paintReparations();
+}
+
+async function ccEnregistrer() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  var corps = { action: 'maj', id: c.id, type: $('cc-type').value };
+  ['email', 'prenom', 'nom', 'tel', 'adresse', 'cp', 'ville', 'pays', 'societe', 'siret', 'tva'].forEach(function(k){ corps[k] = $('cc-' + k).value; });
+  if (corps.email.trim().toLowerCase() !== c.email && !confirm('Changer l\'identifiant de connexion en « ' + corps.email.trim() + ' » ? Le client devra se reconnecter avec cette adresse.')) return;
+  $('cc-err').textContent = '';
+  $('cc-save').disabled = true;
+  try {
+    var j = await comptesApi(corps);
+    var ancienId = c.id;
+    _ccData.compte = j.compte; _ccId = j.compte.id;
+    if (j.deplace) _ccData.dossiers.forEach(function(d){ if (d.reparation) d.reparation.compteId = j.compte.id; });
+    ccMajListe(ancienId, j.compte, j.compte.id !== ancienId ? j.compte.id : null);
+    paintCompte();
+    var det = document.querySelector('#cc-modal .cc-edit'); if (det) det.open = true;
+    $('cc-err').style.color = 'var(--green)';
+    $('cc-err').textContent = '✓ Coordonnées enregistrées' + (j.deplace ? ' — identifiant changé, ' + j.deplace.dossiers + ' dossier(s) rattaché(s)' : '') + '.';
+  } catch (e) {
+    $('cc-err').style.color = '';
+    $('cc-err').textContent = e.message;
+    $('cc-save').disabled = false;
+  }
+}
+
+async function ccConditions() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  var corps = { action: 'conditions', id: c.id, sansAcompte: $('cc-sansAcompte').checked, factureMensuelle: $('cc-factureMensuelle').checked };
+  $('cc-cond-etat').textContent = 'Enregistrement…';
+  try {
+    var j = await comptesApi(corps);
+    c.conditionsPro = j.conditionsPro;
+    ccMajListe(c.id, { conditionsPro: j.conditionsPro });
+    $('cc-cond-etat').textContent = '✓ Enregistré';
+  } catch (e) {
+    $('cc-sansAcompte').checked = !!(c.conditionsPro && c.conditionsPro.sansAcompte);
+    $('cc-factureMensuelle').checked = !!(c.conditionsPro && c.conditionsPro.factureMensuelle);
+    $('cc-cond-etat').textContent = 'Impossible : ' + e.message;
+  }
+}
+
+async function ccReinit() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  if (!confirm('Envoyer à ' + c.email + ' un lien pour choisir un nouveau mot de passe (valable 1 heure) ?')) return;
+  try { await comptesApi({ action: 'reinit', id: c.id }); alert('Lien envoyé à ' + c.email + '.'); }
+  catch (e) { alert('Envoi impossible : ' + e.message); }
+}
+
+async function ccBloquer(bloque) {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  if (bloque && !confirm('Suspendre le compte de ' + ccNom(c) + ' ? Il ne pourra plus se connecter ni confier de boîtier jusqu\'à sa réactivation.')) return;
+  try {
+    await comptesApi({ action: 'bloquer', id: c.id, bloque: bloque });
+    c.bloque = bloque;
+    ccMajListe(c.id, { bloque: bloque });
+    paintCompte();
+  } catch (e) { alert('Impossible : ' + e.message); }
+}
+
+async function ccSupprimer() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  var saisie = prompt('Supprimer définitivement le compte de ' + ccNom(c) + ' ?\nSes dossiers, devis et factures sont conservés, mais il ne pourra plus s\'y connecter.\n\nPour confirmer, retapez son e-mail : ' + c.email);
+  if (saisie == null) return;
+  try {
+    await comptesApi({ action: 'supprimer', id: c.id, email: saisie.trim() });
+    if (_comptes) _comptes = _comptes.filter(function(x){ return x.id !== c.id; });
+    fermerCompte();
+    paintReparations();
+  } catch (e) { alert('Suppression impossible : ' + e.message); }
 }
 
 function toggleReparation(ref) {
@@ -8271,10 +8979,293 @@ function toggleReparation(ref) {
   paintBoutique();
 }
 
+// ══════════════════════════════════════════════════════════════
+//  RÉPARATIONS — tableau de bord et facturation pro de fin de mois
+//  Lit TOUS les dossiers `leads` source 'reparation' (pas seulement les
+//  200 dernières demandes chargées par renderDemandes), à la demande.
+// ══════════════════════════════════════════════════════════════
+var _repTous = null;          // dossiers de réparation normalisés (toute l'histoire)
+var _repTousEtat = 'vide';    // vide | attente | ok | erreur
+var _repPeriode = '90';       // jours, ou 'tout'
+var _repMois = null;          // 'AAAA-MM' de la facturation groupée
+var REP_ABANDON_JOURS = 14;   // une demande jamais envoyée au-delà compte comme abandonnée
+
+function chargerRepTous(force) {
+  if (!db || (_repTousEtat === 'attente') || (_repTousEtat === 'ok' && !force)) return;
+  _repTousEtat = 'attente';
+  db.collection('leads').where('source', '==', 'reparation').get()
+    .then(function(snap) {
+      var out = [];
+      snap.forEach(function(doc){ out.push(normaliserDemande(doc.id, doc.data(), 'leads')); });
+      _repTous = out;
+      _repTousEtat = 'ok';
+      paintReparations();
+    })
+    .catch(function(e) {
+      _repTousEtat = 'erreur';
+      var el = $('rep-body');
+      if (el) el.innerHTML = '<div class="rep-vide" style="color:#ef4444">Erreur de chargement : ' + escHtml(e.message) + '</div>';
+    });
+}
+
+// Date de la première arrivée d'un dossier à une étape (historique `etapes[]`).
+function repDateEtape(d, k) {
+  var e = (d.etapes || []).filter(function(x){ return x.etape === k && x.at; })[0];
+  return e ? new Date(e.at) : null;
+}
+function repJours(a, b) { return (b.getTime() - a.getTime()) / 86400000; }
+function moisCle(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); }
+function moisLibelle(cle) {
+  if (!cle) return '';
+  var p = String(cle).split('-');
+  var s = new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function fmtJours(n) { return n == null ? '—' : (n < 10 ? n.toFixed(1).replace('.', ',') : Math.round(n)) + ' j'; }
+function moyenne(t) { return t.length ? t.reduce(function(a, b){ return a + b; }, 0) / t.length : null; }
+
+// Factures (non annulées) d'un dossier : la sienne (demandeRef) ou une facture groupée (demandeRefs).
+function facturesDuDossier(ref) {
+  return loadDocs().filter(function(x) {
+    return x.type === 'facture' && x.statut !== 'annulé'
+      && (x.demandeRef === ref || (Array.isArray(x.demandeRefs) && x.demandeRefs.indexOf(ref) >= 0));
+  });
+}
+// Part HT d'une facture revenant à un dossier (facture groupée : répartition enregistrée à sa création).
+function partHtDossier(f, ref) {
+  if (Array.isArray(f.demandeRefs) && f.demandeRefs.length) {
+    if (f.repartition && typeof f.repartition[ref] === 'number') return f.repartition[ref];
+    return (f.ht || 0) / f.demandeRefs.length;
+  }
+  return f.ht || 0;
+}
+
+function repRefDe(d) { return d.collection + ':' + d.id; }
+
+function paintRepStats(el) {
+  if (_repTousEtat !== 'ok') { el.innerHTML = '<div class="rep-vide">Chargement de tous les dossiers…</div>'; chargerRepTous(); return; }
+  var now = new Date();
+  var debut = _repPeriode === 'tout' ? null : new Date(now.getTime() - (+_repPeriode) * 86400000);
+  var dansPeriode = function(dt) { return dt && (!debut || dt >= debut); };
+  var tous = _repTous || [];
+  var crees = tous.filter(function(d){ return dansPeriode(d.quand); });
+
+  // Délais : dossiers rendus (étape « expédiée ») pendant la période.
+  var rendus = tous.filter(function(d){ return repEtape(d) === 'expediee' && dansPeriode(repDateEtape(d, 'expediee') || d.quand); });
+  var dAtelier = [], dTotal = [];
+  rendus.forEach(function(d) {
+    var fin = repDateEtape(d, 'expediee'), recue = repDateEtape(d, 'recue');
+    if (fin && recue && fin >= recue) dAtelier.push(repJours(recue, fin));
+    if (fin && d.quand && fin >= d.quand) dTotal.push(repJours(d.quand, fin));
+  });
+
+  // Abandon : dossier clos sans avoir été réparé, ou jamais envoyé après REP_ABANDON_JOURS.
+  var limite = new Date(now.getTime() - REP_ABANDON_JOURS * 86400000);
+  var eligibles = crees.filter(function(d){ return !(repEtape(d) === 'enregistree' && d.quand > limite); });
+  var abandons = { annule: 0, jamaisEnvoye: 0, acompteImpaye: 0 };
+  eligibles.forEach(function(d) {
+    var e = repEtape(d), ac = (d.reparation || {}).acompte;
+    if (e === 'annulee' && !repDateEtape(d, 'reparation')) abandons.annule++;
+    else if (e === 'enregistree') { if (ac && ac.statut === 'demande') abandons.acompteImpaye++; else abandons.jamaisEnvoye++; }
+  });
+  var nbAbandons = abandons.annule + abandons.jamaisEnvoye + abandons.acompteImpaye;
+  var taux = eligibles.length ? nbAbandons / eligibles.length * 100 : null;
+
+  // Chiffre d'affaires : factures liées aux dossiers, datées dans la période.
+  var parBoitier = {}, caPro = 0, caPart = 0, caTotal = 0, encaisse = 0;
+  var ligne = function(nom) {
+    return parBoitier[nom] || (parBoitier[nom] = { nom: nom, dossiers: 0, rendus: 0, ca: 0, delais: [] });
+  };
+  crees.forEach(function(d){ ligne((d.reparation || {}).boitierNom || 'Autre').dossiers++; });
+  rendus.forEach(function(d) {
+    var b = ligne((d.reparation || {}).boitierNom || 'Autre');
+    b.rendus++;
+    var fin = repDateEtape(d, 'expediee'), recue = repDateEtape(d, 'recue');
+    if (fin && recue && fin >= recue) b.delais.push(repJours(recue, fin));
+  });
+  var vues = {};
+  tous.forEach(function(d) {
+    var ref = repRefDe(d);
+    facturesDuDossier(ref).forEach(function(f) {
+      var dt = f.date ? new Date(f.date) : null;
+      if (!dansPeriode(dt)) return;
+      var part = partHtDossier(f, ref);
+      ligne((d.reparation || {}).boitierNom || 'Autre').ca += part;
+      if ((d.reparation || {}).profil === 'pro') caPro += part; else caPart += part;
+      caTotal += part;
+      if (!vues[f.id]) { vues[f.id] = 1; encaisse += docEncaisse(f); }
+    });
+  });
+  var lignes = Object.keys(parBoitier).map(function(k){ return parBoitier[k]; })
+    .sort(function(a, b){ return (b.ca - a.ca) || (b.dossiers - a.dossiers); });
+  var caMax = Math.max.apply(null, lignes.map(function(l){ return l.ca; }).concat([1]));
+  var enCours = tous.filter(function(d){ var g = repGroupe(d); return g !== 'termines'; }).length;
+
+  var periodes = [['30', '30 jours'], ['90', '3 mois'], ['365', '12 mois'], ['tout', 'Depuis le début']];
+  var kpi = function(val, lib, cls, titre) { return '<div class="btq-kpi' + (cls ? ' ' + cls : '') + '"' + (titre ? ' title="' + escHtml(titre) + '"' : '') + '><b>' + val + '</b><span>' + lib + '</span></div>'; };
+  el.innerHTML = '<div class="rd-tete"><div class="rd-periodes">'
+      + periodes.map(function(p){ return '<button class="filter-chip' + (p[0] === _repPeriode ? ' active' : '') + '" onclick="_repPeriode=\'' + p[0] + '\';paintReparations()">' + p[1] + '</button>'; }).join('')
+    + '</div><button class="btn-s btn-sm" onclick="chargerRepTous(true)">↻ Recharger</button></div>'
+    + '<div class="btq-kpis rd-kpis">'
+      + kpi(crees.length, 'demandes reçues' + (crees.length ? ' · ' + crees.filter(function(d){ return (d.reparation || {}).profil === 'pro'; }).length + ' pro' : ''))
+      + kpi(enCours, 'dossiers en cours (aujourd\'hui)')
+      + kpi(fmtJours(moyenne(dAtelier)), 'délai atelier moyen · ' + dAtelier.length + ' dossier' + (dAtelier.length > 1 ? 's' : ''), '', 'De la réception du boîtier à son retour')
+      + kpi(fmtJours(moyenne(dTotal)), 'délai total moyen', '', 'De la demande en ligne au retour du boîtier')
+      + kpi(taux == null ? '—' : Math.round(taux) + ' %', 'taux d\'abandon · ' + nbAbandons + '/' + eligibles.length, taux != null && taux >= 30 ? 'warn' : '',
+          'Dossiers clos sans réparation, ou jamais envoyés ' + REP_ABANDON_JOURS + ' jours après la demande. Les demandes plus récentes ne comptent pas encore.')
+      + kpi(fmt(caTotal), 'CA réparations HT')
+      + kpi(fmt(caPro) + ' / ' + fmt(caPart), 'pros / particuliers HT')
+      + kpi(fmt(encaisse), 'encaissé TTC sur ces factures')
+    + '</div>'
+    + (nbAbandons ? '<p class="rd-note">Abandons : ' + [abandons.jamaisEnvoye && abandons.jamaisEnvoye + ' jamais envoyé' + (abandons.jamaisEnvoye > 1 ? 's' : ''),
+        abandons.acompteImpaye && abandons.acompteImpaye + ' acompte non payé',
+        abandons.annule && abandons.annule + ' clos sans réparation'].filter(Boolean).join(' · ') + '.</p>' : '')
+    + '<div class="rd-h">Par type de boîtier</div>'
+    + (lignes.length
+      ? '<div class="rd-table"><div class="rd-row rd-head"><span>Boîtier</span><span>Demandes</span><span>Rendus</span><span>Délai atelier</span><span>CA HT</span></div>'
+        + lignes.map(function(l) {
+          return '<div class="rd-row"><span class="rd-nom">' + escHtml(l.nom) + '</span><span>' + l.dossiers + '</span><span>' + l.rendus + '</span><span>' + fmtJours(moyenne(l.delais)) + '</span>'
+            + '<span class="rd-ca"><i style="width:' + Math.round(l.ca / caMax * 100) + '%"></i><b>' + fmt(l.ca) + '</b></span></div>';
+        }).join('') + '</div>'
+      : '<div class="rep-vide">Aucun dossier sur cette période.</div>')
+    + '<p class="rd-note">CA = factures (hors annulées) liées aux dossiers et datées dans la période, facture groupée de fin de mois répartie par dossier. Délais calculés sur les dossiers rendus pendant la période.</p>';
+}
+
+// ── Facturation groupée des comptes pro ─────────────────────────────────
+// Dossiers pro réparés (étape « prête » ou « expédiée ») jusqu'à la fin du mois choisi,
+// sans facture : une facture par compte, une ligne par dossier.
+function repDateReparee(d) { return repDateEtape(d, 'prete') || repDateEtape(d, 'expediee'); }
+function repHtDossier(d) {
+  var devis = devisDeDemande(d, repRefDe(d));
+  if (devis) return devis.ht || 0;
+  return d.devisDraft ? (d.devisDraft.total || 0) : 0;
+}
+function repAFacturer(mois) {
+  var p = mois.split('-');
+  var fin = new Date(+p[0], +p[1], 1); // 1er du mois suivant
+  var groupes = {};
+  (_repTous || []).forEach(function(d) {
+    var r = d.reparation || {};
+    if (r.profil !== 'pro' || r.factureGroupee) return;
+    var e = repEtape(d);
+    if (e !== 'prete' && e !== 'expediee') return;
+    var dt = repDateReparee(d);
+    if (!dt || dt >= fin) return;
+    if (facturesDuDossier(repRefDe(d)).length) return;
+    var cle = r.compteId || r.siret || d.email;
+    var g = groupes[cle] || (groupes[cle] = { cle: cle, compteId: r.compteId || '', societe: r.societe || d.nom, siret: r.siret || '', tva: r.tva || '', mensuel: false, dossiers: [] });
+    if (r.factureMensuelle) g.mensuel = true;
+    g.dossiers.push(d);
+  });
+  return Object.keys(groupes).map(function(k){ return groupes[k]; })
+    .sort(function(a, b){ return (b.mensuel - a.mensuel) || String(a.societe).localeCompare(String(b.societe)); });
+}
+
+function paintRepMensuel(el) {
+  if (_repTousEtat !== 'ok') { el.innerHTML = '<div class="rep-vide">Chargement de tous les dossiers…</div>'; chargerRepTous(); return; }
+  var now = new Date();
+  if (!_repMois) _repMois = moisCle(now.getDate() <= 15 ? new Date(now.getFullYear(), now.getMonth() - 1, 1) : now);
+  var options = [];
+  for (var i = 0; i < 12; i++) { var m = moisCle(new Date(now.getFullYear(), now.getMonth() - i, 1)); options.push('<option value="' + m + '"' + (m === _repMois ? ' selected' : '') + '>' + escHtml(moisLibelle(m)) + '</option>'); }
+  var groupes = repAFacturer(_repMois);
+  el.innerHTML = '<div class="rd-tete"><label class="rep-etape">Réparations terminées jusqu\'à la fin de <select onchange="_repMois=this.value;paintReparations()">' + options.join('') + '</select></label>'
+    + '<button class="btn-s btn-sm" onclick="chargerRepTous(true)">↻ Recharger</button></div>'
+    + '<p class="rd-note">Comptes pro avec des dossiers réparés et pas encore facturés. Les comptes en « facturation groupée en fin de mois » (🗓️) sont en tête ; le réglage se fait dans la fiche du compte client.</p>'
+    + (groupes.length ? groupes.map(function(g) {
+      var total = g.dossiers.reduce(function(s, d){ return s + repHtDossier(d); }, 0);
+      var aTarifer = g.dossiers.filter(function(d){ return !repHtDossier(d); }).length;
+      return '<div class="rd-groupe' + (g.mensuel ? ' is-mensuel' : '') + '">'
+        + '<div class="rd-g-tete"><div><b>' + escHtml(g.societe || '—') + '</b>' + (g.mensuel ? ' <span class="rep-tag">🗓️ Mensuel</span>' : '')
+          + '<small>' + escHtml([g.siret && 'SIRET ' + g.siret, g.dossiers.length + ' dossier' + (g.dossiers.length > 1 ? 's' : '')].filter(Boolean).join(' · ')) + '</small></div>'
+          + '<div class="rd-g-total">' + fmt(total) + ' HT' + (aTarifer ? '<small>⚠️ ' + aTarifer + ' à tarifer</small>' : '') + '</div></div>'
+        + g.dossiers.map(function(d) {
+          var r = d.reparation || {}, dt = repDateReparee(d), ht = repHtDossier(d);
+          return '<div class="rd-g-ligne"><span>' + escHtml(d.dossier || '') + '</span><span>' + escHtml(r.boitierNom || '') + (r.ref ? ' · ' + escHtml(r.ref) : '') + '</span>'
+            + '<span>' + (dt ? dt.toLocaleDateString('fr-FR') : '') + '</span><b>' + (ht ? fmt(ht) + ' HT' : 'à tarifer') + '</b></div>';
+        }).join('')
+        + '<div class="rd-g-actions">'
+          + (g.compteId && typeof ouvrirCompte === 'function' ? '<button class="btn-s btn-sm" onclick="ouvrirCompte(\'' + escHtml(g.compteId) + '\')">👤 Compte client</button>' : '')
+          + '<button class="btn-p btn-sm" onclick="creerFactureGroupee(\'' + escHtml(g.cle) + '\')">🧾 Créer la facture groupée</button></div>'
+        + '</div>';
+    }).join('') : '<div class="rep-vide">Rien à facturer pour les comptes pro jusqu\'à fin ' + escHtml(moisLibelle(_repMois).toLowerCase()) + '. 👌</div>');
+}
+
+function creerFactureGroupee(cle) {
+  var g = repAFacturer(_repMois).filter(function(x){ return x.cle === cle; })[0];
+  if (!g || !g.dossiers.length) return;
+  if (!confirm('Créer une facture pour ' + g.societe + ' regroupant ' + g.dossiers.length + ' dossier(s) ?\nElle s\'ouvre ensuite dans le formulaire pour vérification avant envoi.')) return;
+  var d0 = g.dossiers[0], ct = (d0.reparation || {}).contact || {};
+  var nouvelles = [], paiements = [], repartition = {};
+  g.dossiers.slice().sort(function(a, b){ return (repDateReparee(a) || 0) - (repDateReparee(b) || 0); }).forEach(function(d) {
+    var ref = repRefDe(d), r = d.reparation || {};
+    var devis = devisDeDemande(d, ref);
+    var src = devis ? devis.lines : ((d.devisDraft && d.devisDraft.lignes) || []);
+    var veh = [d.marque, d.modele].filter(Boolean).join(' ');
+    src.forEach(function(l) {
+      var desc = String(l.desc || '');
+      if (desc.indexOf(d.dossier) < 0) desc = ['Dossier ' + d.dossier, desc].filter(Boolean).join(' · ');
+      if (veh && desc.indexOf(veh) < 0) desc += ' · ' + veh;
+      nouvelles.push({ id: Date.now() + Math.random(), label: l.label || '', qte: l.qte || 1, pu: l.pu || 0, desc: desc, ref: l.ref || '', remise: l.remise || 0, remiseType: l.remiseType === 'eur' ? 'eur' : 'pct' });
+    });
+    repartition[ref] = Math.round(repHtDossier(d) * 100) / 100;
+    // Acompte déjà payé sur le devis du dossier : il compte comme un règlement de la facture.
+    if (devis && devis.acompte && devis.acompte.recu) {
+      paiements.push({ id: 'p' + Date.now() + Math.floor(Math.random() * 1000), date: devis.acompte.date || today(), montant: devis.acompte.montant || 0,
+        mode: devis.acompte.mode || '', ref: devis.acompte.ref || '', note: 'Acompte devis ' + (devis.num || '') + ' (' + d.dossier + ')', pointe: !!devis.acompte.pointe });
+    }
+  });
+  resetForm(false);
+  _demandeActuelle = null;
+  $('f-type').value = 'facture';
+  onTypeChange();
+  $('f-date').value = today();
+  $('f-cnom').value = g.societe || d0.nom || '';
+  $('f-cadr').value = ct.adresse || '';
+  $('f-cville').value = [ct.cp, ct.ville].filter(Boolean).join(' ');
+  $('f-ctel').value = d0.tel || '';
+  $('f-cemail').value = d0.email || '';
+  if ($('f-csiret')) $('f-csiret').value = g.siret || '';
+  if ($('f-ctva')) $('f-ctva').value = g.tva || '';
+  if ($('f-notes')) $('f-notes').value = 'Facture groupée — réparations de boîtiers terminées jusqu\'à fin ' + moisLibelle(_repMois).toLowerCase()
+    + ' : dossiers ' + g.dossiers.map(function(d){ return d.dossier; }).join(', ') + '.';
+  lines = nouvelles;
+  currentPaiements = paiements;
+  renderLines();
+  calcTotaux();
+  var doc = buildObj();
+  doc.demandeRef = null;
+  doc.demandeRefs = g.dossiers.map(repRefDe);
+  doc.repartition = repartition;
+  doc.factureGroupee = { mois: _repMois, compteId: g.compteId || '', societe: g.societe || '', dossiers: g.dossiers.map(function(d){ return d.dossier; }) };
+  var docs = loadDocs();
+  docs.unshift(doc);
+  editId = doc.id;
+  saveDocs(docs);
+  var lien = { id: doc.id, num: doc.num || '', mois: _repMois };
+  g.dossiers.forEach(function(d) {
+    d.reparation.factureGroupee = lien;
+    var vu = trouverDemande(repRefDe(d));
+    if (vu && vu.reparation) vu.reparation.factureGroupee = lien;
+    db.collection(d.collection).doc(d.id).update({ 'reparation.factureGroupee': lien })
+      .catch(function(e){ showNotifBanner('⚠️', 'Lien facture → dossier ' + d.dossier + ' non enregistré', e.message || String(e)); });
+  });
+  renderDash();
+  loadDoc(doc.id);
+  showTab('form');
+  showNotifBanner('🧾', 'Facture groupée créée', (doc.num || '') + ' — ' + g.dossiers.length + ' dossier(s), à vérifier puis envoyer');
+}
+
 function todayOuvrirReparation(ref) {
+  var dd = trouverDemande(ref);
+  // Ouverture de compte pro : liste des comptes clients, filtrée sur son e-mail.
+  if (dd && dd.source === 'compte-pro') {
+    if ($('rep-search')) $('rep-search').value = dd.email || '';
+    showTab('reparations');
+    setRepFilter('comptes');
+    return;
+  }
   _demandeFocus = ref;
   _repOuvert = ref;
-  var dd = trouverDemande(ref);
   if (dd && estBoutique(dd)) { _btqFilter = 'tous'; showTab('boutique'); return; }
   _repFilter = 'tous';
   showTab('reparations');
@@ -9061,3 +10052,221 @@ function seedVehiculesOnce() {
     majHauteurTopbar();
   });
 })();
+
+// ══════════════════════════════════════════════════════════════
+//  NOTIFICATIONS PUSH (téléphone / ordinateur de l'atelier)
+//  Serveur : netlify/function/notifications + _lib/push.js. Chaque mail
+//  automatique « atelier » (RDV, demandes, réparations, commandes, paiements)
+//  part aussi en notification sur les appareils abonnés ici.
+//  iPhone/iPad : uniquement depuis la gestion ajoutée à l'écran d'accueil
+//  (Safari → Partager → Sur l'écran d'accueil), iOS 16.4 ou plus.
+// ══════════════════════════════════════════════════════════════
+var PUSH_FN = '/.netlify/functions/notifications';
+var _push = { info: null, endpoint: '', charge: false, occupe: false };
+
+function pushSupporte() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+function pushEstIOS() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function pushEnAppli() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+function pushNomAppareil() {
+  var ua = navigator.userAgent, os = 'Ordinateur', nav = 'navigateur';
+  if (/iPhone/.test(ua)) os = 'iPhone'; else if (/iPad/.test(ua) || pushEstIOS()) os = 'iPad';
+  else if (/Android/.test(ua)) os = 'Android'; else if (/Mac/.test(ua)) os = 'Mac'; else if (/Windows/.test(ua)) os = 'PC Windows';
+  if (/Edg\//.test(ua)) nav = 'Edge'; else if (/Firefox\//.test(ua)) nav = 'Firefox';
+  else if (/Chrome\//.test(ua)) nav = 'Chrome'; else if (/Safari\//.test(ua)) nav = 'Safari';
+  return os + ' · ' + nav + (pushEnAppli() ? ' (appli)' : '');
+}
+function pushB64ToUint8(b64) {
+  var pad = '='.repeat((4 - b64.length % 4) % 4);
+  var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  var out = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function pushApi(body) {
+  return authedFetch(PUSH_FN, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
+    .then(function(r) { return r.json().catch(function(){ return {}; }).then(function(j) { if (!r.ok) throw new Error(j.error || ('Erreur ' + r.status)); return j; }); });
+}
+function pushAbonnementLocal() {
+  if (!pushSupporte()) return Promise.resolve(null);
+  return navigator.serviceWorker.ready.then(function(reg) { return reg.pushManager.getSubscription(); }).catch(function(){ return null; });
+}
+
+// Au démarrage (connecté) : si cet appareil était abonné, on renvoie son
+// abonnement au serveur (il peut changer ou avoir été purgé) ; si la clé
+// serveur a changé, on se réabonne.
+function pushVerifier() {
+  if (!pushSupporte() || Notification.permission !== 'granted') { pushNudge(); return; }
+  Promise.all([pushApi(), pushAbonnementLocal()]).then(function(res) {
+    var info = res[0], sub = res[1];
+    _push.info = info; _push.charge = true;
+    if (!sub) { _push.endpoint = ''; pushNudge(); return; }
+    var cle = sub.options && sub.options.applicationServerKey;
+    var memeCle = !cle || btoa(String.fromCharCode.apply(null, new Uint8Array(cle))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') === info.publicKey;
+    var p = memeCle ? Promise.resolve(sub) : sub.unsubscribe().then(function(){ return pushSAbonner(info.publicKey); });
+    return p.then(function(s) {
+      _push.endpoint = s.endpoint;
+      return pushApi({ action: 'abonner', subscription: s.toJSON(), appareil: pushNomAppareil() });
+    }).then(function() { return pushApi(); }).then(function(i) { _push.info = i; pushNudge(); renderPush(); });
+  }).catch(function(e) { console.warn('Notifications push :', e.message); });
+}
+
+function pushSAbonner(publicKey) {
+  return navigator.serviceWorker.ready.then(function(reg) {
+    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushB64ToUint8(publicKey) });
+  });
+}
+
+function pushActiver() {
+  if (_push.occupe) return;
+  _push.occupe = true; renderPush();
+  // requestPermission doit partir directement du clic (iOS).
+  Notification.requestPermission().then(function(perm) {
+    if (perm !== 'granted') throw new Error(perm === 'denied'
+      ? 'Notifications refusées. Autorisez-les dans les réglages du téléphone (Notifications → AREPROG), puis réessayez.'
+      : 'Autorisation non donnée.');
+    return (_push.info ? Promise.resolve(_push.info) : pushApi());
+  }).then(function(info) {
+    _push.info = info;
+    return pushAbonnementLocal().then(function(old) { return old ? old.unsubscribe() : null; }).then(function() { return pushSAbonner(info.publicKey); });
+  }).then(function(sub) {
+    _push.endpoint = sub.endpoint;
+    return pushApi({ action: 'abonner', subscription: sub.toJSON(), appareil: pushNomAppareil() });
+  }).then(function() {
+    return pushApi({ action: 'test', endpoint: _push.endpoint }).catch(function(){});
+  }).then(function() { return pushApi(); }).then(function(info) {
+    _push.info = info;
+    showNotifBanner('🔔', 'Notifications activées', 'Une notification d\'essai vient d\'être envoyée sur cet appareil.');
+  }).catch(function(e) {
+    alert('⚠️ ' + (e.message || 'Activation impossible.'));
+  }).then(function() { _push.occupe = false; pushNudge(); renderPush(); });
+}
+
+function pushDesactiver() {
+  if (!confirm('Ne plus recevoir de notifications sur cet appareil ?')) return;
+  pushAbonnementLocal().then(function(sub) {
+    var ep = (sub && sub.endpoint) || _push.endpoint;
+    return (sub ? sub.unsubscribe() : Promise.resolve()).then(function() { return ep ? pushApi({ action: 'desabonner', endpoint: ep }) : null; });
+  }).then(function() { _push.endpoint = ''; return pushApi(); })
+    .then(function(i) { _push.info = i; pushNudge(); renderPush(); })
+    .catch(function(e) { alert('⚠️ ' + e.message); });
+}
+
+function pushTester() {
+  if (!_push.endpoint) return;
+  pushApi({ action: 'test', endpoint: _push.endpoint })
+    .then(function() { showNotifBanner('🔔', 'Essai envoyé', 'La notification doit arriver dans quelques secondes.'); })
+    .catch(function(e) { alert('⚠️ ' + e.message); });
+}
+
+function pushBasculerType(type, el) {
+  el.disabled = true;
+  pushApi({ action: 'type', endpoint: _push.endpoint, type: type, actif: el.checked })
+    .then(function() { return pushApi(); }).then(function(i) { _push.info = i; })
+    .catch(function(e) { el.checked = !el.checked; alert('⚠️ ' + e.message); })
+    .then(function() { el.disabled = false; renderPush(); });
+}
+
+// L'id serveur d'un abonnement est sha256(endpoint)[0..32] : calculé ici
+// pour reconnaître « cet appareil » dans la liste.
+var _pushIdLocal = { ep: '', id: '' };
+function pushIdLocal() { return _pushIdLocal.ep === _push.endpoint ? _pushIdLocal.id : ''; }
+function pushCalculerIdLocal() {
+  if (!_push.endpoint || !window.crypto || !crypto.subtle) return Promise.resolve('');
+  if (_pushIdLocal.ep === _push.endpoint) return Promise.resolve(_pushIdLocal.id);
+  var ep = _push.endpoint;
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep)).then(function(h) {
+    var hex = Array.prototype.map.call(new Uint8Array(h), function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+    _pushIdLocal = { ep: ep, id: hex.slice(0, 32) };
+    return _pushIdLocal.id;
+  });
+}
+
+function pushEtatTexte() {
+  if (!pushSupporte()) {
+    if (pushEstIOS() && !pushEnAppli()) return { ok: false, html: 'Sur iPhone, les notifications ne marchent que depuis l\'appli : dans Safari, touchez <b>Partager</b> → <b>Sur l\'écran d\'accueil</b>, puis ouvrez AREPROG depuis l\'icône et revenez ici.' };
+    return { ok: false, html: 'Ce navigateur ne gère pas les notifications push.' };
+  }
+  if (Notification.permission === 'denied') return { ok: false, html: 'Notifications bloquées pour ce site : autorisez-les dans les réglages du navigateur / du téléphone.' };
+  if (_push.endpoint) return { ok: true, html: '✅ Activées — vous êtes prévenu ici à chaque RDV, demande, réparation, commande ou paiement.' };
+  return { ok: false, html: 'Désactivées sur cet appareil. Activez-les pour être prévenu sans passer par vos mails.' };
+}
+
+function renderPush() {
+  if (!$('push-card')) return;
+  var e = pushEtatTexte(), dispo = pushSupporte() && Notification.permission !== 'denied';
+  $('push-etat').innerHTML = e.html;
+  $('push-actions').innerHTML = !dispo ? ''
+    : _push.endpoint
+      ? '<button class="btn-s btn-sm" onclick="pushTester()">Envoyer un essai</button> <button class="btn-s btn-sm" onclick="pushDesactiver()">Désactiver</button>'
+      : '<button class="btn-p btn-sm" onclick="pushActiver()"' + (_push.occupe ? ' disabled' : '') + '>' + (_push.occupe ? 'Activation…' : '🔔 Activer les notifications') + '</button>';
+  var info = _push.info;
+  if (!info) { $('push-types').innerHTML = ''; $('push-appareils').innerHTML = ''; return; }
+  pushCalculerIdLocal().then(function(idLocal) {
+    var moi = (info.appareils || []).find(function(a){ return a.id === idLocal; });
+    $('push-types').innerHTML = moi ? '<div class="push-sous">Recevoir sur cet appareil :</div><div class="push-grid">' + info.types.map(function(t) {
+      var actif = !(moi.off || {})[t.id];
+      return '<label class="push-type"><span>' + escHtml(t.titre) + '</span><span class="ma-switch"><input type="checkbox"' + (actif ? ' checked' : '')
+        + ' onchange="pushBasculerType(\'' + escHtml(t.id) + '\', this)"/><span></span></span></label>';
+    }).join('') + '</div>' : '';
+    var autres = info.appareils || [];
+    $('push-appareils').innerHTML = autres.length ? '<div class="push-sous">Appareils abonnés (' + autres.length + ') :</div><ul class="push-liste">' + autres.map(function(a) {
+      return '<li><span>' + escHtml(a.appareil || 'Appareil') + (a.id === idLocal ? ' <b>(celui-ci)</b>' : '')
+        + '<small>' + (a.lastOkAt ? 'dernière notif. ' + escHtml(fmtSentMailDate(a.lastOkAt)) : 'depuis ' + escHtml(fmtSentMailDate(a.createdAt)))
+        + (a.erreur ? ' · ⚠️ ' + escHtml(a.erreur) : '') + '</small></span>'
+        + (a.id === idLocal ? '' : '<button class="ma-lien" onclick="pushRetirer(\'' + escHtml(a.id) + '\')">retirer</button>') + '</li>';
+    }).join('') + '</ul>' : '';
+  });
+}
+
+function pushRetirer(id) {
+  if (!confirm('Retirer cet appareil ? Il ne recevra plus de notifications.')) return;
+  pushApi({ action: 'retirer', id: id }).then(function() { return pushApi(); })
+    .then(function(i) { _push.info = i; renderPush(); }).catch(function(e) { alert('⚠️ ' + e.message); });
+}
+
+function chargerPush() {
+  renderPush();
+  pushApi().then(function(i) { _push.info = i; _push.charge = true; })
+    .then(pushAbonnementLocal).then(function(sub) {
+      // Abonné localement mais inconnu du serveur : on ne le compte pas comme actif.
+      _push.endpoint = sub && (_push.info.appareils || []).length ? sub.endpoint : '';
+      return pushCalculerIdLocal();
+    }).then(function(id) {
+      if (_push.endpoint && !(_push.info.appareils || []).some(function(a){ return a.id === id; })) _push.endpoint = '';
+      renderPush();
+    }).catch(function(e) { $('push-etat').textContent = '⚠️ ' + e.message; });
+}
+
+// Rappel sur « Aujourd'hui » tant que cet appareil n'est pas abonné.
+function pushNudge() {
+  var el = $('push-nudge');
+  if (!el) return;
+  var masque = localStorage.getItem('ar_push_nudge') === 'off';
+  var iosHorsAppli = pushEstIOS() && !pushEnAppli();
+  var montrer = !masque && !_push.endpoint && (iosHorsAppli || (pushSupporte() && Notification.permission !== 'denied'));
+  el.hidden = !montrer;
+  if (!montrer) return;
+  el.innerHTML = '<span>🔔 <b>Recevez les RDV et nouvelles demandes en notification sur ce téléphone</b>'
+    + (iosHorsAppli ? ' — d\'abord : Safari → Partager → « Sur l\'écran d\'accueil », puis ouvrez AREPROG depuis l\'icône.' : '') + '</span>'
+    + (iosHorsAppli ? '' : '<button class="btn-p btn-sm" onclick="pushActiver()">Activer</button>')
+    + '<button class="ma-lien" onclick="localStorage.setItem(\'ar_push_nudge\',\'off\');pushNudge()">Plus tard</button>';
+}
+
+// Lien direct (notification) : /gestion?onglet=<id d'onglet>
+function ouvrirOngletDepuisUrl(url) {
+  var m = /[?&]onglet=([a-z]+)/.exec(url || location.search);
+  if (!m || TABS.indexOf(m[1]) < 0) return;
+  if (!url) history.replaceState(null, '', location.pathname);
+  showTab(m[1]);
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'OUVRIR_URL') ouvrirOngletDepuisUrl(e.data.url);
+  });
+}

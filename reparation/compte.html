@@ -17,7 +17,7 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
-  <link rel="stylesheet" href="/reparation.css?v=20261214"/>
+  <link rel="stylesheet" href="/reparation.css?v=202612156"/>
 </head>
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
@@ -158,10 +158,10 @@
         + (d.suiviColis ? '<p class="rc-colis">N° de suivi ' + (btq ? 'du colis' : 'du retour') + ' : <b>' + esc(d.suiviColis) + '</b>'
           + (d.etatColis ? ' · ' + esc(d.etatColis) : '')
           + (d.suiviUrl ? ' · <a href="' + esc(d.suiviUrl) + '" target="_blank" rel="noopener">Suivre le colis</a>' : '') + '</p>' : '')
-        + complement(d)
         + acompte(d)
         + factures(d.factures)
-        + (d.retourAuPaiement && !close && !fini ? '<p class="rc-retour">📦 Votre colis retour est prêt à partir : il est expédié dès le règlement du solde.</p>' : '')
+        + (d.factureMensuelle && !(d.factures && d.factures.length) && (d.etape === 'prete' || fini)
+          ? '<ul class="rc-facts"><li class="rc-fact rc-fact--ok"><span>Réparation reportée sur votre <b>facture groupée de fin de mois</b></span></li></ul>' : '')
         + '<details' + (ouvert === d.dossier ? ' open' : '') + '><summary>Historique et documents</summary>'
         + '<ul class="rc-histo">' + histo + '</ul>'
         + '<div class="rc-d-liens">'
@@ -187,52 +187,11 @@
         + (a.lien ? '<a class="btn btn-primary" href="' + esc(a.lien) + '" rel="noopener">Payer l\'acompte par carte</a>' : '<small>Lien de paiement dans l\'e-mail du devis</small>') + '</li></ul>';
     }
 
-    // Devis complémentaire (panne au-delà du forfait) : accepter → réparation,
-    // refuser → le boîtier est renvoyé sans réparation.
-    function complement(d) {
-      var c = d.complement;
-      if (!c || !c.lignes) return '';
-      var pro = d.profil === 'pro';
-      var table = '<table><tbody>' + c.lignes.map(function (l) {
-        return '<tr><td>' + esc(l.label) + (l.qte !== 1 ? ' × ' + l.qte : '') + (l.desc ? '<small>' + esc(l.desc) + '</small>' : '') + '</td><td>' + esc(eur(l.ht)) + ' HT</td></tr>';
-      }).join('') + '</tbody><tfoot>'
-        + '<tr><td>Total HT</td><td>' + esc(eur(c.ht)) + '</td></tr>'
-        + '<tr><td><b>Total TTC</b></td><td><b>' + esc(eur(c.ttc)) + '</b></td></tr></tfoot></table>';
-      if (c.statut === 'propose' && d.etape === 'attente_accord') {
-        return '<div class="rc-compl" data-dossier="' + esc(d.dossier) + '"><h4>Devis complémentaire ' + esc(c.num || '') + '</h4>'
-          + '<p>Le diagnostic montre une panne qui dépasse le forfait. Rien n\'est fait sans votre accord :</p>' + table
-          + '<div class="rc-compl-act">'
-          + '<button type="button" class="btn btn-primary rc-rep" data-choix="accepter">Accepter (' + esc(pro ? eur(c.ht) + ' HT' : eur(c.ttc) + ' TTC') + ')</button>'
-          + '<button type="button" class="btn rc-compl-refus rc-rep" data-choix="refuser">Refuser : retour sans réparation</button>'
-          + '</div><p class="rc-retour">En cas de refus, seuls les frais de diagnostic (' + esc(eur(c.fraisDiagnostic || 59)) + ' TTC) sont facturés, acompte déduit, et le boîtier vous est renvoyé en l\'état.</p>'
-          + '<p class="rc-err" role="alert"></p></div>';
-      }
-      return '<div class="rc-compl rc-compl--fait"><h4>Devis complémentaire ' + esc(c.num || '') + '</h4>'
-        + '<p>' + (c.statut === 'accepte' ? '✓ Accepté le ' + esc(date(c.reponduLe)) + ' : réparation lancée.'
-          : c.statut === 'refuse' ? 'Refusé le ' + esc(date(c.reponduLe)) + ' : votre boîtier vous est renvoyé sans réparation.' : '') + '</p>'
-        + '<details><summary>Voir le devis</summary>' + table + '</details></div>';
-    }
-
-    function repondre(b) {
-      var bloc = b.closest('.rc-compl'), n = bloc.getAttribute('data-dossier'), choix = b.getAttribute('data-choix');
-      var msg = choix === 'accepter'
-        ? 'Confirmer votre accord sur le devis complémentaire ? Nous lançons la réparation.'
-        : 'Confirmer le refus du devis ? Votre boîtier vous sera renvoyé sans réparation, dans l\'état où nous l\'avons reçu. Les frais de diagnostic sont facturés, acompte déduit.';
-      if (!confirm(msg)) return;
-      bloc.querySelectorAll('.rc-rep').forEach(function (x) { x.disabled = true; });
-      R.api('complement', { dossier: n, choix: choix }).then(function () { ouvert = n; espace(); },
-        function (e) {
-          if (e.session === false) { accueil(); return; }
-          bloc.querySelectorAll('.rc-rep').forEach(function (x) { x.disabled = false; });
-          bloc.querySelector('.rc-err').textContent = e.message;
-        });
-    }
-
     // Factures du dossier : bouton de paiement par carte tant qu'il reste un montant dû.
     function factures(liste) {
       if (!liste || !liste.length) return '';
       return '<ul class="rc-facts">' + liste.map(function (f) {
-        var nom = 'Facture ' + esc(f.num);
+        var nom = (f.groupee ? 'Facture groupée ' : 'Facture ') + esc(f.num);
         if (f.reste <= 0) return '<li class="rc-fact rc-fact--ok"><span>' + nom + ' réglée</span><b>' + esc(eur(f.ttc)) + ' TTC</b></li>';
         return '<li class="rc-fact rc-fact--due"><span>' + nom + ' · reste à régler <b>' + esc(eur(f.reste)) + '</b></span>'
           + (f.lien ? '<a class="btn btn-primary" href="' + esc(f.lien) + '" rel="noopener">Payer ' + esc(eur(f.reste)) + ' par carte</a>'
@@ -246,13 +205,11 @@
         el.innerHTML = '<div class="rc-carte rc-vide"><p><b>Aucune réparation pour l\'instant.</b></p><p>Confiez votre premier boîtier : la demande prend deux minutes et vous recevez aussitôt la fiche à glisser dans le colis.</p><a href="/reparation/demande" class="btn btn-primary">Confier un boîtier</a></div>';
         return;
       }
-      var enCours = liste.filter(function (d) { return d.etape !== 'expediee' && d.etape !== 'annulee'; })
-        .sort(function (a, b) { return (b.etape === 'attente_accord') - (a.etape === 'attente_accord'); });
+      var enCours = liste.filter(function (d) { return d.etape !== 'expediee' && d.etape !== 'annulee'; });
       var finis = liste.filter(function (d) { return d.etape === 'expediee' || d.etape === 'annulee'; });
       el.innerHTML = (enCours.length ? '<div class="rc-grille">' + enCours.map(carte).join('') + '</div>' : '')
         + (finis.length ? '<h3 class="rc-h3">Terminées</h3><div class="rc-grille">' + finis.map(carte).join('') + '</div>' : '');
       el.querySelectorAll('.rc-pdf').forEach(function (b) { b.addEventListener('click', function () { telecharger(b); }); });
-      el.querySelectorAll('.rc-rep').forEach(function (b) { b.addEventListener('click', function () { repondre(b); }); });
       if (ouvert && $('d-' + ouvert)) $('d-' + ouvert).scrollIntoView({ block: 'center' });
     }
 
