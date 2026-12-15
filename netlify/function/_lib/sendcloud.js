@@ -7,7 +7,10 @@
 //              Stockée dans `reparation.colis`, n° dans `reparation.suiviColis`.
 //   'aller'  : du client vers l'atelier (le client colle l'étiquette prépayée
 //              sur son colis). Stockée dans `reparation.colisAller`, n° dans
-//              `reparation.suiviAller`. Créée seulement une fois l'acompte payé.
+//              `reparation.suiviAller`. Créée une fois l'acompte payé (ou tout de suite pour un garage de confiance).
+//   'sav'    : du client vers l'atelier aussi, pour un retour / une garantie accepté
+//              sur une commande de la boutique : `reparation.sav.colis` / `.sav.suivi`,
+//              n° de commande « …-R » (cf. _lib/mails-boutique.js).
 //
 // Env vars : SENDCLOUD_PUBLIC_KEY, SENDCLOUD_SECRET_KEY (requis),
 //            SENDCLOUD_SENDER_ADDRESS_ID (optionnel, sinon l'adresse par défaut du compte),
@@ -173,14 +176,19 @@ async function telechargerEtiquette(parcelId, lien) {
   return Buffer.from(await res.arrayBuffer()).toString('base64');
 }
 
+// 'sav' : retour accepté d'une commande de la boutique (client → atelier), rangé dans le
+// dossier de retour `reparation.sav` (n° de commande « …-R »).
 const champs = (sens) => (sens === 'aller'
   ? { colis: 'colisAller', suivi: 'suiviAller' }
+  : sens === 'sav' ? { colis: 'sav.colis', suivi: 'sav.suivi' }
   : { colis: 'colis', suivi: 'suiviColis' });
+const lire = (o, chemin) => chemin.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
 
 // Crée l'étiquette d'un dossier et l'enregistre dessus.
 // → { status, body: { ok, suivi, suiviUrl, transporteur, colis, pdf } | { error } }
 async function creerEtiquette(db, leadId, o) {
-  const sens = o.sens === 'aller' ? 'aller' : 'retour';
+  const sens = o.sens === 'aller' || o.sens === 'sav' ? o.sens : 'retour';
+  const vers = sens !== 'retour'; // vers l'atelier
   const code = String(o.code || '').trim().slice(0, 200);
   const poids = poidsValide(o.poids);
   if (!leadId || !code || !poids) return { status: 400, body: { error: 'Dossier, option d\'expédition et poids requis' } };
@@ -190,19 +198,20 @@ async function creerEtiquette(db, leadId, o) {
   const lead = snap.data();
   const r = lead.reparation || {};
   const f = champs(sens);
-  if (r[f.colis] && r[f.colis].sendcloudId && !o.nouvelle) {
-    return { status: 409, body: { error: 'Une étiquette ' + sens + ' existe déjà pour ce dossier (' + (r[f.colis].transporteur || 'Sendcloud') + ', ' + (r[f.suivi] || 'sans n°') + '). Retéléchargez-la ou annulez-la dans Sendcloud.' } };
+  const existant = lire(r, f.colis);
+  if (existant && existant.sendcloudId && !o.nouvelle) {
+    return { status: 409, body: { error: 'Une étiquette ' + (sens === 'sav' ? 'de retour client' : sens) + ' existe déjà pour ce dossier (' + (existant.transporteur || 'Sendcloud') + ', ' + (lire(r, f.suivi) || 'sans n°') + '). Retéléchargez-la ou annulez-la dans Sendcloud.' } };
   }
-  const client = adresseClient(lead, sens);
+  const client = adresseClient(lead, sens === 'sav' ? 'retour' : sens);
   if (!client) return { status: 400, body: { error: 'Adresse du client incomplète sur le dossier' } };
   const dossier = lead.dossier || leadId;
   const shipWith = { type: 'shipping_option_code', properties: { shipping_option_code: code } };
   if (o.contrat) shipWith.properties.contract_id = parseInt(o.contrat, 10);
-  const suffixe = sens === 'aller' ? '-ALLER' : '';
+  const suffixe = sens === 'aller' ? '-ALLER' : sens === 'sav' ? '-R' : '';
   const envoi = {
     label_details: { mime_type: 'application/pdf', dpi: 72 },
-    from_address: sens === 'aller' ? client : { sender_address_id: await idAdresseExpediteur() },
-    to_address: sens === 'aller' ? await adresseAtelier() : client,
+    from_address: vers ? client : { sender_address_id: await idAdresseExpediteur() },
+    to_address: vers ? await adresseAtelier() : client,
     ship_with: shipWith,
     order_number: String(dossier + suffixe).slice(0, 35),
     reference: String(dossier + suffixe).slice(0, 50),
@@ -236,7 +245,16 @@ async function creerEtiquette(db, leadId, o) {
   return { status: 200, body: { ok: true, sens, suivi, suiviUrl, transporteur, colis, pdf } };
 }
 
+// Statuts Sendcloud d'un colis (parcel.status.id) : 11 = livré, 93 = retiré par le
+// destinataire au point relais ; 2000/1999/1002 = annulé ou annonce échouée.
+const STATUTS_LIVRE = [11, 93];
+const STATUTS_CLOS = [11, 93, 1002, 1999, 2000];
+function estLivre(statutId) { return STATUTS_LIVRE.includes(Number(statutId)); }
+// Plus rien à attendre de ce colis (livré, annulé…) : pas d'alerte « colis immobile ».
+function estClos(statutId) { return STATUTS_CLOS.includes(Number(statutId)); }
+
 module.exports = {
+  estLivre, estClos,
   API, actif, sendcloud, messageErreur, decouperAdresse, telephone, poidsValide, adresseClient, destinataire,
-  adresseReceptionEnv, adresseAtelier, idAdresseExpediteur, options, telechargerEtiquette, creerEtiquette, champs,
+  adresseReceptionEnv, adresseAtelier, idAdresseExpediteur, options, telechargerEtiquette, creerEtiquette, champs, lire,
 };

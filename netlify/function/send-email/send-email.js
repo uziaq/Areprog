@@ -13,6 +13,7 @@
 //   RESEND_FROM              : adresse d'expédition vérifiée      (optionnel)
 
 const admin = require('firebase-admin');
+const MA = require('../_lib/mails-auto');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 const DEFAULT_FROM = 'AREPROG <contact@areprog.fr>';
@@ -88,6 +89,10 @@ exports.handler = async function (event) {
     const html = typeof body.html === 'string' ? body.html : '';
     const replyTo = body.replyTo;
     const attachmentsIn = Array.isArray(body.attachments) ? body.attachments : [];
+    // Mail automatique déclenché par la gestion (rappel RDV, alerte impayé) :
+    // soumis à son interrupteur et inscrit au journal des mails auto.
+    const auto = typeof body.auto === 'string' && MA.IDS.has(body.auto) ? body.auto : '';
+    const autoRef = typeof body.autoRef === 'string' ? body.autoRef.slice(0, 120) : '';
 
     if (!emailValide(to)) {
       return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'Destinataire invalide' }) };
@@ -119,6 +124,14 @@ exports.handler = async function (event) {
       return { statusCode: 413, headers: cors, body: JSON.stringify({ error: 'Pièces jointes trop volumineuses au total' }) };
     }
 
+    // Push sur les téléphones de l'atelier, même si le mail est désactivé.
+    if (auto) await MA.pousser(auto, { subject });
+
+    if (auto && !(await MA.estActif(auto))) {
+      await MA.journaliser({ type: auto, to: [to], subject, ref: autoRef, statut: 'desactive' });
+      return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true, desactive: true }) };
+    }
+
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) {
       return { statusCode: 500, headers: cors, body: JSON.stringify({ error: 'RESEND_API_KEY non configurée' }) };
@@ -142,6 +155,7 @@ exports.handler = async function (event) {
     if (!res.ok) {
       const txt = await res.text().catch(function () { return ''; });
       console.error('send-email: Resend', res.status, txt.slice(0, 300));
+      if (auto) await MA.journaliser({ type: auto, to: [to], subject, ref: autoRef, statut: 'echec', erreur: 'Resend ' + res.status + ' ' + txt.slice(0, 200) });
       return { statusCode: 502, headers: cors, body: JSON.stringify({ error: "L'envoi a échoué." }) };
     }
 
@@ -149,6 +163,7 @@ exports.handler = async function (event) {
     // emails-envoyes.js). Un échec d'archivage ne doit jamais faire croire
     // à un échec d'envoi : l'email est déjà parti.
     const sent = await res.json().catch(function () { return {}; });
+    if (auto) await MA.journaliser({ type: auto, to: [to], subject, ref: autoRef, statut: 'envoye', resendId: sent && sent.id ? String(sent.id) : '' });
     if (sent && sent.id) {
       try {
         await admin.firestore().collection('emailsEnvoyes').doc(String(sent.id)).set({
@@ -160,7 +175,8 @@ exports.handler = async function (event) {
           createdAt: new Date().toISOString(),
           lastEvent: 'sent',
           attachments: attachments.map(function (a) { return a.filename; }),
-          source: 'gestion',
+          source: auto ? 'auto' : 'gestion',
+          ...(auto ? { autoType: auto } : {}),
           sentBy: caller.email || caller.uid,
         }, { merge: true });
       } catch (e) {

@@ -8,8 +8,8 @@
 
 const { schedule } = require('@netlify/functions');
 const admin = require('firebase-admin');
+const MA = require('../_lib/mails-auto');
 
-const RESEND_FROM   = 'AREPROG <contact@areprog.fr>';
 const RAPPEL_TO_EMAIL = 'arthur@areprog.fr';
 const STALE_RAPPEL_MS = 7 * 24 * 3600000;
 
@@ -33,23 +33,10 @@ function escapeHtml(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-async function sendResend(subject, html) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error('RESEND_API_KEY non configurée');
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({
-      from: process.env.RESEND_FROM || RESEND_FROM,
-      to: [RAPPEL_TO_EMAIL],
-      subject: subject,
-      html: html,
-    }),
-  });
-  if (!res.ok) {
-    const txt = await res.text().catch(function(){ return ''; });
-    throw new Error('Resend HTTP ' + res.status + ' : ' + txt);
-  }
+// Passe par les mails automatiques (interrupteur + journal de la gestion).
+// Désactivé → le rappel est quand même marqué traité (pas de relance toutes les 5 min).
+async function sendResend(subject, html, ref) {
+  await MA.envoyer('rdv-rappel', { to: RAPPEL_TO_EMAIL, subject, html, ref });
 }
 
 function computeFireBase(rdv) {
@@ -125,7 +112,7 @@ const handler = async () => {
 
         try {
           const email = buildRappelEmail(rdv, m);
-          await sendResend(email.subject, email.html);
+          await sendResend(email.subject, email.html, rdv.title || rdv.id);
           rdv.rappelsSent.push(m);
           dirty = true;
           sent++;

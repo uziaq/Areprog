@@ -20,6 +20,10 @@
 //        l'étiquette d'envoi prépayée (Sendcloud, sens « aller ») est créée avec
 //        l'option choisie dans la gestion et envoyée au client avec la fiche de
 //        prise en charge. Aucune étiquette n'est payée tant que l'acompte ne l'est pas.
+//   Solde d'un dossier : une facture portant `demandeRef = 'leads:<id>'` payée en ligne
+//        → si toutes les factures du dossier sont réglées et qu'une étiquette retour a été
+//        programmée dans la gestion (`reparation.retourAuto`), elle est créée ici et
+//        envoyée à l'atelier (PDF joint) : jamais d'étiquette retour avant le solde.
 //
 // Env vars : STRIPE_SECRET_KEY (sk_live_… ou sk_test_…), STRIPE_WEBHOOK_SECRET
 //            (whsec_…), FIREBASE_SERVICE_ACCOUNT, RESEND_API_KEY (optionnel).
@@ -29,14 +33,16 @@ const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const P = require('../_lib/paiement');
 const BQ = require('../_lib/boutique');
+const MB = require('../_lib/mails-boutique');
 const SC = require('../_lib/sendcloud');
+const SUIVI = require('../_lib/suivi');
+const MA = require('../_lib/mails-auto');
 const { buildFiche } = require('../reparation/fiche');
 const REP = require('../../../reparation-data.js');
 
 const SITE = P.SITE;
 const MODE = 'Carte bancaire (en ligne)';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
-const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 
 function initFirebase() {
   if (admin.apps.length) return;
@@ -118,7 +124,7 @@ async function payer(event) {
     && crypto.timingSafeEqual(Buffer.from(d.payToken), Buffer.from(jeton));
   if (!ok) return page('invalide');
   if (d.statut === 'annulé') return page('annulee');
-  if (d.type === 'devis') return payerAcompte(d, jeton);
+  if (d.type === 'devis') return payerAcompte(db, d, jeton, q);
   const reste = P.resteDu(d);
   if (d.type !== 'facture' || reste <= 0) return page('deja', '&f=' + encodeURIComponent(d.num || ''));
   if (reste < 0.5) return page('erreur', '&code=montant-trop-faible'); // minimum Stripe
@@ -142,14 +148,52 @@ async function payer(event) {
 }
 
 // Acompte demandé sur un devis (dossier de réparation).
-async function payerAcompte(d, jeton) {
+// Modes d'envoi proposés au client (cochés dans la gestion) : `reparation.acompte.options`,
+// à défaut l'option unique `reparation.acompte.etiquette` des premières demandes.
+function optionsEnvoi(lead) {
+  const ac = (lead && lead.reparation && lead.reparation.acompte) || {};
+  const liste = Array.isArray(ac.options) && ac.options.length ? ac.options : ac.etiquette && ac.etiquette.code ? [ac.etiquette] : [];
+  return liste.filter((o) => o && o.code);
+}
+
+const jsonRep = (status, body) => ({ statusCode: status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
+
+// Acompte : si plusieurs modes d'envoi sont proposés, le client choisit le sien
+// (page /paiement?statut=choix, qui lit ?info=1) avant d'être envoyé chez Stripe ;
+// le code choisi voyage dans les métadonnées Stripe (`envoi`) jusqu'au webhook.
+async function payerAcompte(db, d, jeton, q) {
   const a = d.acompteDemande;
   const retour = `&f=${encodeURIComponent(d.num || '')}&a=1`;
-  if (!a || !(Number(a.montant) > 0)) return page('invalide');
-  if (d.acompte && d.acompte.recu) return page('deja', retour);
+  if (!a || !(Number(a.montant) > 0)) return q.info ? jsonRep(404, { error: 'invalide' }) : page('invalide');
+  if (d.acompte && d.acompte.recu) return q.info ? jsonRep(409, { error: 'deja', num: d.num || '' }) : page('deja', retour);
+  // Dossier clos faute d'acompte (relance automatique, 7 jours) : le lien ne vaut plus.
+  if (a.leadId) {
+    const ls = await db.collection('leads').doc(String(a.leadId)).get();
+    const r = ls.exists ? (ls.data().reparation || {}) : {};
+    if ((r.acompte && r.acompte.statut === 'abandonne') || r.etape === 'annulee') return q.info ? jsonRep(410, { error: 'annulee' }) : page('annulee', retour);
+  }
   const montant = P.round2(a.montant);
   if (montant < 0.5) return page('erreur', '&code=montant-trop-faible');
-  const meta = { docId: String(d.id), num: d.num || '', acompte: '1', lead: String(a.leadId || '') };
+  const leadSnap = a.leadId ? await db.collection('leads').doc(String(a.leadId)).get() : null;
+  const lead = leadSnap && leadSnap.exists ? leadSnap.data() : null;
+  const options = lead && (lead.reparation || {}).envoi === 'postal' ? optionsEnvoi(lead) : [];
+  if (q.info) {
+    return jsonRep(200, {
+      num: d.num || '', dossier: a.dossier || '', montant, ttc: P.round2(d.ttc),
+      boitier: (lead && lead.reparation && lead.reparation.boitierNom) || '',
+      options: options.map((o) => ({ code: o.code, nom: o.nom || o.code, transporteur: o.transporteur || '' })),
+    });
+  }
+  let envoi = '';
+  if (options.length === 1) envoi = options[0].code;
+  else if (options.length > 1) {
+    const voulu = String(q.o || '').slice(0, 200);
+    if (!options.some((o) => o.code === voulu)) {
+      return redirection(`${SITE}/paiement?statut=choix&d=${encodeURIComponent(d.id)}&t=${encodeURIComponent(jeton)}`);
+    }
+    envoi = voulu;
+  }
+  const meta = { docId: String(d.id), num: d.num || '', acompte: '1', lead: String(a.leadId || ''), envoi };
   const session = await stripe('checkout/sessions', {
     mode: 'payment',
     locale: 'fr',
@@ -208,23 +252,69 @@ async function enregistrer(s) {
     tx.set(archive, { ...base, enregistre: true });
     return { d, p, reste: P.resteDu(apres) };
   });
-  if (res) await notifier(res).catch((e) => console.warn('paiement : notification —', e.message));
+  if (!res) return res;
+  let retour = null;
+  const m = /^leads:([A-Za-z0-9_-]{1,64})$/.exec(String(res.d.demandeRef || ''));
+  if (m) retour = await apresSolde(db, m[1]).catch((e) => { console.error('paiement : étiquette retour —', e.message); return { erreur: e.message }; });
+  await notifier({ ...res, retour }).catch((e) => console.warn('paiement : notification —', e.message));
+  // Facture d'une commande de la boutique (le clonage) entièrement réglée : e-mail au client.
+  const lien = /^leads:([A-Za-z0-9_-]{1,64})$/.exec(String(res.d.demandeRef || ''));
+  if (lien && res.reste <= 0) await MB.notifierFacturePayee(db, lien[1], res.d).catch((e) => console.warn('paiement : mail boutique —', e.message));
   return res;
 }
 
-async function notifier({ d, p, reste }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return;
+// ── Solde d'un dossier réglé : étiquette retour programmée ──────────────
+// La gestion a pu « programmer » l'étiquette retour (`reparation.retourAuto` =
+// option Sendcloud choisie d'avance, rien d'acheté) tant que le solde n'était pas
+// réglé. Une fois toutes les factures du dossier payées, on la crée ici et on
+// l'envoie à l'atelier pour impression. → { creee, suivi, transporteur } | { attente } | null
+async function apresSolde(db, leadId) {
+  const ref = db.collection('leads').doc(leadId);
+  const snap = await ref.get();
+  if (!snap.exists) return null;
+  const lead = snap.data();
+  const r = lead.reparation || {};
+  const prog = r.retourAuto;
+  if (!prog || prog.statut !== 'attente' || (r.colis && r.colis.parcelId)) return { soldeRegle: !(await SUIVI.blocageRetour(db, leadId, lead)), dossier: lead.dossier };
+  const bloque = await SUIVI.blocageRetour(db, leadId, lead);
+  if (bloque) return { attente: bloque.message, dossier: lead.dossier };
+  // Réservation : un seul webhook crée l'étiquette.
+  const ok = await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const ra = ((s.data() || {}).reparation || {}).retourAuto;
+    if (!ra || ra.statut !== 'attente') return false;
+    tx.update(ref, { 'reparation.retourAuto.statut': 'creation' });
+    return true;
+  });
+  if (!ok) return null;
+  let e;
+  try {
+    if (!SC.actif()) throw new Error('Sendcloud non configuré');
+    e = await SC.creerEtiquette(db, leadId, { sens: 'retour', code: prog.code, contrat: prog.contrat, poids: prog.poids, auteur: 'solde payé en ligne' });
+    if (e.status !== 200) throw new Error(e.body.error || 'Sendcloud ' + e.status);
+  } catch (err) {
+    const msg = String(err.message || err).slice(0, 300);
+    await ref.update({ 'reparation.retourAuto.statut': 'erreur', 'reparation.retourAuto.erreur': msg }).catch(() => {});
+    return { erreur: msg, dossier: lead.dossier };
+  }
+  await ref.update({ 'reparation.retourAuto.statut': 'creee', 'reparation.retourAuto.creeLe': new Date().toISOString() }).catch(() => {});
+  return { creee: true, suivi: e.body.suivi, transporteur: e.body.transporteur, pdf: e.body.pdf, dossier: lead.dossier };
+}
+
+async function notifier({ d, p, reste, retour }) {
+  const dossier = retour && retour.dossier ? ` du dossier <strong>${escape(retour.dossier)}</strong>` : '';
+  const ligneRetour = !retour ? ''
+    : retour.creee ? `<p>📦 <strong>Solde réglé${dossier} : l'étiquette retour est créée</strong>${retour.transporteur ? ' (' + escape(retour.transporteur) + ')' : ''}${retour.suivi ? ', suivi ' + escape(retour.suivi) : ''}. ${retour.pdf ? 'Elle est jointe : imprimez-la et collez-la sur le colis.' : 'Téléchargez-la depuis la gestion (onglet Réparations, « 🖨️ Étiquette »).'} Cliquez « Expédiée » une fois le colis déposé.</p>`
+    : retour.erreur ? `<p><strong>⚠️ Solde réglé${dossier}, mais l'étiquette retour programmée n'a pas pu être créée</strong> : ${escape(retour.erreur)}. Créez-la depuis la gestion.</p>`
+    : retour.attente ? `<p>Dossier ${escape(retour.dossier || '')} : ${escape(retour.attente)} L'étiquette retour attend le reste du règlement.</p>`
+    : retour.soldeRegle ? `<p>📦 Solde réglé${dossier} : vous pouvez créer l'étiquette retour.</p>` : '';
   const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;line-height:1.55">'
     + `<p>Paiement en ligne reçu : <strong>${escape(eur(p.montant))}</strong> sur la facture <strong>${escape(d.num || d.id)}</strong> (${escape(d.cn || '')}).</p>`
     + `<p>${reste > 0 ? 'Reste dû : ' + escape(eur(reste)) + '.' : 'La facture est entièrement réglée et passée en « payé ».'}<br>Référence Stripe : ${escape(p.ref)}</p>`
+    + ligneRetour
     + '<p>Le règlement est déjà enregistré dans la gestion (Liste › Encaissements).</p></div>';
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [NOTIF_TO_EMAIL], subject: `💳 Paiement en ligne ${eur(p.montant)} — ${d.num || ''} — ${d.cn || ''}`, html }),
-  });
-  if (!r.ok) throw new Error('Resend ' + r.status);
+  const pj = retour && retour.creee && retour.pdf ? [{ filename: `etiquette-retour-${retour.dossier || d.num || 'colis'}.pdf`, content: retour.pdf }] : undefined;
+  await MA.envoyer('paiement-atelier', { to: NOTIF_TO_EMAIL, subject: `💳 Paiement en ligne ${eur(p.montant)} — ${d.num || ''} — ${d.cn || ''}${retour && retour.creee ? ' — étiquette retour prête' : ''}`, html, attachments: pj, ref: d.num || d.id });
 }
 
 // ── Commande de la boutique payée ───────────────────────────────────────
@@ -306,10 +396,18 @@ async function enregistrerAcompte(s) {
     let lead = null;
     if (leadSnap && leadSnap.exists) {
       lead = leadSnap.data();
-      tx.update(leadRef, {
+      const majLead = {
         'reparation.acompte.statut': 'paye', 'reparation.acompte.payeLe': maintenant,
         'reparation.acompte.ref': ref, 'reparation.acompte.montant': montant,
-      });
+      };
+      // Mode d'envoi choisi par le client sur la page de paiement.
+      const choisi = optionsEnvoi(lead).find((o) => o.code === String(s.metadata.envoi || ''));
+      if (choisi) {
+        majLead['reparation.acompte.etiquette'] = choisi;
+        majLead['reparation.acompte.choixClient'] = true;
+        lead = { ...lead, reparation: { ...lead.reparation, acompte: { ...lead.reparation.acompte, etiquette: choisi } } };
+      }
+      tx.update(leadRef, majLead);
     }
     tx.set(archive, { ...base, enregistre: true, lead: leadId || '' });
     return { d: { ...d, ...upd }, leadId, lead };
@@ -378,26 +476,18 @@ async function mailsAcompte(lead, d, montant, etiquette, erreurEtiquette) {
     + envoi
     + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma réparation</a></p>`
     + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
-  await mailPj(ct.email, `Acompte reçu — ${etiquette && etiquette.pdf ? 'votre étiquette d\'envoi, ' : ''}dossier ${lead.dossier}`, html, pj)
+  await mailPj('acompte-client', ct.email, `Acompte reçu — ${etiquette && etiquette.pdf ? 'votre étiquette d\'envoi, ' : ''}dossier ${lead.dossier}`, html, pj, lead.dossier)
     .catch((e) => console.warn('acompte : mail client —', e.message));
   const atelier = `<div style="${style}"><p>💶 Acompte payé en ligne : <strong>${escape(eur(montant))}</strong> — dossier <strong>${escape(lead.dossier)}</strong>, devis ${escape(d.num || '')} (${escape(lead.name || '')}).</p>`
     + (r.envoi !== 'postal' ? '<p>Dépôt à l\'atelier : appeler le client pour fixer le rendez-vous.</p>'
       : etiquette ? `<p>Étiquette d'envoi créée et envoyée au client${etiquette.transporteur ? ' (' + escape(etiquette.transporteur) + ')' : ''}${etiquette.suivi ? ', suivi ' + escape(etiquette.suivi) : ''}.</p>`
       : `<p><strong>⚠️ Étiquette d'envoi non créée</strong>${erreurEtiquette ? ' : ' + escape(erreurEtiquette) : ''}. Créez-la depuis la gestion (onglet Réparations, « 📦 Étiquette d'envoi client »).</p>`)
     + '<p>L\'acompte est enregistré sur le devis et sera déduit de la facture créée depuis ce devis.</p></div>';
-  await mail(NOTIF_TO_EMAIL, `💶 Acompte ${eur(montant)} — ${lead.dossier} — ${lead.name || ''}`, atelier, ct.email);
+  await mail('acompte-atelier', NOTIF_TO_EMAIL, `💶 Acompte ${eur(montant)} — ${lead.dossier} — ${lead.name || ''}`, atelier, ct.email, lead.dossier);
 }
 
-async function mailPj(to, subject, html, attachments) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !to) return false;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: NOTIF_TO_EMAIL, subject, html, attachments: attachments && attachments.length ? attachments : undefined }),
-  });
-  if (!r.ok) throw new Error('Resend ' + r.status);
-  return true;
+async function mailPj(type, to, subject, html, attachments, ref) {
+  return (await MA.envoyer(type, { to, subject, html, attachments, replyTo: NOTIF_TO_EMAIL, ref })).envoye;
 }
 
 function adresseEnvoi() {
@@ -405,16 +495,9 @@ function adresseEnvoi() {
   return brut ? brut.split(/\\n|\n|\|/).map((l) => l.trim()).filter(Boolean) : [];
 }
 
-async function mail(to, subject, html, replyTo) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !to) return false;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || NOTIF_TO_EMAIL, subject, html }),
-  });
-  if (!r.ok) throw new Error('Resend ' + r.status);
-  return true;
+// Mails automatiques (interrupteur + journal de la gestion, cf. _lib/mails-auto.js).
+async function mail(type, to, subject, html, replyTo, ref) {
+  return (await MA.envoyer(type, { to, subject, html, replyTo: replyTo || NOTIF_TO_EMAIL, ref })).envoye;
 }
 
 async function mailsCommande(lead, facture, montant) {
@@ -426,25 +509,25 @@ async function mailsCommande(lead, facture, montant) {
     ? '<p><strong>Prochaine étape : envoyez-nous votre calculateur d\'origine</strong>, sans l\'ouvrir, dans un sachet antistatique et un carton calé, en envoi suivi'
       + (adr.length ? ', à l\'adresse :</p><p style="padding:10px 14px;background:#f4f5f7;border-radius:6px">' + adr.map(escape).join('<br>') + '</p>' : '. Nous vous envoyons l\'adresse par retour.</p>')
       + `<p>Notez le n° <strong>${escape(lead.dossier)}</strong> sur le colis. Près de Biarritz, vous pouvez aussi le déposer à l\'atelier.</p>`
-      + `<p>Une fois le clonage terminé, la facture du clonage (${escape(eur(BQ.BTQ.CONFIG.CLONAGE_TTC))} TTC) apparaît dans votre espace client, avec un bouton de paiement par carte. Vos deux calculateurs repartent dès son règlement.</p>`
+      + `<p>Une fois le clonage terminé, la facture du clonage (${escape(eur(b.prix.plusTard != null ? b.prix.plusTard : BQ.BTQ.CONFIG.CLONAGE_TTC))} TTC) apparaît dans votre espace client, avec un bouton de paiement par carte. Vos deux calculateurs repartent dès son règlement.</p>`
     : `<p>Nous vérifions la compatibilité avec vos références puis ${b.livraison === 'retrait' ? 'vous appelons pour fixer le retrait à l\'atelier' : 'expédions le calculateur en envoi suivi'}.</p>`;
   const html = `<div style="${style}"><p>Bonjour ${escape(ct.prenom || '')},</p>`
     + `<p>Merci pour votre commande <strong>${escape(lead.dossier)}</strong> : ${escape(r.boitierNom)}. Nous avons bien reçu votre paiement de <strong>${escape(eur(montant))}</strong>${facture ? ` (facture ${escape(facture.num)})` : ''}.</p>`
     + suite
     + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma commande</a></p>`
     + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
-  await mail(ct.email, `Commande ${lead.dossier} confirmée`, html).catch((e) => console.warn('boutique : mail client —', e.message));
+  await mail('commande-client', ct.email, `Commande ${lead.dossier} confirmée`, html, null, lead.dossier).catch((e) => console.warn('boutique : mail client —', e.message));
   const v = lead.vehicle || {};
   const atelier = `<div style="${style}"><p>🛒 Nouvelle commande payée : <strong>${escape(lead.dossier)}</strong></p>`
     + '<table style="font-size:14px;border-collapse:collapse">'
     + [['Article', r.boitierNom], ['Payé', eur(montant) + (facture ? ' — facture ' + facture.num : ' — ⚠️ facture à créer')],
-      ['Clonage', clonage ? eur(BQ.BTQ.CONFIG.CLONAGE_TTC) + ' TTC à facturer avant renvoi' : ''],
+      ['Clonage', clonage ? eur(b.prix.plusTard != null ? b.prix.plusTard : BQ.BTQ.CONFIG.CLONAGE_TTC) + ' TTC à facturer avant renvoi' : ''],
       ['Livraison', b.livraison === 'retrait' ? 'Retrait atelier' : 'Envoi suivi' + (r.retour ? ` à ${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ` à ${ct.adresse || ''}, ${ct.cp || ''} ${ct.ville || ''}`)],
       ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],
       ['VIN', r.vin], ['Réf. d\'origine', r.ref]]
       .filter((l) => l[1]).map(([k, x]) => `<tr><td style="padding:3px 14px 3px 0;color:#666">${escape(k)}</td><td><strong>${escape(x)}</strong></td></tr>`).join('')
     + '</table><p>À suivre dans la gestion, onglet Réparations.</p></div>';
-  await mail(NOTIF_TO_EMAIL, `🛒 Commande ${lead.dossier} — ${r.boitierNom} — ${eur(montant)}`, atelier, ct.email);
+  await mail('commande-atelier', NOTIF_TO_EMAIL, `🛒 Commande ${lead.dossier} — ${r.boitierNom} — ${eur(montant)}`, atelier, ct.email, lead.dossier);
 }
 
 async function webhook(event) {

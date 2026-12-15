@@ -37,6 +37,11 @@ const ETAPES = {
     { k: 'expediee', t: 'Expédiée', d: 'Vos deux calculateurs sont en route.' },
   ],
 };
+// Commande pro payée à 30 jours : mêmes étapes (sans « en attente de paiement »), libellés adaptés.
+const ETAPES_30J = {
+  payee: { t: 'Commande confirmée', avant: 'Facture payable à 30 jours, dans votre espace. ' },
+  prete: { t: 'Clone prêt', d: 'Le clonage est facturé à 30 jours : vos deux calculateurs repartent sans attendre le règlement.' },
+};
 const ANNULEE = { k: 'annulee', t: 'Commande annulée', d: 'Contactez-nous pour toute question.' };
 
 const round2 = P.round2;
@@ -83,7 +88,8 @@ async function stripe(chemin, params) {
 function lignesFacture(b) {
   const lignes = [{
     label: `${b.produitNom} d'occasion — ${b.option === 'clonage' ? 'dans l\'état (pour clonage)' : b.option === 'etat' ? 'dans l\'état' : 'vierge, immo off'}`,
-    qte: 1, pu: BTQ.ht(b.prix.calculateur), desc: [b.dossier, b.ref && `réf. d'origine ${b.ref}`].filter(Boolean).join(' · '),
+    qte: 1, pu: b.prix.calculateurHT != null ? b.prix.calculateurHT : BTQ.ht(b.prix.calculateur),
+    desc: [b.dossier, b.ref && `réf. d'origine ${b.ref}`, b.prix.pro && b.prix.remise && `tarif pro −${b.prix.remise} % sur le HT`].filter(Boolean).join(' · '),
   }];
   if (b.prix.livraison > 0) lignes.push({ label: 'Envoi suivi', qte: 1, pu: BTQ.ht(b.prix.livraison), desc: '' });
   return lignes;
@@ -108,7 +114,7 @@ async function clientPour(db, lead) {
   const veh = { id: 'cv' + Date.now(), vm: v.brand || '', vmo: v.model || '', vmot: v.engine || '', van: v.year || '', vim: '', notes: '', photos: [], videos: [] };
   const r = lead.reparation;
   const nouveau = {
-    id: Date.now(), nom: r.societe || `${ct.prenom || ''} ${ct.nom || ''}`.trim() || 'Client boutique', tel: ct.tel || '', email: ct.email || '',
+    id: Date.now(), nom: r.societe || `${ct.prenom || ''} ${ct.nom || ''}`.trim() || 'Client', tel: ct.tel || '', email: ct.email || '',
     adr: ct.adresse || '', ville: `${ct.cp || ''} ${ct.ville || ''}`.trim(), type: r.profil === 'pro' ? 'pro' : 'particulier',
     siret: r.siret || '', tvaIntra: r.tva || '', vehs: [veh], documents: [],
     vm: veh.vm, vmo: veh.vmo, vmot: veh.vmot, van: veh.van, vim: '',
@@ -117,7 +123,39 @@ async function clientPour(db, lead) {
   return nouveau;
 }
 
-// Facture payée du calculateur (+ port), créée au paiement.
+// Paiement à 30 jours : config/boutique.comptes30j = { <compteId>: { plafondHT, depuis, societe } },
+// réglé à la main dans la gestion (onglet Boutique, vue Pros).
+async function lireComptes30j(db) {
+  const snap = await db.collection('config').doc('boutique').get();
+  return (snap.exists && snap.data().comptes30j) || {};
+}
+function plafondDe(reglage) {
+  const n = Number(reglage && reglage.plafondHT);
+  return Number.isFinite(n) && n > 0 ? n : BTQ.CONFIG.PLAFOND_ENCOURS_HT;
+}
+// Encours HT d'un compte : reste dû (ramené au HT) des factures de ses commandes à 30 jours.
+async function encoursHT(db, compteId) {
+  const snap = await db.collection('leads').where('reparation.compteId', '==', compteId).get();
+  const ids = snap.docs.map((x) => x.data()).filter((l) => l.source === 'boutique' && l.reparation.boutique && l.reparation.boutique.paiementMode === '30j' && l.reparation.boutique.factureId)
+    .map((l) => String(l.reparation.boutique.factureId));
+  let total = 0;
+  for (const id of ids) {
+    const d = await db.collection('docs').doc(id).get();
+    if (d.exists && d.data().statut !== 'annulé') total += P.resteDu(d.data()) / (1 + TVA_RATE / 100);
+  }
+  return round2(total);
+}
+
+// Mentions obligatoires d'une facture entre professionnels payable à terme (art. L441-9 et L441-10 du Code de commerce).
+function mentions30j(ech) {
+  const [a, m, j] = ech.split('-');
+  return `Paiement à ${BTQ.CONFIG.ECHEANCE_JOURS} jours date de facture, échéance le ${j}/${m}/${a}, par virement ou par carte (lien de paiement). `
+    + 'Pas d\'escompte pour paiement anticipé. En cas de retard : pénalités au taux de 3 fois le taux d\'intérêt légal, '
+    + 'et indemnité forfaitaire pour frais de recouvrement de 40 €.';
+}
+
+// Facture du calculateur (+ port). Payée par carte : créée au paiement, statut « payé ».
+// paiement null = commande pro à 30 jours : émise tout de suite, statut « envoyé », échéance J+30.
 async function creerFacture(db, leadId, lead, paiement) {
   const b = lead.reparation.boutique;
   const cl = await clientPour(db, lead);
@@ -127,22 +165,27 @@ async function creerFacture(db, leadId, lead, paiement) {
   const ht = lines.reduce((s, l) => s + l.qte * l.pu, 0);
   const v = lead.vehicle || {};
   const id = Date.now();
+  const date = todayParis();
+  const terme = !paiement;
+  const ech = terme ? BTQ.echeance(date) : date;
+  const clonageTxt = b.option === 'clonage' ? ` — le clonage (${P.round2(b.prix.plusTard != null ? b.prix.plusTard : BTQ.CONFIG.CLONAGE_TTC)} € TTC) sera facturé à part, ${terme ? 'au renvoi' : 'avant le renvoi'}.` : '';
   const doc = {
-    id, type: 'facture', num: genNum('FAC', docs), date: todayParis(), ech: todayParis(), statut: 'payé',
+    id, type: 'facture', num: genNum('FAC', docs), date, ech, statut: terme ? 'envoyé' : 'payé',
     cn: cl.nom, ca: cl.adr || '', cv: cl.ville || '', ct: cl.tel || '', ce: cl.email || '', csiret: cl.siret || '', ctva: cl.tvaIntra || '',
     vm: v.brand || '', vmo: v.model || '', vmot: v.engine || '', van: v.year || '', vim: '', vkm: '',
     lines, gains: null, customGains: [], declare: true, tvaRate: TVA_RATE,
     htBrut: ht, remiseLignes: 0, remiseGlobale: { type: 'none', val: 0, montant: 0 }, remiseTotale: 0,
     ht, tva: ht * TVA_RATE / 100, ttc: ht * (1 + TVA_RATE / 100),
-    notes: `Commande boutique ${lead.dossier}${b.option === 'clonage' ? ` — le clonage (${BTQ.CONFIG.CLONAGE_TTC} € TTC) sera facturé à part, avant le renvoi.` : ''}`,
-    nint: `Commande en ligne ${lead.dossier} (Stripe ${paiement.ref})`,
+    notes: `Commande boutique ${lead.dossier}${clonageTxt}` + (terme ? '\n' + mentions30j(ech) : ''),
+    nint: terme ? `Commande en ligne ${lead.dossier} — compte pro, paiement à ${BTQ.CONFIG.ECHEANCE_JOURS} jours` : `Commande en ligne ${lead.dossier} (Stripe ${paiement.ref})`,
     acompte: null,
-    paiements: [{ id: Date.now() + 1, date: todayParis(), montant: paiement.montant, mode: MODE, ref: paiement.ref, note: `Commande boutique ${lead.dossier}`, pointe: false, enLigne: true }],
+    paiements: terme ? [] : [{ id: Date.now() + 1, date, montant: paiement.montant, mode: MODE, ref: paiement.ref, note: `Commande boutique ${lead.dossier}`, pointe: false, enLigne: true }],
     motif: '', delai: '', sigclient: false, accordUsage: null,
     demandeRef: 'leads:' + leadId, source: 'boutique',
   };
+  if (terme) doc.payToken = P.nouveauJeton();
   await db.collection('docs').doc(String(id)).set(doc);
   return doc;
 }
 
-module.exports = { BTQ, ETAPES, ANNULEE, numeroDossier, lireStock, stripe, lignesFacture, creerFacture, round2, todayParis };
+module.exports = { BTQ, ETAPES, ETAPES_30J, ANNULEE, numeroDossier, lireStock, lireComptes30j, plafondDe, encoursHT, mentions30j, stripe, lignesFacture, creerFacture, round2, todayParis, genNum, clientPour, TVA_RATE };

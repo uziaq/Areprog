@@ -13,8 +13,8 @@
 const { schedule } = require('@netlify/functions');
 const admin = require('firebase-admin');
 const AV = require('../reparation/avis');
+const MA = require('../_lib/mails-auto');
 
-const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
 const MAX_PAR_PASSAGE = 25;
 const JOUR = 24 * 3600 * 1000;
@@ -26,16 +26,9 @@ function initFirebase() {
   admin.initializeApp({ credential: admin.credential.cert(typeof raw === 'string' ? JSON.parse(raw) : raw) });
 }
 
-async function envoyer(to, subject, html) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error('RESEND_API_KEY non configurée');
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: NOTIF_TO_EMAIL, subject, html }),
-  });
-  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
-  return (await res.json().catch(() => ({}))).id || null;
+// E-mail automatique : interrupteur + journal dans la gestion (onglet Mails auto).
+async function envoyer(to, subject, html, ref) {
+  return MA.envoyer('avis-demande-client', { to, subject, html, replyTo: NOTIF_TO_EMAIL, ref });
 }
 
 // Exportée pour les tests : choisit les dossiers à relancer aujourd'hui.
@@ -61,8 +54,10 @@ async function handler() {
     const email = (lead.reparation.contact || {}).email || lead.email;
     if (!email) { await x.ref.update({ avisDemande: { at: new Date().toISOString(), ok: false, erreur: 'pas d\'e-mail', essais: 3 } }); continue; }
     try {
-      const id = await envoyer(email, `${lead.reparation.boitierNom || 'Votre boîtier'} : tout fonctionne ? Votre avis compte`, AV.mailDemande(lead, AV.lien(x.id)));
-      await x.ref.update({ avisDemande: { at: new Date().toISOString(), ok: true, resendId: id } });
+      const r = await envoyer(email, `${lead.reparation.boitierNom || 'Votre boîtier'} : tout fonctionne ? Votre avis compte`, AV.mailDemande(lead, AV.lien(x.id)), lead.dossier);
+      if (r.desactive) continue; // désactivé dans Mails auto : rien d'enregistré, nouvel essai demain si réactivé
+      if (!r.envoye) throw new Error('RESEND_API_KEY non configurée');
+      await x.ref.update({ avisDemande: { at: new Date().toISOString(), ok: true, resendId: r.id || null } });
       ok++;
     } catch (e) {
       console.error('avis-demande :', lead.dossier, e.message);
