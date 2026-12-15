@@ -124,6 +124,9 @@ exports.handler = async function (event) {
       return { statusCode: 413, headers: cors, body: JSON.stringify({ error: 'Pièces jointes trop volumineuses au total' }) };
     }
 
+    // Push sur les téléphones de l'atelier, même si le mail est désactivé.
+    if (auto) await MA.pousser(auto, { subject });
+
     if (auto && !(await MA.estActif(auto))) {
       await MA.journaliser({ type: auto, to: [to], subject, ref: autoRef, statut: 'desactive' });
       return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true, desactive: true }) };

@@ -872,6 +872,8 @@ function initApp() {
       startRealtimeSync();
       syncTemplateToFirebase();
       ouvrirEnvoiDepuisUrl();
+      ouvrirOngletDepuisUrl();
+      pushVerifier();
       syncRdvsFromFirebase();
       syncVehiculesFromFirebase();
       setTimeout(function() {
@@ -5612,6 +5614,7 @@ function showTab(t) {
   if(t==='codage')   initCodageTab();
   if(t==='mail')     initMailTab();
   if(t==='envoyes')  loadSentMails(false);
+  if(t==='mailsauto') chargerPush();
   if(t==='mailsauto') loadMailsAuto(false); else if (typeof maArreterDirect === 'function') maArreterDirect();
 }
 
@@ -9300,3 +9303,221 @@ function seedVehiculesOnce() {
     majHauteurTopbar();
   });
 })();
+
+// ══════════════════════════════════════════════════════════════
+//  NOTIFICATIONS PUSH (téléphone / ordinateur de l'atelier)
+//  Serveur : netlify/function/notifications + _lib/push.js. Chaque mail
+//  automatique « atelier » (RDV, demandes, réparations, commandes, paiements)
+//  part aussi en notification sur les appareils abonnés ici.
+//  iPhone/iPad : uniquement depuis la gestion ajoutée à l'écran d'accueil
+//  (Safari → Partager → Sur l'écran d'accueil), iOS 16.4 ou plus.
+// ══════════════════════════════════════════════════════════════
+var PUSH_FN = '/.netlify/functions/notifications';
+var _push = { info: null, endpoint: '', charge: false, occupe: false };
+
+function pushSupporte() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+function pushEstIOS() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function pushEnAppli() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+function pushNomAppareil() {
+  var ua = navigator.userAgent, os = 'Ordinateur', nav = 'navigateur';
+  if (/iPhone/.test(ua)) os = 'iPhone'; else if (/iPad/.test(ua) || pushEstIOS()) os = 'iPad';
+  else if (/Android/.test(ua)) os = 'Android'; else if (/Mac/.test(ua)) os = 'Mac'; else if (/Windows/.test(ua)) os = 'PC Windows';
+  if (/Edg\//.test(ua)) nav = 'Edge'; else if (/Firefox\//.test(ua)) nav = 'Firefox';
+  else if (/Chrome\//.test(ua)) nav = 'Chrome'; else if (/Safari\//.test(ua)) nav = 'Safari';
+  return os + ' · ' + nav + (pushEnAppli() ? ' (appli)' : '');
+}
+function pushB64ToUint8(b64) {
+  var pad = '='.repeat((4 - b64.length % 4) % 4);
+  var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  var out = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function pushApi(body) {
+  return authedFetch(PUSH_FN, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
+    .then(function(r) { return r.json().catch(function(){ return {}; }).then(function(j) { if (!r.ok) throw new Error(j.error || ('Erreur ' + r.status)); return j; }); });
+}
+function pushAbonnementLocal() {
+  if (!pushSupporte()) return Promise.resolve(null);
+  return navigator.serviceWorker.ready.then(function(reg) { return reg.pushManager.getSubscription(); }).catch(function(){ return null; });
+}
+
+// Au démarrage (connecté) : si cet appareil était abonné, on renvoie son
+// abonnement au serveur (il peut changer ou avoir été purgé) ; si la clé
+// serveur a changé, on se réabonne.
+function pushVerifier() {
+  if (!pushSupporte() || Notification.permission !== 'granted') { pushNudge(); return; }
+  Promise.all([pushApi(), pushAbonnementLocal()]).then(function(res) {
+    var info = res[0], sub = res[1];
+    _push.info = info; _push.charge = true;
+    if (!sub) { _push.endpoint = ''; pushNudge(); return; }
+    var cle = sub.options && sub.options.applicationServerKey;
+    var memeCle = !cle || btoa(String.fromCharCode.apply(null, new Uint8Array(cle))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') === info.publicKey;
+    var p = memeCle ? Promise.resolve(sub) : sub.unsubscribe().then(function(){ return pushSAbonner(info.publicKey); });
+    return p.then(function(s) {
+      _push.endpoint = s.endpoint;
+      return pushApi({ action: 'abonner', subscription: s.toJSON(), appareil: pushNomAppareil() });
+    }).then(function() { return pushApi(); }).then(function(i) { _push.info = i; pushNudge(); renderPush(); });
+  }).catch(function(e) { console.warn('Notifications push :', e.message); });
+}
+
+function pushSAbonner(publicKey) {
+  return navigator.serviceWorker.ready.then(function(reg) {
+    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushB64ToUint8(publicKey) });
+  });
+}
+
+function pushActiver() {
+  if (_push.occupe) return;
+  _push.occupe = true; renderPush();
+  // requestPermission doit partir directement du clic (iOS).
+  Notification.requestPermission().then(function(perm) {
+    if (perm !== 'granted') throw new Error(perm === 'denied'
+      ? 'Notifications refusées. Autorisez-les dans les réglages du téléphone (Notifications → AREPROG), puis réessayez.'
+      : 'Autorisation non donnée.');
+    return (_push.info ? Promise.resolve(_push.info) : pushApi());
+  }).then(function(info) {
+    _push.info = info;
+    return pushAbonnementLocal().then(function(old) { return old ? old.unsubscribe() : null; }).then(function() { return pushSAbonner(info.publicKey); });
+  }).then(function(sub) {
+    _push.endpoint = sub.endpoint;
+    return pushApi({ action: 'abonner', subscription: sub.toJSON(), appareil: pushNomAppareil() });
+  }).then(function() {
+    return pushApi({ action: 'test', endpoint: _push.endpoint }).catch(function(){});
+  }).then(function() { return pushApi(); }).then(function(info) {
+    _push.info = info;
+    showNotifBanner('🔔', 'Notifications activées', 'Une notification d\'essai vient d\'être envoyée sur cet appareil.');
+  }).catch(function(e) {
+    alert('⚠️ ' + (e.message || 'Activation impossible.'));
+  }).then(function() { _push.occupe = false; pushNudge(); renderPush(); });
+}
+
+function pushDesactiver() {
+  if (!confirm('Ne plus recevoir de notifications sur cet appareil ?')) return;
+  pushAbonnementLocal().then(function(sub) {
+    var ep = (sub && sub.endpoint) || _push.endpoint;
+    return (sub ? sub.unsubscribe() : Promise.resolve()).then(function() { return ep ? pushApi({ action: 'desabonner', endpoint: ep }) : null; });
+  }).then(function() { _push.endpoint = ''; return pushApi(); })
+    .then(function(i) { _push.info = i; pushNudge(); renderPush(); })
+    .catch(function(e) { alert('⚠️ ' + e.message); });
+}
+
+function pushTester() {
+  if (!_push.endpoint) return;
+  pushApi({ action: 'test', endpoint: _push.endpoint })
+    .then(function() { showNotifBanner('🔔', 'Essai envoyé', 'La notification doit arriver dans quelques secondes.'); })
+    .catch(function(e) { alert('⚠️ ' + e.message); });
+}
+
+function pushBasculerType(type, el) {
+  el.disabled = true;
+  pushApi({ action: 'type', endpoint: _push.endpoint, type: type, actif: el.checked })
+    .then(function() { return pushApi(); }).then(function(i) { _push.info = i; })
+    .catch(function(e) { el.checked = !el.checked; alert('⚠️ ' + e.message); })
+    .then(function() { el.disabled = false; renderPush(); });
+}
+
+// L'id serveur d'un abonnement est sha256(endpoint)[0..32] : calculé ici
+// pour reconnaître « cet appareil » dans la liste.
+var _pushIdLocal = { ep: '', id: '' };
+function pushIdLocal() { return _pushIdLocal.ep === _push.endpoint ? _pushIdLocal.id : ''; }
+function pushCalculerIdLocal() {
+  if (!_push.endpoint || !window.crypto || !crypto.subtle) return Promise.resolve('');
+  if (_pushIdLocal.ep === _push.endpoint) return Promise.resolve(_pushIdLocal.id);
+  var ep = _push.endpoint;
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep)).then(function(h) {
+    var hex = Array.prototype.map.call(new Uint8Array(h), function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+    _pushIdLocal = { ep: ep, id: hex.slice(0, 32) };
+    return _pushIdLocal.id;
+  });
+}
+
+function pushEtatTexte() {
+  if (!pushSupporte()) {
+    if (pushEstIOS() && !pushEnAppli()) return { ok: false, html: 'Sur iPhone, les notifications ne marchent que depuis l\'appli : dans Safari, touchez <b>Partager</b> → <b>Sur l\'écran d\'accueil</b>, puis ouvrez AREPROG depuis l\'icône et revenez ici.' };
+    return { ok: false, html: 'Ce navigateur ne gère pas les notifications push.' };
+  }
+  if (Notification.permission === 'denied') return { ok: false, html: 'Notifications bloquées pour ce site : autorisez-les dans les réglages du navigateur / du téléphone.' };
+  if (_push.endpoint) return { ok: true, html: '✅ Activées — vous êtes prévenu ici à chaque RDV, demande, réparation, commande ou paiement.' };
+  return { ok: false, html: 'Désactivées sur cet appareil. Activez-les pour être prévenu sans passer par vos mails.' };
+}
+
+function renderPush() {
+  if (!$('push-card')) return;
+  var e = pushEtatTexte(), dispo = pushSupporte() && Notification.permission !== 'denied';
+  $('push-etat').innerHTML = e.html;
+  $('push-actions').innerHTML = !dispo ? ''
+    : _push.endpoint
+      ? '<button class="btn-s btn-sm" onclick="pushTester()">Envoyer un essai</button> <button class="btn-s btn-sm" onclick="pushDesactiver()">Désactiver</button>'
+      : '<button class="btn-p btn-sm" onclick="pushActiver()"' + (_push.occupe ? ' disabled' : '') + '>' + (_push.occupe ? 'Activation…' : '🔔 Activer les notifications') + '</button>';
+  var info = _push.info;
+  if (!info) { $('push-types').innerHTML = ''; $('push-appareils').innerHTML = ''; return; }
+  pushCalculerIdLocal().then(function(idLocal) {
+    var moi = (info.appareils || []).find(function(a){ return a.id === idLocal; });
+    $('push-types').innerHTML = moi ? '<div class="push-sous">Recevoir sur cet appareil :</div><div class="push-grid">' + info.types.map(function(t) {
+      var actif = !(moi.off || {})[t.id];
+      return '<label class="push-type"><span>' + escHtml(t.titre) + '</span><span class="ma-switch"><input type="checkbox"' + (actif ? ' checked' : '')
+        + ' onchange="pushBasculerType(\'' + escHtml(t.id) + '\', this)"/><span></span></span></label>';
+    }).join('') + '</div>' : '';
+    var autres = info.appareils || [];
+    $('push-appareils').innerHTML = autres.length ? '<div class="push-sous">Appareils abonnés (' + autres.length + ') :</div><ul class="push-liste">' + autres.map(function(a) {
+      return '<li><span>' + escHtml(a.appareil || 'Appareil') + (a.id === idLocal ? ' <b>(celui-ci)</b>' : '')
+        + '<small>' + (a.lastOkAt ? 'dernière notif. ' + escHtml(fmtSentMailDate(a.lastOkAt)) : 'depuis ' + escHtml(fmtSentMailDate(a.createdAt)))
+        + (a.erreur ? ' · ⚠️ ' + escHtml(a.erreur) : '') + '</small></span>'
+        + (a.id === idLocal ? '' : '<button class="ma-lien" onclick="pushRetirer(\'' + escHtml(a.id) + '\')">retirer</button>') + '</li>';
+    }).join('') + '</ul>' : '';
+  });
+}
+
+function pushRetirer(id) {
+  if (!confirm('Retirer cet appareil ? Il ne recevra plus de notifications.')) return;
+  pushApi({ action: 'retirer', id: id }).then(function() { return pushApi(); })
+    .then(function(i) { _push.info = i; renderPush(); }).catch(function(e) { alert('⚠️ ' + e.message); });
+}
+
+function chargerPush() {
+  renderPush();
+  pushApi().then(function(i) { _push.info = i; _push.charge = true; })
+    .then(pushAbonnementLocal).then(function(sub) {
+      // Abonné localement mais inconnu du serveur : on ne le compte pas comme actif.
+      _push.endpoint = sub && (_push.info.appareils || []).length ? sub.endpoint : '';
+      return pushCalculerIdLocal();
+    }).then(function(id) {
+      if (_push.endpoint && !(_push.info.appareils || []).some(function(a){ return a.id === id; })) _push.endpoint = '';
+      renderPush();
+    }).catch(function(e) { $('push-etat').textContent = '⚠️ ' + e.message; });
+}
+
+// Rappel sur « Aujourd'hui » tant que cet appareil n'est pas abonné.
+function pushNudge() {
+  var el = $('push-nudge');
+  if (!el) return;
+  var masque = localStorage.getItem('ar_push_nudge') === 'off';
+  var iosHorsAppli = pushEstIOS() && !pushEnAppli();
+  var montrer = !masque && !_push.endpoint && (iosHorsAppli || (pushSupporte() && Notification.permission !== 'denied'));
+  el.hidden = !montrer;
+  if (!montrer) return;
+  el.innerHTML = '<span>🔔 <b>Recevez les RDV et nouvelles demandes en notification sur ce téléphone</b>'
+    + (iosHorsAppli ? ' — d\'abord : Safari → Partager → « Sur l\'écran d\'accueil », puis ouvrez AREPROG depuis l\'icône.' : '') + '</span>'
+    + (iosHorsAppli ? '' : '<button class="btn-p btn-sm" onclick="pushActiver()">Activer</button>')
+    + '<button class="ma-lien" onclick="localStorage.setItem(\'ar_push_nudge\',\'off\');pushNudge()">Plus tard</button>';
+}
+
+// Lien direct (notification) : /gestion?onglet=<id d'onglet>
+function ouvrirOngletDepuisUrl(url) {
+  var m = /[?&]onglet=([a-z]+)/.exec(url || location.search);
+  if (!m || TABS.indexOf(m[1]) < 0) return;
+  if (!url) history.replaceState(null, '', location.pathname);
+  showTab(m[1]);
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'OUVRIR_URL') ouvrirOngletDepuisUrl(e.data.url);
+  });
+}

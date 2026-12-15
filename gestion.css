@@ -1697,3 +1697,20 @@ body.qs-open{overflow:hidden}
   .ma-ligne{flex-wrap:wrap}
   .ma-l-corps{flex-basis:100%;order:3}
 }
+
+/* ── Notifications push (onglet Mails auto + rappel sur Aujourd'hui) ── */
+.push-card{margin:0 0 16px;padding:14px 16px}
+.push-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.push-titre{font-family:var(--fh);font-size:17px;font-weight:700}
+.push-etat{font-size:13px;color:var(--muted);margin-top:3px;max-width:620px;line-height:1.45}
+.push-actions{display:flex;gap:6px;flex-wrap:wrap}
+.push-sous{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+.push-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 16px}
+.push-type{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;padding:4px 0;cursor:pointer}
+.push-liste{list-style:none;margin:0;padding:0}
+.push-liste li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}
+.push-liste li:first-child{border-top:0}
+.push-liste small{display:block;color:var(--muted);font-size:12px}
+.push-nudge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eaf2fc;border:1px solid #bcd3ef;border-radius:var(--radius-lg,8px);padding:10px 14px;margin:0 0 14px;font-size:13.5px;line-height:1.45}
+.push-nudge>span{flex:1 1 260px}
+[data-theme="dark"] .push-nudge{background:rgba(13,91,175,.18);border-color:rgba(13,91,175,.45)}

@@ -24,7 +24,7 @@
 <script src="/boutique-data.js?v=202612141"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=202612152"/>
+<link rel="stylesheet" href="/gestion.css?v=202612153"/>
 </head>
 <body>
 
@@ -157,6 +157,7 @@
           <div class="today-date" id="today-date"></div>
         </div>
       </div>
+      <div id="push-nudge" class="push-nudge" hidden></div>
       <div id="today-body"></div>
     </div>
 
@@ -838,6 +839,17 @@
           <span class="ma-live" id="ma-live" title="Le journal se met à jour tout seul toutes les 15 s tant que l'onglet est ouvert">● En direct</span>
           <button class="btn-s" id="ma-refresh" onclick="loadMailsAuto(true)">↻ Actualiser</button>
         </div>
+      </div>
+      <div class="card push-card" id="push-card">
+        <div class="push-head">
+          <div>
+            <div class="push-titre">📱 Notifications sur cet appareil</div>
+            <div class="push-etat" id="push-etat">…</div>
+          </div>
+          <div class="push-actions" id="push-actions"></div>
+        </div>
+        <div id="push-types"></div>
+        <div id="push-appareils"></div>
       </div>
       <p class="ma-intro">Tous les e-mails qui partent sans que vous cliquiez sur « Envoyer » : notifications pour l'atelier, accusés de réception et confirmations pour les clients. Désactiver un mail l'arrête aussitôt (le journal note « désactivé » à chaque fois qu'il aurait dû partir) ; les envois manuels (devis, factures, mails libres) ne sont pas concernés.</p>
       <div id="ma-status" class="ma-status" hidden></div>
@@ -1641,7 +1653,7 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=202612152"></script>
+<script src="/gestion.js?v=202612153"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {
