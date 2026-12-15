@@ -24,6 +24,9 @@
 //     {action:'commande'}     client connecté : commande BTQ-… (leads, source
 //                             'boutique') + session Stripe Checkout, renvoie son URL ;
 //                             le webhook de `paiement` crée la facture une fois payé
+//     {action:'retour'}       client connecté : demande de retour / garantie sur une de
+//                             ses commandes expédiées (reparation.sav), e-mails client + atelier
+//     {action:'etiquetteRetour'} PDF de l'étiquette retour Sendcloud, une fois le retour accepté
 //   Le jeton voyage dans l'en-tête Authorization: Bearer.
 //
 // Env vars : FIREBASE_SERVICE_ACCOUNT (requis), RESEND_API_KEY, RESEND_FROM,
@@ -38,6 +41,8 @@ const C = require('./compte');
 const PAY = require('../_lib/paiement');
 const REP = require('../../../reparation-data.js');
 const BQ = require('../_lib/boutique');
+const MB = require('../_lib/mails-boutique');
+const SC = require('../_lib/sendcloud');
 const BTQ = BQ.BTQ;
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
@@ -349,6 +354,8 @@ function avancementBoutique(doc) {
     vehicule: [v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' '),
     tarif: null, profil: r.profil || 'part',
     boutique: { option: b.option, livraison: b.livraison, prix: b.prix },
+    sav: savPublic(r.sav),
+    retour: (() => { const p = MB.savPossible(doc); return p.ok ? { motifs: p.motifs.map((k) => ({ k, t: MB.SAV_MOTIFS[k] })), jusquau: p.jusquau } : null; })(),
     creeLe: doc.createdAt && doc.createdAt.toDate ? doc.createdAt.toDate().toISOString() : null,
     etapes: liste.map((e) => ({ k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
     suiviColis: r.suiviColis || '',
@@ -602,12 +609,63 @@ async function commande(s, body, event) {
   return { status: 200, body: { ok: true, dossier, url: session.url } };
 }
 
+// ── Retours / garantie d'une commande de la boutique ────────────────────
+async function trouverCommande(s, numero) {
+  const dossier = String(numero || '').trim().toUpperCase();
+  if (!/^BTQ-\d{6}-[0-9A-F]{4}$/.test(dossier)) return null;
+  const snap = await admin.firestore().collection('leads').where('dossier', '==', dossier).limit(1).get();
+  const x = snap.empty ? null : snap.docs[0];
+  const doc = x && x.data();
+  return doc && doc.source === 'boutique' && doc.reparation && doc.reparation.compteId === s.id ? { ref: x.ref, doc } : null;
+}
+
+async function retour(s, body) {
+  const c = await trouverCommande(s, body.dossier);
+  if (!c) return { status: 404, body: { error: 'Commande introuvable' } };
+  const possible = MB.savPossible(c.doc);
+  if (!possible.ok) return { status: 409, body: { error: possible.raison } };
+  const motif = texte(body.motif, 20);
+  if (possible.motifs.indexOf(motif) < 0) return { status: 400, body: { error: 'Choisissez un motif de retour' } };
+  const message = texte(body.message, 1500);
+  if (message.length < 10 && motif !== 'retractation') return { status: 400, body: { error: 'Décrivez le problème en quelques mots (au moins 10 caractères)' } };
+  const at = new Date().toISOString();
+  const sav = { statut: 'demandee', motif, message, demandeLe: at, note: '', colis: null, historique: [{ statut: 'demandee', at, par: 'client', note: '' }] };
+  const maj = { 'reparation.sav': sav, status: 'nouveau' };
+  // Une demande précédente (refusée ou close) est gardée dans l'historique.
+  if (c.doc.reparation.sav) maj['reparation.savPrecedents'] = admin.firestore.FieldValue.arrayUnion(c.doc.reparation.sav);
+  await c.ref.update(maj);
+  try { await MB.mailSav({ ...c.doc, reparation: { ...c.doc.reparation, sav } }, 'demandee'); }
+  catch (e) { console.warn('reparation : mail retour —', e.message); }
+  return { status: 200, body: { ok: true, sav: savPublic(sav) } };
+}
+
+async function etiquetteRetour(s, body) {
+  const c = await trouverCommande(s, body.dossier);
+  const colis = c && c.doc.reparation.sav && c.doc.reparation.sav.colis;
+  if (!colis || !colis.parcelId) return { status: 404, body: { error: 'Pas d\'étiquette de retour sur cette commande' } };
+  const pdf = await SC.telechargerEtiquette(colis.parcelId);
+  if (!pdf) return { status: 502, body: { error: 'Étiquette momentanément indisponible : réessayez dans un instant ou utilisez celle reçue par e-mail.' } };
+  return { status: 200, body: { ok: true, dossier: c.doc.dossier, pdf } };
+}
+
+// Ce que l'espace client montre d'un retour.
+function savPublic(sav) {
+  if (!sav) return null;
+  const c = sav.colis || {};
+  return {
+    statut: sav.statut, titre: MB.SAV_STATUTS[sav.statut] || sav.statut, motif: MB.SAV_MOTIFS[sav.motif] || sav.motif,
+    demandeLe: sav.demandeLe || null, note: sav.note || '',
+    etiquette: !!c.parcelId, suivi: c.suivi || '', suiviUrl: /^https:\/\//.test(c.suiviUrl || '') ? c.suiviUrl : '', etatColis: c.statut || '',
+  };
+}
+
+
 exports.ETAPES = ETAPES;
 
 // Débit par famille d'actions (par IP, fenêtre de 10 min).
 const LIMITES = {
   connexion: ['reparation-auth', 10], inscription: ['reparation-auth', 10], oubli: ['reparation-auth', 10], reinit: ['reparation-auth', 10],
-  demande: ['reparation', 8], commande: ['reparation', 8], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60],
+  demande: ['reparation', 8], commande: ['reparation', 8], retour: ['reparation', 8], etiquetteRetour: ['reparation-lecture', 60], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60],
 };
 
 exports.handler = async (event) => {
@@ -655,6 +713,8 @@ exports.handler = async (event) => {
       else if (a === 'profil') res = await profil(s, body);
       else if (a === 'fiche') res = await fiche(s, body);
       else if (a === 'commande') res = await commande(s, body, event);
+      else if (a === 'retour') res = await retour(s, body);
+      else if (a === 'etiquetteRetour') res = await etiquetteRetour(s, body);
       else res = await demande(s, body, event);
     }
     return out(res.status, res.body);

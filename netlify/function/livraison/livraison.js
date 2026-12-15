@@ -3,6 +3,15 @@
 //     { action: 'options', poids }                       → options d'expédition FR → FR avec prix
 //     { action: 'etiquette', ref: 'leads:<id>', code, contrat, poids } → crée l'expédition, renvoie le PDF
 //     { action: 'pdf', ref }                             → retélécharge l'étiquette déjà créée
+//     { action: 'notifier', ref, force?, etape? }        → e-mail au client de l'étape en cours (boutique)
+//   Retours / garantie des commandes de la boutique (`reparation.sav`, demandé par le client
+//   depuis son espace) :
+//     { action: 'optionsRetour', poids }                 → options d'expédition « retour »
+//     { action: 'etiquetteRetour', ref, code, contrat, poids, note } → accepte le retour : étiquette
+//                     retour Sendcloud (client → atelier), envoyée au client en PDF, renvoie le PDF
+//     { action: 'pdfRetour', ref }                       → retélécharge l'étiquette retour
+//     { action: 'sav', ref, statut, note, resolution? }  → acceptee (sans étiquette) | refusee | recu | close,
+//                     avec e-mail au client
 //   POST /livraison/webhook   événements Sendcloud (parcel_status_changed), signés en
 //                             HMAC-SHA256 du corps brut (en-tête Sendcloud-Signature).
 //
@@ -20,7 +29,9 @@
 const crypto = require('crypto');
 const admin = require('firebase-admin');
 
-const API = 'https://panel.sendcloud.sc/api/v3';
+const SC = require('../_lib/sendcloud');
+const MB = require('../_lib/mails-boutique');
+const { sendcloud, messageErreur, telechargerEtiquette, adresseExpediteur } = SC;
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 
 function initFirebase() {
@@ -37,33 +48,6 @@ function corpsBrut(event) {
 function cheminDemande(event) {
   try { if (event.rawUrl) return new URL(event.rawUrl).pathname; } catch (e) { /* ignore */ }
   return event.path || '';
-}
-
-// ── Appels Sendcloud ──
-function cles() {
-  const pub = (process.env.SENDCLOUD_PUBLIC_KEY || '').trim();
-  const sec = (process.env.SENDCLOUD_SECRET_KEY || '').trim();
-  if (!pub || !sec) { const e = new Error('Clés Sendcloud non configurées (SENDCLOUD_PUBLIC_KEY / SENDCLOUD_SECRET_KEY)'); e.status = 500; throw e; }
-  return 'Basic ' + Buffer.from(pub + ':' + sec).toString('base64');
-}
-
-async function sendcloud(methode, chemin, corps) {
-  const res = await fetch(API + chemin, {
-    method: methode,
-    headers: { Authorization: cles(), 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: corps ? JSON.stringify(corps) : undefined,
-  });
-  const texte = await res.text();
-  let json = null;
-  try { json = texte ? JSON.parse(texte) : null; } catch (e) { /* PDF ou texte */ }
-  return { status: res.status, ok: res.ok, json, texte };
-}
-
-function messageErreur(r) {
-  const j = r.json || {};
-  const errs = j.errors || (j.data && j.data.errors) || [];
-  const lignes = (Array.isArray(errs) ? errs : [errs]).map((e) => (e && (e.detail || e.message || e.title)) || '').filter(Boolean);
-  return lignes.join(' · ') || (j.error && (j.error.message || j.error)) || ('Sendcloud a répondu ' + r.status);
 }
 
 // ── Signature du webhook ──
@@ -119,26 +103,9 @@ function destinataire(lead) {
   return to;
 }
 
-async function adresseExpediteur() {
-  const id = parseInt(process.env.SENDCLOUD_SENDER_ADDRESS_ID, 10);
-  if (id) return id;
-  const r = await sendcloud('GET', '/sender-addresses');
-  const liste = (r.json && (r.json.data || r.json.sender_addresses)) || [];
-  if (!r.ok || !liste.length) { const e = new Error('Aucune adresse d\'expédition dans Sendcloud : ajoutez-en une (Réglages › Adresses).'); e.status = 400; throw e; }
-  const def = liste.find((a) => a.is_default || a.default) || liste[0];
-  return def.id;
-}
-
 // ── Actions de la gestion ──
-async function actionOptions(body) {
-  const poids = poidsValide(body.poids) || 1;
-  const r = await sendcloud('POST', '/shipping-options', {
-    from_country_code: 'FR', to_country_code: 'FR',
-    parcels: [{ weight: { value: poids, unit: 'kg' } }],
-    calculate_quotes: true,
-  });
-  if (!r.ok) return { status: 502, body: { error: messageErreur(r) } };
-  const options = ((r.json && r.json.data) || []).map((o) => {
+function listerOptions(r) {
+  return ((r.json && r.json.data) || []).map((o) => {
     const q = (o.quotes || [])[0];
     const prix = q && q.price && q.price.total ? parseFloat(q.price.total.value) : null;
     return {
@@ -148,6 +115,17 @@ async function actionOptions(body) {
       prix: Number.isFinite(prix) ? prix : null,
     };
   }).filter((o) => o.code).sort((a, b) => (a.prix == null) - (b.prix == null) || (a.prix || 0) - (b.prix || 0));
+}
+
+async function actionOptions(body) {
+  const poids = poidsValide(body.poids) || 1;
+  const r = await sendcloud('POST', '/shipping-options', {
+    from_country_code: 'FR', to_country_code: 'FR',
+    parcels: [{ weight: { value: poids, unit: 'kg' } }],
+    calculate_quotes: true,
+  });
+  if (!r.ok) return { status: 502, body: { error: messageErreur(r) } };
+  const options = listerOptions(r);
   return { status: 200, body: { poids, options } };
 }
 
@@ -211,13 +189,6 @@ async function actionEtiquette(body, auteur) {
   return { status: 200, body: { ok: true, suivi, suiviUrl, transporteur, colis, pdf } };
 }
 
-async function telechargerEtiquette(parcelId, lien) {
-  const url = lien || `${API}/parcels/${encodeURIComponent(parcelId)}/documents/label`;
-  const res = await fetch(url, { headers: { Authorization: cles(), Accept: 'application/pdf' } });
-  if (!res.ok) return '';
-  return Buffer.from(await res.arrayBuffer()).toString('base64');
-}
-
 async function actionPdf(body) {
   const id = lireRef(body.ref);
   if (!id) return { status: 400, body: { error: 'Dossier requis' } };
@@ -227,6 +198,124 @@ async function actionPdf(body) {
   const pdf = await telechargerEtiquette(c.parcelId);
   if (!pdf) return { status: 502, body: { error: 'Étiquette indisponible chez Sendcloud' } };
   return { status: 200, body: { pdf } };
+}
+
+// ── E-mail de l'étape au client (commande de la boutique) ──
+async function actionNotifier(body) {
+  const id = lireRef(body.ref);
+  if (!id) return { status: 400, body: { error: 'Dossier requis' } };
+  const etape = body.etape ? String(body.etape).slice(0, 30) : undefined;
+  const r = await MB.notifierEtape(admin.firestore(), id, { force: body.force === true, etape });
+  return { status: 200, body: r };
+}
+
+// ── Retours / garantie (reparation.sav) ──
+async function chargerSav(body) {
+  const id = lireRef(body.ref);
+  if (!id) return { err: { status: 400, body: { error: 'Dossier requis' } } };
+  const ref = admin.firestore().collection('leads').doc(id);
+  const snap = await ref.get();
+  if (!snap.exists || snap.data().source !== 'boutique') return { err: { status: 404, body: { error: 'Commande introuvable' } } };
+  const lead = snap.data();
+  const sav = lead.reparation && lead.reparation.sav;
+  if (!sav) return { err: { status: 400, body: { error: 'Aucune demande de retour sur cette commande' } } };
+  return { id, ref, lead, sav };
+}
+
+function histo(statut, auteur, note) {
+  return admin.firestore.FieldValue.arrayUnion({ statut, at: new Date().toISOString(), par: auteur || '', note: note || '' });
+}
+
+// Options d'expédition valables pour un retour (fonctionnalité « returns »).
+async function actionOptionsRetour(body) {
+  const poids = poidsValide(body.poids) || 1;
+  const r = await sendcloud('POST', '/shipping-options', {
+    from_country_code: 'FR', to_country_code: 'FR',
+    functionalities: { returns: true },
+    parcels: [{ weight: { value: poids, unit: 'kg' } }],
+    calculate_quotes: true,
+  });
+  if (!r.ok) return { status: 502, body: { error: messageErreur(r) } };
+  return { status: 200, body: { poids, options: listerOptions(r) } };
+}
+
+// Accepte le retour : étiquette retour Sendcloud (du client vers l'atelier), envoyée au client.
+async function actionEtiquetteRetour(body, auteur) {
+  const c = await chargerSav(body);
+  if (c.err) return c.err;
+  const { ref, lead, sav } = c;
+  const code = String(body.code || '').trim().slice(0, 200);
+  const poids = poidsValide(body.poids);
+  if (!code || !poids) return { status: 400, body: { error: 'Option d\'expédition et poids requis' } };
+  if (sav.colis && sav.colis.returnId) return { status: 409, body: { error: 'Une étiquette retour existe déjà (suivi ' + (sav.colis.suivi || '—') + ') : retéléchargez-la.' } };
+  if (['refusee', 'close'].indexOf(sav.statut) >= 0) return { status: 409, body: { error: 'Ce retour est ' + (sav.statut === 'close' ? 'clos' : 'refusé') } };
+  const from = destinataire(lead);
+  if (!from) return { status: 400, body: { error: 'Adresse du client incomplète sur la commande' } };
+  const dossier = lead.dossier || c.id;
+  const shipWith = { type: 'shipping_option_code', properties: { shipping_option_code: code } };
+  if (body.contrat) shipWith.properties.contract_id = parseInt(body.contrat, 10);
+  const retour = {
+    from_address: from,
+    to_address: await SC.adresseAtelier(),
+    ship_with: shipWith,
+    weight: { value: poids, unit: 'kg' },
+    order_number: (String(dossier) + '-R').slice(0, 35),
+    external_reference: (String(dossier) + '-R').slice(0, 50),
+    send_tracking_emails: false,
+  };
+  const res = await sendcloud('POST', '/returns/announce-synchronously', retour);
+  const d = res.json || {};
+  if (!res.ok || !d.return_id) return { status: 502, body: { error: messageErreur(res) } };
+  // Détail : n° et lien de suivi, transporteur, lien de l'étiquette.
+  const det = await sendcloud('GET', '/returns/' + encodeURIComponent(d.return_id));
+  const x = (det.json && (det.json.data || det.json)) || {};
+  const lienLabel = (x.label && (x.label.label_printer || (x.label.normal_printer || [])[0])) || '';
+  const colis = {
+    returnId: d.return_id, parcelId: d.parcel_id || null, option: code,
+    transporteur: (x.carrier && (x.carrier.name || x.carrier.code)) || (typeof x.carrier === 'string' ? x.carrier : '') || '',
+    suivi: x.tracking_number || '', suiviUrl: x.tracking_url || '',
+    statut: 'Étiquette retour créée', statutLe: new Date().toISOString(), creeLe: new Date().toISOString(), poids, par: auteur || '',
+  };
+  const note = String(body.note || '').trim().slice(0, 600);
+  await ref.update({
+    'reparation.sav.statut': 'acceptee', 'reparation.sav.colis': colis, 'reparation.sav.note': note,
+    'reparation.sav.historique': histo('acceptee', auteur, note),
+  });
+  let pdf = d.parcel_id ? await telechargerEtiquette(d.parcel_id, lienLabel) : '';
+  if (!pdf && lienLabel) pdf = await telechargerEtiquette(null, lienLabel);
+  let mailOk = false;
+  try { mailOk = await MB.mailSav({ ...lead, reparation: { ...lead.reparation, sav: { ...sav, statut: 'acceptee', colis } } }, 'acceptee', { pdf, suivi: colis.suivi, note }); }
+  catch (e) { console.warn('livraison : mail retour —', e.message); }
+  if (mailOk && pdf) await ref.update({ 'reparation.sav.mailEtiquetteLe': new Date().toISOString() });
+  return { status: 200, body: { ok: true, colis, pdf, mail: mailOk && !!pdf } };
+}
+
+async function actionPdfRetour(body) {
+  const c = await chargerSav(body);
+  if (c.err) return c.err;
+  const colis = c.sav.colis || {};
+  if (!colis.parcelId) return { status: 404, body: { error: 'Pas d\'étiquette retour sur cette commande' } };
+  const pdf = await telechargerEtiquette(colis.parcelId);
+  if (!pdf) return { status: 502, body: { error: 'Étiquette indisponible chez Sendcloud' } };
+  return { status: 200, body: { pdf } };
+}
+
+// Changement de statut du retour sans étiquette : accepté (dépôt à l'atelier), refusé, reçu, clos.
+async function actionSav(body, auteur) {
+  const c = await chargerSav(body);
+  if (c.err) return c.err;
+  const statut = String(body.statut || '');
+  if (['acceptee', 'refusee', 'recu', 'close'].indexOf(statut) < 0) return { status: 400, body: { error: 'Statut de retour inconnu' } };
+  const note = String(body.note || '').trim().slice(0, 600);
+  const maj = { 'reparation.sav.statut': statut, 'reparation.sav.note': note, 'reparation.sav.historique': histo(statut, auteur, note) };
+  if (statut === 'close' && body.resolution) maj['reparation.sav.resolution'] = String(body.resolution).slice(0, 40);
+  await c.ref.update(maj);
+  let mailOk = false;
+  if (body.mail !== false) {
+    try { mailOk = await MB.mailSav({ ...c.lead, reparation: { ...c.lead.reparation, sav: { ...c.sav, statut } } }, statut === 'acceptee' ? 'acceptee' : statut, { note }); }
+    catch (e) { console.warn('livraison : mail retour —', e.message); }
+  }
+  return { status: 200, body: { ok: true, statut, mail: mailOk } };
 }
 
 // ── Webhook : statut du colis ──
@@ -243,11 +332,26 @@ async function webhook(event) {
   initFirebase();
   const p = ev.parcel;
   const db = admin.firestore();
+  const quand = ev.timestamp ? new Date(ev.timestamp > 1e12 ? ev.timestamp : ev.timestamp * 1000).toISOString() : new Date().toISOString();
+  // Colis retour (étiquette retour d'une commande de la boutique) : n° de commande « BTQ-…-R ».
+  const numero = String(p.order_number || '');
+  let retour = p.id ? (await db.collection('leads').where('reparation.sav.colis.parcelId', '==', p.id).limit(1).get()).docs[0] : null;
+  if (!retour && /-R$/.test(numero)) retour = (await db.collection('leads').where('dossier', '==', numero.slice(0, -2)).limit(1).get()).docs[0];
+  if (retour) {
+    const majR = {
+      'reparation.sav.colis.statut': String((p.status && p.status.message) || '').slice(0, 120),
+      'reparation.sav.colis.statutId': (p.status && p.status.id) || null,
+      'reparation.sav.colis.statutLe': quand,
+    };
+    if (p.tracking_number) majR['reparation.sav.colis.suivi'] = String(p.tracking_number).slice(0, 60);
+    if (p.tracking_url) majR['reparation.sav.colis.suiviUrl'] = String(p.tracking_url).slice(0, 500);
+    await retour.ref.update(majR);
+    return json(200, { recu: true, retour: true });
+  }
   let snap = null;
   if (p.id) snap = (await db.collection('leads').where('reparation.colis.parcelId', '==', p.id).limit(1).get()).docs[0];
-  if (!snap && p.order_number) snap = (await db.collection('leads').where('dossier', '==', String(p.order_number)).limit(1).get()).docs[0];
+  if (!snap && numero) snap = (await db.collection('leads').where('dossier', '==', numero).limit(1).get()).docs[0];
   if (!snap) return json(200, { recu: true, dossier: null });
-  const quand = ev.timestamp ? new Date(ev.timestamp > 1e12 ? ev.timestamp : ev.timestamp * 1000).toISOString() : new Date().toISOString();
   const maj = {
     'reparation.colis.statut': String((p.status && p.status.message) || '').slice(0, 120),
     'reparation.colis.statutId': (p.status && p.status.id) || null,
@@ -288,6 +392,11 @@ exports.handler = async (event) => {
     if (body.action === 'options') out = await actionOptions(body);
     else if (body.action === 'etiquette') out = await actionEtiquette(body, user.email || user.uid);
     else if (body.action === 'pdf') out = await actionPdf(body);
+    else if (body.action === 'notifier') out = await actionNotifier(body);
+    else if (body.action === 'optionsRetour') out = await actionOptionsRetour(body);
+    else if (body.action === 'etiquetteRetour') out = await actionEtiquetteRetour(body, user.email || user.uid);
+    else if (body.action === 'pdfRetour') out = await actionPdfRetour(body);
+    else if (body.action === 'sav') out = await actionSav(body, user.email || user.uid);
     else out = { status: 400, body: { error: 'Action inconnue' } };
     return { statusCode: out.status, headers: cors, body: JSON.stringify(out.body) };
   } catch (e) {

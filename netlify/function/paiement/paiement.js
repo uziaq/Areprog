@@ -21,6 +21,7 @@ const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const P = require('../_lib/paiement');
 const BQ = require('../_lib/boutique');
+const MB = require('../_lib/mails-boutique');
 
 const SITE = P.SITE;
 const MODE = 'Carte bancaire (en ligne)';
@@ -170,6 +171,9 @@ async function enregistrer(s) {
     return { d, p, reste: P.resteDu(apres) };
   });
   if (res) await notifier(res).catch((e) => console.warn('paiement : notification —', e.message));
+  // Facture d'une commande de la boutique (le clonage) entièrement réglée : e-mail au client.
+  const lien = res && /^leads:([A-Za-z0-9_-]{1,64})$/.exec(String(res.d.demandeRef || ''));
+  if (lien && res.reste <= 0) await MB.notifierFacturePayee(db, lien[1], res.d).catch((e) => console.warn('paiement : mail boutique —', e.message));
   return res;
 }
 
