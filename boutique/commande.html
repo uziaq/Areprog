@@ -30,8 +30,8 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
-  <link rel="stylesheet" href="/reparation.css?v=20261215145"/>
-  <link rel="stylesheet" href="/boutique.css?v=202612141"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261215146"/>
+  <link rel="stylesheet" href="/boutique.css?v=202612152"/>
 </head>
 <body data-page="boutique" data-universe="reparation">
   <div id="nav-container"></div>
@@ -113,20 +113,26 @@
             <table class="bt-t-lignes" id="t-lignes"></table>
             <div class="rd-t-prix" id="t-maintenant"></div>
             <div class="rd-t-note" id="t-plustard"></div>
+            <p class="rd-t-note" id="t-pro">Garage ? <a href="/reparation/pro">Compte pro</a> : −10 % sur le HT.</p>
             <div class="rd-t-compte" id="t-compte"></div>
+            <fieldset class="bt-paiement" id="t-paiement" hidden>
+              <legend>Règlement</legend>
+              <label><input type="radio" name="paiement" value="carte" checked/><span>Carte bancaire, maintenant</span></label>
+              <label><input type="radio" name="paiement" value="30j"/><span>À 30 jours, sur facture <small id="t-encours"></small></span></label>
+            </fieldset>
             <label class="rd-check rd-cond"><input type="checkbox" id="f-cgv"/><span>J'accepte les <a href="/conditions-generales-de-vente" target="_blank" rel="noopener">conditions générales de vente</a> et je confirme avoir vérifié la famille de mon calculateur.</span></label>
             <input type="text" id="f-website" class="rd-leurre" tabindex="-1" autocomplete="off" aria-hidden="true"/>
             <button type="button" class="btn btn-primary rd-go" id="b-payer">Payer par carte</button>
             <p class="rc-err" id="t-err" role="alert"></p>
-            <p class="rd-t-note">Paiement sécurisé par Stripe. Vous êtes redirigé vers sa page de paiement.</p>
+            <p class="rd-t-note" id="t-secu">Paiement sécurisé par Stripe. Vous êtes redirigé vers sa page de paiement.</p>
           </div>
         </aside>
       </div>
     </div>
   </div>
-  <script src="/boutique-data.js?v=202612141"></script>
+  <script src="/boutique-data.js?v=202612152"></script>
   <script src="/reparation-compte.js?v=20261209"></script>
-  <script src="/boutique-commande.js?v=202612141"></script>
+  <script src="/boutique-commande.js?v=202612152"></script>
   <div id="footer-container"></div>
   <script src="/nav.js?v=20261213"></script>
   <script src="/whatsapp-widget.js?v=20261207"></script>

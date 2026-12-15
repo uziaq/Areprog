@@ -88,8 +88,11 @@ async function soldeDossier(db, leadId) {
 // Réparation réparée : au moins une facture, entièrement réglée. Retour sans
 // réparation ou commande de la boutique : les factures émises doivent être réglées.
 async function blocageRetour(db, leadId, lead) {
-  const s = await soldeDossier(db, leadId);
   const r = lead.reparation || {};
+  // Pros facturés en fin de mois (réparation) ou payés à 30 jours (boutique) : le
+  // retour part sans attendre le règlement.
+  if (r.factureMensuelle || (r.boutique && r.boutique.paiementMode === '30j')) return null;
+  const s = await soldeDossier(db, leadId);
   if (s.reste > 0) return { message: `Solde non réglé : ${eur(s.reste)} restent dus sur ${s.factures.length > 1 ? 'les factures' : 'la facture'} du dossier.`, reste: s.reste };
   if (s.aucune && lead.source === 'reparation' && r.etape !== 'non_reparee' && r.etape !== 'annulee') {
     return { message: 'Aucune facture sur ce dossier : créez-la et faites-la régler avant l\'étiquette retour.', reste: 0, aucune: true };
@@ -229,7 +232,9 @@ async function contenuMail(db, leadId, lead, etape) {
       for (const f of s.factures) if (P.resteDu(f) > 0) liens.push({ f, url: await P.assurerLien(db, f) });
     }
     corps = '<p>Bonne nouvelle : <strong>votre boîtier est réparé</strong> et a passé les essais sur banc.</p>'
-      + (s.reste > 0
+      + (r.factureMensuelle
+        ? `<p>La réparation est reportée sur votre <strong>facture groupée de fin de mois</strong>. ${r.envoi === 'atelier' ? 'Nous vous appelons pour le retrait à l\'atelier.' : 'Le boîtier repart très vite en envoi suivi.'}</p>`
+        : s.reste > 0
         ? `<p>Reste à régler : <strong>${escape(eur(s.reste))}</strong>. ${r.envoi === 'atelier' ? 'Vous pouvez régler en ligne ou à l\'atelier, au retrait.' : 'Le boîtier repart en envoi suivi <strong>dès le règlement</strong> : l\'étiquette retour est créée automatiquement au paiement.'}</p>`
           + liens.map((x) => `<p>${bouton(x.url, `Payer ${escape(eur(P.resteDu(x.f)))} par carte`, '#0b7a52')} <span style="color:#666;font-size:12.5px">facture ${escape(x.f.num || '')}</span></p>`).join('')
         : s.aucune ? '<p>La facture vous parvient très vite ; le boîtier repart dès son règlement.</p>'
