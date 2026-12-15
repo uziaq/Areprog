@@ -45,10 +45,10 @@ const REP = require('../../../reparation-data.js');
 const BQ = require('../_lib/boutique');
 const MB = require('../_lib/mails-boutique');
 const SC = require('../_lib/sendcloud');
+const MA = require('../_lib/mails-auto');
 const BTQ = BQ.BTQ;
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
-const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
 const SITE = 'https://areprog.fr';
 
@@ -99,16 +99,10 @@ async function chargerTemplate() {
   }
 }
 
-async function envoyerMail({ to, subject, html, attachments, replyTo }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) { console.warn('reparation : RESEND_API_KEY absente, e-mail ignoré'); return false; }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || NOTIF_TO_EMAIL, subject, html, attachments }),
-  });
-  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
-  return true;
+// Tous les mails de cette fonction sont automatiques : interrupteur + journal
+// dans la gestion (onglet Mails auto, cf. _lib/mails-auto.js).
+async function envoyerMail({ type, to, subject, html, attachments, replyTo, ref }) {
+  return (await MA.envoyer(type, { to, subject, html, attachments, replyTo: replyTo || NOTIF_TO_EMAIL, ref })).envoye;
 }
 
 // ── E-mails ─────────────────────────────────────────────────────────────
@@ -247,7 +241,7 @@ async function inscription(body, event) {
     throw e;
   }
 
-  try { await envoyerMail({ to: email, subject: 'Votre espace client AREPROG est ouvert', html: mailBienvenue(compte) }); } catch (e) { console.error('reparation : mail de bienvenue échoué —', e.message); }
+  try { await envoyerMail({ type: 'compte-bienvenue', ref: email, to: email, subject: 'Votre espace client AREPROG est ouvert', html: mailBienvenue(compte) }); } catch (e) { console.error('reparation : mail de bienvenue échoué —', e.message); }
   if (type === 'pro') {
     // Ouvert sans attendre ; l'atelier est simplement prévenu (fiche dans les Demandes de gestion).
     try {
@@ -260,7 +254,7 @@ async function inscription(body, event) {
         page: texte(body.page, 200), userAgent: texte(event.headers['user-agent'], 200),
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
-      await envoyerMail({ to: NOTIF_TO_EMAIL, replyTo: email, subject: `Nouveau compte pro — ${co.societe}`,
+      await envoyerMail({ type: 'compte-pro-atelier', ref: co.societe, to: NOTIF_TO_EMAIL, replyTo: email, subject: `Nouveau compte pro — ${co.societe}`,
         html: '<div style="font-family:Arial,sans-serif;font-size:14px"><p>Compte professionnel ouvert automatiquement :</p>' + tableau([
           ['Société', co.societe], ['SIRET', siret], ['TVA', co.tva], ['Contact', `${co.prenom} ${co.nom}`], ['Téléphone', co.tel], ['E-mail', email],
           ['Adresse', `${co.adresse}, ${co.cp} ${co.ville}`],
@@ -293,7 +287,7 @@ async function oubli(body) {
   const c = snap.data();
   const lien = `${SITE}/reparation/compte?reinit=${encodeURIComponent(C.jetonReset(id, c.mdp))}`;
   try {
-    await envoyerMail({ to: email, subject: 'Nouveau mot de passe — espace client AREPROG',
+    await envoyerMail({ type: 'compte-reinit', ref: email, to: email, subject: 'Nouveau mot de passe — espace client AREPROG',
       html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
         + `<p>Bonjour ${escape(c.prenom)},</p><p>Pour choisir un nouveau mot de passe, suivez ce lien (valable 1 heure, une seule fois) :</p>`
         + `<p><a href="${lien}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Choisir un nouveau mot de passe</a></p>`
@@ -488,7 +482,7 @@ async function demande(s, body, event) {
   }
   const ct = r.contact;
   if (!texte(v.marque, 60) || !texte(v.modele, 80)) return { status: 400, body: { error: 'Marque et modèle du véhicule requis' } };
-  if (!b && !r.ref) return { status: 400, body: { error: 'Indiquez la référence ou le nom du boîtier' } };
+  if (!r.ref) return { status: 400, body: { error: 'Indiquez la référence lue sur l\'étiquette du boîtier' } };
   if (body.cgv !== true) return { status: 400, body: { error: 'Merci d\'accepter les conditions de prise en charge' } };
 
   const dossier = numeroDossier();
@@ -529,11 +523,11 @@ async function demande(s, body, event) {
 
   let clientNotified = false;
   try {
-    clientNotified = await envoyerMail({ to: ct.email, subject: `Votre demande de prise en charge ${dossier}`, html: mailClient(lead), attachments: pj });
+    clientNotified = await envoyerMail({ type: 'reparation-client', ref: dossier, to: ct.email, subject: `Votre demande de prise en charge ${dossier}`, html: mailClient(lead), attachments: pj });
   } catch (e) { console.error('reparation : mail client échoué —', e.message); }
   lead.clientNotified = clientNotified;
   try {
-    await envoyerMail({ to: NOTIF_TO_EMAIL, replyTo: ct.email, subject: `Réparation ${dossier} — ${r.boitierNom} — ${lead.name}`, html: mailAtelier(lead), attachments: pj });
+    await envoyerMail({ type: 'reparation-atelier', ref: dossier, to: NOTIF_TO_EMAIL, replyTo: ct.email, subject: `Réparation ${dossier} — ${r.boitierNom} — ${lead.name}`, html: mailAtelier(lead), attachments: pj });
   } catch (e) { console.error('reparation : notification atelier échouée —', e.message); }
   try { await ref.update({ clientNotified }); } catch (e) { console.warn('reparation : clientNotified non enregistré —', e.message); }
 

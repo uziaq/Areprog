@@ -66,3 +66,8 @@
 .bt-note { margin-top: .9rem; font-size: .9rem; line-height: 1.6; color: var(--text2); border-left: 3px solid var(--blue); padding: .2rem 0 .2rem .8rem; }
 .bt-aide { display: block; margin-top: .35rem; font-size: .82rem; line-height: 1.5; color: var(--muted); }
 #f-options { grid-template-columns: 1fr; }
+
+/* Recherche par n° de pièce : numéro trouvé sur la carte */
+.bt-card-ref { align-self: flex-start; font-family: var(--font-display); font-size: .78rem; font-weight: 700; letter-spacing: .03em; color: var(--green); background: rgba(11,122,82,.09); border: 1px solid rgba(11,122,82,.3); border-radius: 4px; padding: .1rem .45rem; }
+.bt-card-ref[hidden] { display: none; }
+.bt-refs td code { margin-bottom: .35rem; }

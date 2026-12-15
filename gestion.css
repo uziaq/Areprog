@@ -1625,6 +1625,63 @@ body.qs-open{overflow:hidden}
   .btq-stock-liste{grid-template-columns:1fr}
 }
 
+/* ── Onglet « Mails auto » (gestion.js : loadMailsAuto / renderMailsAuto) ── */
+.ma-intro{font-size:13px;color:var(--muted);margin:0 0 12px;max-width:860px;line-height:1.5}
+.ma-status{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.ma-live{font-size:12px;font-weight:600;color:var(--muted)}
+.ma-live.on{color:var(--green)}
+.ma-live.on::first-letter{animation:ma-pulse 1.6s ease-in-out infinite}
+@keyframes ma-pulse{50%{opacity:.25}}
+.ma-groupe{margin:0 0 14px}
+.ma-groupe-titre{font-family:var(--fh);font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 6px}
+.ma-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.ma-carte{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:7px}
+.ma-carte.off{background:var(--bg3);border-style:dashed}
+.ma-carte.off .ma-titre,.ma-carte.off .ma-quand{opacity:.6}
+.ma-carte-tete{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ma-titre{font-weight:700;font-size:14px;margin:0 0 4px}
+.ma-dest{display:inline-block;font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;margin-right:4px;background:var(--bg3);color:var(--text2)}
+.ma-dest.cl{background:rgba(13,91,175,.12);color:var(--blue)}
+.ma-dest.ess{background:rgba(138,82,0,.12);color:var(--amber)}
+.ma-quand{font-size:12.5px;color:var(--text2);line-height:1.45}
+.ma-chiffres{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted)}
+.ma-chiffres b{font-family:var(--fm);color:var(--text);font-size:13px}
+.ma-chiffres .ko b,.ma-l-to .ko{color:var(--red)}
+.ma-chiffres .off b{color:var(--amber)}
+.ma-dernier{font-size:12px;color:var(--muted)}
+.ma-lien{background:none;border:0;padding:0;color:var(--blue);font-size:12px;text-decoration:underline;cursor:pointer}
+.ma-switch{position:relative;flex-shrink:0;width:42px;height:24px;cursor:pointer}
+.ma-switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.ma-switch span{position:absolute;inset:0;border-radius:12px;background:var(--line-strong);transition:background .15s}
+.ma-switch span::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.ma-switch input:checked+span{background:var(--green)}
+.ma-switch input:checked+span::after{transform:translateX(18px)}
+.ma-switch input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.ma-switch input:disabled+span{opacity:.5}
+.ma-filtres{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.ma-filtres select{max-width:340px}
+.ma-filtres select,.ma-filtres input{padding:8px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:7px;color:var(--text);font-size:13px}
+.ma-filtres input{flex:1;min-width:200px}
+.ma-ligne{display:flex;gap:12px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line)}
+.ma-ligne:last-child{border-bottom:0}
+.ma-ligne:hover{background:var(--bg3)}
+.ma-ligne.neuf{animation:ma-neuf 4s ease-out}
+@keyframes ma-neuf{from{background:rgba(11,122,82,.18)}to{background:transparent}}
+.ma-l-date{font-family:var(--fm);font-size:11.5px;color:var(--muted);width:118px;flex-shrink:0;padding-top:2px}
+.ma-l-corps{flex:1;min-width:0}
+.ma-l-type{font-size:11.5px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.02em}
+.ma-l-type span{font-family:var(--fm);font-weight:500;text-transform:none}
+.ma-l-sujet{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ma-l-to{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ma-badge{flex-shrink:0;font-size:11px;font-weight:600;border-radius:10px;padding:2px 9px;color:#fff;background:var(--muted)}
+.ma-badge.ma-ok{background:var(--green)}
+.ma-badge.ma-ko{background:var(--red)}
+.ma-badge.ma-off{background:var(--amber)}
+@media (max-width:768px){
+  .ma-l-date{width:auto}
+  .ma-ligne{flex-wrap:wrap}
+  .ma-l-corps{flex-basis:100%;order:3}
+}
 /* Boutique : e-mails automatiques et retours / garantie */
 .btq-mails{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:8px 10px;border:1px dashed var(--line);border-radius:6px;font-size:12.5px;color:var(--muted)}
 .btq-sav{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:6px;background:var(--bg2)}

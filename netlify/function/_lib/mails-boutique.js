@@ -18,9 +18,9 @@
 
 const P = require('./paiement');
 const BTQ = require('../../../boutique-data.js');
+const MA = require('./mails-auto');
 
 const SITE = P.SITE;
-const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 const ATELIER = 'contact@areprog.fr';
 const TEL = '06 67 92 46 30';
 
@@ -66,17 +66,12 @@ function savPossible(lead, maintenant) {
   return { ok: true, motifs, jusquau: fin.toISOString() };
 }
 
-async function mail({ to, subject, html, attachments, replyTo }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) { console.warn('boutique : RESEND_API_KEY absente, e-mail ignoré'); return false; }
+// Envoi par le catalogue des mails automatiques (interrupteur, journal, archive).
+// → true si parti, false si désactivé ou sans destinataire/clé.
+async function mail(type, { to, subject, html, attachments, replyTo, ref }) {
   if (!to) return false;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || ATELIER, subject, html, attachments }),
-  });
-  if (!r.ok) throw new Error('Resend ' + r.status + ' : ' + (await r.text()).slice(0, 200));
-  return true;
+  const r = await MA.envoyer(type, { to, subject, html, attachments, replyTo: replyTo || ATELIER, ref });
+  return r.envoye ? true : (r.desactive ? 'desactive' : false);
 }
 
 function lienCommande(lead) {
@@ -121,6 +116,7 @@ async function contenuEtape(db, leadId, lead, etape) {
 
   if (etape === 'recue' && clonage) {
     return {
+      type: 'commande-recue',
       sujet: `Calculateur d'origine reçu — commande ${lead.dossier}`,
       html: cadre(lead, `<p>Nous avons bien reçu votre calculateur d'origine à l'atelier. Nous lisons ses données et les écrivons sur le calculateur d'occasion de votre commande (${article}).</p>`
         + `<p>${escape(BTQ.CONFIG.DELAI_CLONAGE)}. Nous vous écrivons dès que le clone est prêt.</p>`),
@@ -129,6 +125,7 @@ async function contenuEtape(db, leadId, lead, etape) {
 
   if (etape === 'preparation' && retrait) {
     return {
+      type: 'commande-retrait',
       sujet: `Votre calculateur est prêt à retirer — commande ${lead.dossier}`,
       html: cadre(lead, `<p>Votre commande (${article}) est contrôlée et prête. Vous pouvez venir la retirer à l'atelier de Biarritz : appelez-nous au ${TEL} pour convenir d'un créneau.</p>`
         + '<p>Pensez à vous munir du n° de commande ci-dessous.</p>'),
@@ -144,6 +141,7 @@ async function contenuEtape(db, leadId, lead, etape) {
       + `<p>${retrait ? 'Dès le règlement, vous pourrez retirer vos deux calculateurs à l\'atelier.' : 'Dès le règlement, nous vous renvoyons vos deux calculateurs en envoi suivi, et vous recevez le n° de suivi par e-mail.'}</p>`
       + (lien ? '' : `<p>Règlement par virement, par téléphone au ${TEL} ou à l'atelier.</p>`);
     return {
+      type: 'commande-prete',
       sujet: `Clone prêt : ${eur(reste)} à régler — commande ${lead.dossier}`,
       html: cadre(lead, corps, lien ? { href: lien, texte: `Payer ${eur(reste)} par carte` } : undefined),
     };
@@ -161,6 +159,7 @@ async function contenuEtape(db, leadId, lead, etape) {
       + `<p>Au montage, ${clonage ? 'branchez le calculateur cloné à la place de l\'ancien : il démarre comme le vôtre, sans programmation.' : 'pensez à faire adapter le calculateur à votre véhicule (programmation, codage) si besoin.'} `
       + `En cas de souci, la demande de retour ou de garantie se fait depuis votre espace client.</p>`;
     return {
+      type: 'commande-expediee',
       sujet: `Commande ${lead.dossier} expédiée${suivi ? ' — suivi ' + suivi : ''}`,
       html: cadre(lead, corps, url ? { href: url, texte: 'Suivre mon colis' } : undefined),
     };
@@ -185,7 +184,9 @@ async function notifierEtape(db, leadId, opts) {
   if (!c.html) return { envoye: false, raison: c.raison, message: c.message };
   const to = destinataire(lead);
   if (!to) return { envoye: false, raison: 'sans-adresse' };
-  await mail({ to, subject: c.sujet, html: c.html });
+  const ok = await mail(c.type, { to, subject: c.sujet, html: c.html, ref: lead.dossier });
+  if (ok === 'desactive') return { envoye: false, raison: 'desactive', message: 'Cet e-mail est désactivé (Communication › Mails auto).' };
+  if (!ok) return { envoye: false, raison: 'non-envoye' };
   await ref.update({ ['reparation.mails.' + etape]: new Date().toISOString() });
   return { envoye: true, etape };
 }
@@ -199,7 +200,7 @@ async function notifierFacturePayee(db, leadId, facture) {
   const retrait = b.livraison === 'retrait';
   const html = cadre(lead, `<p>Nous avons bien reçu votre règlement de la facture <strong>${escape(facture.num || '')}</strong>. Merci !</p>`
     + `<p>${retrait ? `Vos calculateurs vous attendent à l'atelier de Biarritz : appelez-nous au ${TEL} pour convenir du retrait.` : 'Vos calculateurs repartent sous 24 h ouvrées. Vous recevrez le n° de suivi par e-mail dès l\'expédition.'}</p>`);
-  return mail({ to: destinataire(lead), subject: `Règlement reçu — commande ${lead.dossier}`, html });
+  return mail('commande-reglement', { to: destinataire(lead), subject: `Règlement reçu — commande ${lead.dossier}`, html, ref: lead.dossier });
 }
 
 // ── Retours / garantie ──────────────────────────────────────────────────
@@ -244,15 +245,15 @@ async function mailSav(lead, type, extra) {
     sujet = `Votre retour est traité — commande ${lead.dossier}`;
     corps = '<p>Votre retour est traité.</p>' + note + '<p>Merci pour votre confiance.</p>';
   } else return false;
-  await mail({ to, subject: sujet, html: cadre(lead, corps), attachments });
+  const ok = await mail(type === 'acceptee' && attachments ? 'retour-etiquette' : 'retour-client', { to, subject: sujet, html: cadre(lead, corps), attachments, ref: lead.dossier });
   if (type === 'demandee') {
     const ct = lead.reparation.contact || {};
     const html = `<div style="${STYLE}"><p>↩️ Demande de retour sur la commande <strong>${escape(lead.dossier)}</strong> (${escape(lead.name || '')} · ${escape(ct.tel || '')} · ${escape(ct.email || '')})</p>`
       + recapSav(lead) + (lead.reparation.profil === 'pro' ? '<p>Client professionnel : pas de droit de rétractation.</p>' : '')
       + '<p>À traiter dans la gestion, onglet Boutique, filtre « Retours » : accepter (étiquette retour Sendcloud) ou refuser.</p></div>';
-    await mail({ to: ATELIER, subject: `↩️ Retour demandé — ${lead.dossier} — ${SAV_MOTIFS[s.motif] || ''}`, html, replyTo: ct.email });
+    await mail('retour-atelier', { to: ATELIER, subject: `↩️ Retour demandé — ${lead.dossier} — ${SAV_MOTIFS[s.motif] || ''}`, html, replyTo: ct.email, ref: lead.dossier });
   }
-  return true;
+  return ok === true;
 }
 
 module.exports = { savPossible, mail, notifierEtape, notifierFacturePayee, mailSav, contenuEtape, SAV_MOTIFS, SAV_STATUTS };
