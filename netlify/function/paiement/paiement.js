@@ -33,6 +33,7 @@ const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const P = require('../_lib/paiement');
 const BQ = require('../_lib/boutique');
+const MB = require('../_lib/mails-boutique');
 const SC = require('../_lib/sendcloud');
 const SUIVI = require('../_lib/suivi');
 const MA = require('../_lib/mails-auto');
@@ -256,6 +257,9 @@ async function enregistrer(s) {
   const m = /^leads:([A-Za-z0-9_-]{1,64})$/.exec(String(res.d.demandeRef || ''));
   if (m) retour = await apresSolde(db, m[1]).catch((e) => { console.error('paiement : étiquette retour —', e.message); return { erreur: e.message }; });
   await notifier({ ...res, retour }).catch((e) => console.warn('paiement : notification —', e.message));
+  // Facture d'une commande de la boutique (le clonage) entièrement réglée : e-mail au client.
+  const lien = /^leads:([A-Za-z0-9_-]{1,64})$/.exec(String(res.d.demandeRef || ''));
+  if (lien && res.reste <= 0) await MB.notifierFacturePayee(db, lien[1], res.d).catch((e) => console.warn('paiement : mail boutique —', e.message));
   return res;
 }
 

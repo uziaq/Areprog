@@ -272,7 +272,9 @@ async function notifierEtape(db, leadId, o) {
   if (!snap.exists) return { envoye: false, raison: 'dossier introuvable' };
   const lead = snap.data();
   const r = lead.reparation;
-  if (!r || (lead.source !== 'reparation' && lead.source !== 'boutique')) return { envoye: false, raison: 'pas un dossier' };
+  // Commandes de la boutique : e-mails d'étape propres (_lib/mails-boutique.js).
+  if (lead.source === 'boutique') return require('./mails-boutique').notifierEtape(db, leadId, { etape: o.etape, force: !!o.forcer });
+  if (!r || lead.source !== 'reparation') return { envoye: false, raison: 'pas un dossier' };
   const etape = r.etape || 'enregistree';
   if (o.etape && o.etape !== etape) return { envoye: false, raison: 'étape changée depuis' };
   if (SANS_MAIL.indexOf(etape) >= 0) return { envoye: false, raison: 'pas d\'e-mail pour cette étape' };
