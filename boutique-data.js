@@ -35,6 +35,13 @@
     GARANTIE_MOIS: 3,         // garantie sur le calculateur vendu (à confirmer)
     DELAI_VIERGE: 'Expédition sous 48 h ouvrées après paiement',
     DELAI_CLONAGE: 'Clonage sous 24 à 48 h ouvrées après réception de votre calculateur d\'origine',
+    // Offre pro / garages (compte pro = SIRET vérifié, cf. /reparation/pro).
+    REMISE_PRO: 10,           // % sur le HT du calculateur pour les comptes pro (à confirmer par Arthur)
+    REMISE_PRO_CLONAGE: 0,    // % sur le HT du clonage pour les comptes pro (0 = prix fixe)
+    // Paiement à 30 jours : réservé aux comptes pro activés à la main dans la
+    // gestion (config/boutique.comptes30j), dans la limite de leur plafond d'encours.
+    ECHEANCE_JOURS: 30,       // facture payable à 30 jours date de facture
+    PLAFOND_ENCOURS_HT: 1500, // plafond d'encours par défaut (factures 30 j non réglées), HT
   };
 
   var OPTIONS = {
@@ -189,13 +196,32 @@
     return null;
   }
   function nom(p) { return 'Calculateur ' + p.marque + ' ' + p.famille; }
+  // Prix pro d'un montant TTC public : remise en % sur le HT, TTC recalculé.
+  function remisePro(ttc, pct) {
+    var h = arrondi(arrondi(ttc / (1 + CONFIG.TVA)) * (100 - pct) / 100);
+    return { ht: h, ttc: arrondi(h * (1 + CONFIG.TVA)) };
+  }
   // Montants d'une commande : `maintenant` est payé à la commande, `plusTard`
   // (clonage) juste avant le renvoi. livraison : 'envoi' | 'retrait'.
-  function prix(p, option, livraison) {
+  // profil 'pro' : tarif revendeur (REMISE_PRO sur le HT). Les montants HT
+  // (`calculateurHT`, `clonageHT`) servent aux lignes de facture.
+  function prix(p, option, livraison, profil) {
+    var pro = profil === 'pro';
     var calc = option === 'vierge' ? p.prixVierge : p.prixEtat;
+    var c = pro ? remisePro(calc, CONFIG.REMISE_PRO) : { ht: ht(calc), ttc: calc };
     var port = livraison === 'retrait' ? 0 : CONFIG.LIVRAISON_TTC;
-    var plusTard = option === 'clonage' ? CONFIG.CLONAGE_TTC : 0;
-    return { calculateur: calc, livraison: port, maintenant: arrondi(calc + port), plusTard: plusTard, total: arrondi(calc + port + plusTard) };
+    var cl = option !== 'clonage' ? { ht: 0, ttc: 0 } : pro ? remisePro(CONFIG.CLONAGE_TTC, CONFIG.REMISE_PRO_CLONAGE) : { ht: ht(CONFIG.CLONAGE_TTC), ttc: CONFIG.CLONAGE_TTC };
+    return {
+      calculateur: c.ttc, calculateurHT: c.ht, livraison: port, maintenant: arrondi(c.ttc + port),
+      plusTard: cl.ttc, clonageHT: cl.ht, total: arrondi(c.ttc + port + cl.ttc),
+      pro: pro, remise: pro ? CONFIG.REMISE_PRO : 0, public: calc,
+    };
+  }
+  // Échéance (AAAA-MM-JJ) d'une facture à 30 jours émise le `date` (AAAA-MM-JJ).
+  function echeance(date) {
+    var d = new Date(date + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + CONFIG.ECHEANCE_JOURS);
+    return d.toISOString().slice(0, 10);
   }
   // Constructeurs (filtres du hub). Chaque produit liste les siens dans `groupes`.
   var GROUPES = [
@@ -212,7 +238,7 @@
   function groupes(p) { return p.groupes || []; }
   function ht(ttc) { return arrondi(ttc / (1 + CONFIG.TVA)); }
 
-  var API = { CONFIG: CONFIG, OPTIONS: OPTIONS, PRODUITS: PRODUITS, GROUPES: GROUPES, groupes: groupes, trouver: trouver, nom: nom, prix: prix, ht: ht };
+  var API = { CONFIG: CONFIG, OPTIONS: OPTIONS, PRODUITS: PRODUITS, GROUPES: GROUPES, groupes: groupes, trouver: trouver, nom: nom, prix: prix, ht: ht, remisePro: remisePro, echeance: echeance };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.BOUTIQUE = API;
 })(typeof window !== 'undefined' ? window : this);

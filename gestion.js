@@ -7241,7 +7241,8 @@ function normaliserDemande(id, d, collection) {
     dossier: d.dossier || '',
     clientNotified: d.clientNotified,
     reparation: d.reparation || null,
-    pro: d.pro || null
+    pro: d.pro || null,
+    compteId: d.compteId || ''
   };
 }
 
@@ -7586,7 +7587,7 @@ function ligneReparation(d) {
   var veh = [d.marque, d.modele, d.annee ? '(' + d.annee + ')' : ''].filter(Boolean).join(' ');
   var btq = estBoutique(d) ? btqInfo(d) : null;
   var prix = btq && btq.prix
-    ? fmt(btq.prix.maintenant) + ' TTC' + (btq.prix.plusTard ? ' + clonage ' + fmt(btq.prix.plusTard) : '')
+    ? fmt(btq.prix.maintenant) + ' TTC' + (btq.prix.plusTard ? ' + clonage ' + fmt(btq.prix.plusTard) : '') + (btq.paiementMode === '30j' ? ' · 🏢 30 j' : btq.prix.pro ? ' · tarif pro' : '')
     : r.tarif
     ? (r.tarif.aPartirDe ? 'dès ' : '') + (r.profil === 'pro' ? fmt(r.tarif.ht) + ' HT' : fmt(r.tarif.ttc) + ' TTC')
     : 'à tarifer';
@@ -7610,9 +7611,12 @@ function ligneReparation(d) {
         + (btq
           ? '<div class="rep-h">Commande</div>'
             + repInfo('Article', r.boitierNom) + repInfo('Réf. d\'origine du client', r.ref) + repInfo('Véhicule', veh) + repInfo('Moteur', d.moteur) + repInfo('VIN', r.vin)
-            + repInfo('Payé', btq.paiement ? fmt(btq.paiement.montant) + ' TTC le ' + new Date(btq.payeLe).toLocaleDateString('fr-FR') + ' (Stripe ' + btq.paiement.ref + ')' : 'non, paiement non finalisé')
-            + repInfo('Facture', btq.factureId ? ((loadDocs().filter(function(x){ return String(x.id) === String(btq.factureId); })[0] || {}).num || 'créée') : (btq.paiement ? '⚠️ non créée automatiquement : à faire à la main' : ''))
-            + repInfo('Clonage', btq.option === 'clonage' ? fmt(btq.prix.plusTard) + ' TTC à facturer avant le renvoi (→ Devis clonage, puis facture)' : '')
+            + (btq.paiementMode === '30j'
+              ? repInfo('Règlement', btqReglement30j(btq))
+              : repInfo('Payé', btq.paiement ? fmt(btq.paiement.montant) + ' TTC le ' + new Date(btq.payeLe).toLocaleDateString('fr-FR') + ' (Stripe ' + btq.paiement.ref + ')' : 'non, paiement non finalisé'))
+            + repInfo('Tarif', btq.prix && btq.prix.pro ? 'pro −' + btq.prix.remise + ' % sur le HT (prix public ' + fmt(btq.prix.public) + ' TTC)' : '')
+            + repInfo('Facture', btq.factureId ? ((loadDocs().filter(function(x){ return String(x.id) === String(btq.factureId); })[0] || {}).num || 'créée') : (btq.paiement || btq.paiementMode === '30j' ? '⚠️ non créée automatiquement : à faire à la main' : ''))
+            + repInfo('Clonage', btq.option === 'clonage' ? fmt(btq.prix.plusTard) + ' TTC ' + (btq.paiementMode === '30j' ? 'à facturer au renvoi, échéance 30 jours (→ Devis clonage, puis facture)' : 'à facturer avant le renvoi (→ Devis clonage, puis facture)') : '')
           : '<div class="rep-h">Boîtier &amp; panne</div>'
             + repInfo('Boîtier', r.boitierNom) + repInfo('Référence', r.ref) + repInfo('Véhicule', veh) + repInfo('Moteur', d.moteur)
             + repInfo('VIN', r.vin) + repInfo('Panne permanente', r.permanente) + repInfo('Codes défaut', r.codes) + repInfo('Symptômes', r.symptomes))
@@ -7780,7 +7784,7 @@ function paintBoutique() {
     var c = $('bcount-' + f);
     if (c) c.textContent = cmds.filter(function(d){ return btqDansFiltre(d, f); }).length;
   });
-  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'stock'].forEach(function(f) {
+  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'stock', 'pros'].forEach(function(f) {
     var b = $('bchip-' + f);
     if (b) b.classList.toggle('active', f === _btqFilter);
   });
@@ -7790,6 +7794,10 @@ function paintBoutique() {
   }
   var epuises = _btqStock ? Object.keys(_btqStock).filter(function(k){ return _btqStock[k] === 0; }).length : 0;
   if ($('bcount-stock')) $('bcount-stock').textContent = epuises ? epuises + ' épuisé' + (epuises > 1 ? 's' : '') : '';
+  // Factures à 30 jours non réglées après l'échéance
+  var auj = new Date().toISOString().slice(0, 10);
+  var retards = cmds.filter(function(d){ var b = btqInfo(d), f = b.paiementMode === '30j' && btqFacture(b); return f && f.statut !== 'annulé' && f.ech < auj && docResteDu(f) > 0.005; }).length;
+  if ($('bcount-pros')) $('bcount-pros').textContent = retards ? retards + ' en retard' : '';
 
   // Indicateurs : encaissé ce mois, commandes en cours, clonages à facturer
   var now = new Date(), mois = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
@@ -7803,10 +7811,11 @@ function paintBoutique() {
     + '<div class="btq-kpi' + (aFacturer ? ' warn' : '') + '"><b>' + aFacturer + '</b><span>clonage' + (aFacturer > 1 ? 's' : '') + ' prêt' + (aFacturer > 1 ? 's' : '') + ' à facturer</span></div>'
     + '<div class="btq-kpi' + (epuises ? ' warn' : '') + '"><b>' + (_btqStock ? epuises : '…') + '</b><span>référence' + (epuises > 1 ? 's' : '') + ' épuisée' + (epuises > 1 ? 's' : '') + '</span></div>';
 
-  var stock = _btqFilter === 'stock';
+  var stock = _btqFilter === 'stock' || _btqFilter === 'pros';
   if ($('btq-search-row')) $('btq-search-row').hidden = stock;
   el.hidden = stock;
   paintStockBoutique();
+  paintProsBoutique();
   if (stock) return;
   if (_demandesEtat === 'attente' && !cmds.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
   var q = ($('btq-search') && $('btq-search').value || '').trim().toLowerCase();
@@ -7873,6 +7882,76 @@ function majStockBoutique(slug, val) {
     .then(function() { return db.collection('config').doc('boutique').update(maj); })
     .then(function() { if (v === '') delete _btqStock[slug]; else _btqStock[slug] = maj['stock.' + slug]; paintBoutique(); })
     .catch(function(e) { alert('Stock non enregistré : ' + e.message); });
+}
+
+// ── Comptes pro de la boutique : paiement à 30 jours (config/boutique.comptes30j) ──
+// { <compteId>: { plafondHT, depuis, societe } }, lu par la fonction `reparation` à la
+// commande. compteId = sha256(e-mail en minuscules)[0..32], comme dans compte.js.
+var _btqPro30 = null;
+var _compteIds = {};
+function btqFacture(b) { return b && b.factureId ? loadDocs().filter(function(x){ return String(x.id) === String(b.factureId); })[0] : null; }
+function btqReglement30j(b) {
+  var f = btqFacture(b);
+  if (!f) return 'à 30 jours, facture non trouvée';
+  var reste = docResteDu(f);
+  var retard = reste > 0.005 && f.ech && f.ech < new Date().toISOString().slice(0, 10);
+  return 'à 30 jours — ' + (f.num || '') + ', ' + (reste > 0.005 ? 'reste ' + fmt(reste) + ' TTC, échéance ' + new Date(f.ech + 'T12:00:00').toLocaleDateString('fr-FR') + (retard ? ' ⚠️ EN RETARD' : '') : 'réglée ✓');
+}
+function idComptePro(d) {
+  if (d.compteId) return Promise.resolve(d.compteId);
+  var email = String((d.pro && d.pro.email) || d.email || '').trim().toLowerCase();
+  if (!email || !window.crypto || !crypto.subtle) return Promise.resolve('');
+  if (_compteIds[email]) return Promise.resolve(_compteIds[email]);
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)).then(function(h) {
+    var hex = Array.prototype.map.call(new Uint8Array(h), function(b){ return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 32);
+    _compteIds[email] = hex;
+    return hex;
+  });
+}
+// Encours HT d'un compte : reste dû (ramené au HT) des factures de ses commandes à 30 jours.
+function btqEncoursHT(compteId) {
+  return (_demandes || []).filter(function(d){ var b = btqInfo(d); return estBoutique(d) && b.paiementMode === '30j' && (d.reparation || {}).compteId === compteId; })
+    .reduce(function(t, d) { var f = btqFacture(btqInfo(d)); return t + (f && f.statut !== 'annulé' ? docResteDu(f) / 1.2 : 0); }, 0);
+}
+function paintProsBoutique() {
+  var el = $('btq-pros');
+  if (!el) return;
+  el.hidden = _btqFilter !== 'pros';
+  if (el.hidden) return;
+  if (!_btqPro30) {
+    el.innerHTML = '<div class="rep-vide">Chargement…</div>';
+    if (db) db.collection('config').doc('boutique').get().then(function(x) { _btqPro30 = (x.exists && x.data().comptes30j) || {}; paintBoutique(); },
+      function(e) { el.innerHTML = '<div class="rep-vide">Réglages illisibles : ' + escHtml(e.message) + '</div>'; });
+    return;
+  }
+  var pros = (_demandes || []).filter(function(d){ return d.source === 'compte-pro'; });
+  var plafondDefaut = window.BOUTIQUE ? window.BOUTIQUE.CONFIG.PLAFOND_ENCOURS_HT : 1500;
+  if (!pros.length) { el.innerHTML = '<div class="rep-vide">Aucun compte pro ouvert pour l\'instant.</div>'; return; }
+  Promise.all(pros.map(idComptePro)).then(function(ids) {
+    el.innerHTML = '<p class="btq-note" style="margin:0 0 10px">Les comptes pro ont tous le tarif revendeur (−' + (window.BOUTIQUE ? window.BOUTIQUE.CONFIG.REMISE_PRO : 10) + ' % HT). Cochez « 30 jours » pour un garage de confiance : il pourra commander sur facture, payable à 30 jours, tant que ses factures non réglées restent sous son plafond (HT).</p>'
+      + pros.map(function(d, i) {
+        var id = ids[i], p = d.pro || {}, reg = id && _btqPro30[id];
+        var enc = id ? btqEncoursHT(id) : 0;
+        var plafond = reg && Number(reg.plafondHT) > 0 ? Number(reg.plafondHT) : plafondDefaut;
+        return '<div class="btq-st">'
+          + '<div class="btq-st-nom"><b>' + escHtml(p.societe || d.nom || '—') + '</b><small>' + escHtml([d.nom, p.siret && 'SIRET ' + p.siret, d.ville].filter(Boolean).join(' · ')) + '</small>'
+          + '<small class="btq-st-etat">' + (reg ? 'Encours ' + fmt(enc) + ' HT / ' + fmt(plafond) + ' HT' + (enc > plafond ? ' ⚠️' : '') : 'Paiement par carte uniquement') + '</small></div>'
+          + '<div class="btq-st-qte">'
+            + '<label style="display:flex;gap:6px;align-items:center;font-size:.85rem;white-space:nowrap"><input type="checkbox"' + (reg ? ' checked' : '') + (id ? '' : ' disabled') + ' onchange="majPro30j(\'' + id + '\', this.checked ? (this.closest(\'.btq-st\').querySelector(\'input[type=number]\').value || ' + plafondDefaut + ') : null, \'' + escHtml(String(p.societe || d.nom || '').replace(/['\\]/g, ' ')) + '\')"/> 30 jours</label>'
+            + '<input type="number" min="0" step="100" inputmode="numeric" aria-label="Plafond HT" title="Plafond d\'encours HT" value="' + plafond + '"' + (reg ? '' : ' disabled') + ' onchange="majPro30j(\'' + id + '\', this.value, \'' + escHtml(String(p.societe || d.nom || '').replace(/['\\]/g, ' ')) + '\')"/>'
+          + '</div></div>';
+      }).join('');
+  });
+}
+function majPro30j(id, plafond, societe) {
+  if (!db || !id) return;
+  var maj = {};
+  maj['comptes30j.' + id] = plafond == null ? firebase.firestore.FieldValue.delete()
+    : { plafondHT: Math.max(0, parseInt(plafond, 10) || 0), societe: societe || '', depuis: (_btqPro30[id] && _btqPro30[id].depuis) || new Date().toISOString() };
+  db.collection('config').doc('boutique').set({ comptes30j: {} }, { merge: true })
+    .then(function() { return db.collection('config').doc('boutique').update(maj); })
+    .then(function() { if (plafond == null) delete _btqPro30[id]; else _btqPro30[id] = maj['comptes30j.' + id]; paintBoutique(); })
+    .catch(function(e) { alert('Réglage non enregistré : ' + e.message); });
 }
 
 function ligneComptePro(d) {
