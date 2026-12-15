@@ -7777,7 +7777,6 @@ function repLibelleSuivante(d, k) {
 }
 
 function repDansFiltre(d, f) {
-  if (f === 'comptes') return d.source === 'compte-pro';
   if (d.source !== 'reparation' && !estBoutique(d)) return false;
   if (f === 'tous') return true;
   // Paiement abandonné : visible seulement sous « Boutique » et « Tous ».
@@ -7790,6 +7789,7 @@ function repDansFiltre(d, f) {
 
 function setRepFilter(f) {
   _repFilter = f;
+  if (f === 'comptes' && !_comptes && !_comptesCharge) chargerComptes();
   paintReparations();
 }
 
@@ -7798,7 +7798,7 @@ function paintReparations() {
   var tous = (_demandes || []).filter(function(d){ return estReparation(d) && !estBoutique(d); });
   ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes'].forEach(function(f) {
     var c = $('rcount-' + f);
-    if (c) c.textContent = tous.filter(function(d){ return repDansFiltre(d, f); }).length;
+    if (c) c.textContent = f === 'comptes' ? (_comptes ? _comptes.length : '') : tous.filter(function(d){ return repDansFiltre(d, f); }).length;
     var b = $('rchip-' + f);
     if (b) b.classList.toggle('active', f === _repFilter);
   });
@@ -7806,6 +7806,7 @@ function paintReparations() {
   if (_demandesEtat === 'attente' && !tous.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
 
   var q = ($('rep-search') && $('rep-search').value || '').trim().toLowerCase();
+  if (_repFilter === 'comptes') { paintComptes(el, q); return; }
   var liste = tous.filter(function(d){ return repDansFiltre(d, _repFilter); });
   if (q) liste = liste.filter(function(d) {
     var r = d.reparation || {};
@@ -7817,7 +7818,7 @@ function paintReparations() {
       : _repFilter === 'comptes' ? 'Aucun compte pro ouvert.' : 'Aucun dossier ici. 👌') + '</div>';
     return;
   }
-  el.innerHTML = liste.map(function(d){ return d.source === 'compte-pro' ? ligneComptePro(d) : ligneReparation(d); }).join('');
+  el.innerHTML = liste.map(ligneReparation).join('');
   if (_demandeFocus && ongletCourant() === 'reparations') {
     var l = el.querySelector('[data-ref="' + _demandeFocus.replace(/"/g, '') + '"]');
     _demandeFocus = null;
@@ -7911,6 +7912,7 @@ function ligneReparation(d) {
           ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\')">🖨️ Étiquette</button>'
             + (r.colis.suiviUrl ? '<a class="btn-s btn-sm" href="' + escHtml(r.colis.suiviUrl) + '" target="_blank" rel="noopener">📍 Suivi</a>' : '')
           : '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\')">📦 Étiquette Sendcloud</button>')
+        + (r.compteId ? '<button class="btn-s btn-sm" onclick="ouvrirCompte(\'' + escHtml(r.compteId) + '\')">👤 Compte client</button>' : '')
         + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(d.tel) + '</a>' : '')
         + (d.email ? '<a href="mailto:' + escHtml(d.email) + '?subject=' + encodeURIComponent('Dossier ' + (d.dossier || '')) + '" class="btn-s btn-sm">✉️ ' + escHtml(d.email) + '</a>' : '')
       + '</div></div>';
@@ -8500,21 +8502,271 @@ function majAchatBoutique(slug, val) {
     .catch(function(e) { alert('Prix d\'achat non enregistré : ' + e.message); });
 }
 
-function ligneComptePro(d) {
-  var ref = escHtml(d.collection) + ':' + escHtml(d.id);
-  var p = d.pro || {};
-  return '<div class="rep-ligne' + (d.statut === 'nouveau' ? ' is-new' : '') + '" data-ref="' + ref + '">'
-    + '<div class="rep-top">'
-      + '<div class="rep-id"><span class="rep-tag pro">Compte pro</span>' + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
-        + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
-      + '<div class="rep-main"><div class="rep-boitier">' + escHtml(p.societe || d.nom || '—') + '</div>'
-        + '<div class="rep-sub">' + escHtml([d.nom, p.siret && 'SIRET ' + p.siret, d.ville].filter(Boolean).join(' · ')) + '</div></div>'
-      + '<div class="rep-go">'
-        + (d.tel ? '<a href="tel:' + escHtml(d.tel) + '" class="btn-s btn-sm">📞</a>' : '')
-        + (d.email ? '<a href="mailto:' + escHtml(d.email) + '" class="btn-s btn-sm">✉️</a>' : '')
-        + (d.statut === 'nouveau' ? '<button class="btn-s btn-sm" onclick="marquerDemande(\'' + ref + '\',\'traite\')">✓ Vu</button>' : '')
+// ══════════════════════════════════════════════════════════════
+//  COMPTES CLIENTS — espace client /reparation/compte (Firestore
+//  `comptesClients`, lisible seulement côté serveur : fonction
+//  `comptes-clients`). Liste sous le filtre « 👤 Comptes clients »
+//  de l'onglet Réparations, fiche en fenêtre : dossiers, devis et
+//  factures liés, coordonnées modifiables, mot de passe, suspension.
+// ══════════════════════════════════════════════════════════════
+var _comptes = null, _comptesCharge = false, _comptesErreur = '';
+var _ccId = null, _ccData = null;
+
+async function comptesApi(corps) {
+  var res = await authedFetch('/.netlify/functions/comptes-clients', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  var j = {};
+  try { j = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+  return j;
+}
+
+async function chargerComptes() {
+  _comptesCharge = true; _comptesErreur = '';
+  if (_repFilter === 'comptes') paintReparations();
+  try { _comptes = (await comptesApi({ action: 'liste' })).comptes || []; }
+  catch (e) { _comptesErreur = e.message; }
+  _comptesCharge = false;
+  paintReparations();
+}
+
+function ccNom(c) { return [c.prenom, c.nom].filter(Boolean).join(' ') || c.email; }
+function ccDate(s) { return s ? new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : ''; }
+// Ouverture de compte pro encore « nouvelle » dans les demandes (lead 'compte-pro').
+function ccLeadsPro(email) {
+  email = String(email || '').toLowerCase();
+  return (_demandes || []).filter(function(d){ return d.source === 'compte-pro' && d.statut === 'nouveau' && String(d.email).toLowerCase() === email; });
+}
+
+function paintComptes(el, q) {
+  var bar = '<div class="cc-bar"><span>' + (_comptes ? _comptes.length + ' compte' + (_comptes.length > 1 ? 's' : '') + ' ouverts sur l\'espace client' : '') + '</span>'
+    + '<button class="btn-s btn-sm" onclick="chargerComptes()"' + (_comptesCharge ? ' disabled' : '') + '>↻ Actualiser</button></div>';
+  if (_comptesErreur) { el.innerHTML = bar + '<div class="rep-vide" style="color:var(--red)">Comptes clients : ' + escHtml(_comptesErreur) + '</div>'; return; }
+  if (!_comptes) { el.innerHTML = '<div class="rep-vide">Chargement des comptes…</div>'; return; }
+  var liste = _comptes.filter(function(c) {
+    return !q || [c.email, c.prenom, c.nom, c.societe, c.siret, c.tel, c.ville, c.cp].join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  if (!liste.length) { el.innerHTML = bar + '<div class="rep-vide">' + (q ? 'Aucun compte ne correspond à « ' + escHtml(q) + ' ».' : 'Aucun compte client pour l\'instant.') + '</div>'; return; }
+  el.innerHTML = bar + liste.map(function(c) {
+    var nouveau = ccLeadsPro(c.email).length > 0;
+    return '<div class="rep-ligne cc-ligne' + (nouveau ? ' is-new' : '') + (c.bloque ? ' is-annulee' : '') + '" onclick="ouvrirCompte(\'' + escHtml(c.id) + '\')">'
+      + '<div class="rep-top">'
+        + '<div class="rep-id">' + (c.type === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '<span class="rep-tag">Particulier</span>')
+          + (nouveau ? '<span class="rep-tag new">Nouveau</span>' : '') + (c.bloque ? '<span class="rep-tag wait">Suspendu</span>' : '')
+          + '<span class="rep-date">depuis le ' + escHtml(ccDate(c.creeLe)) + '</span></div>'
+        + '<div class="rep-main"><div class="rep-boitier">' + escHtml(c.type === 'pro' && c.societe ? c.societe : ccNom(c)) + '</div>'
+          + '<div class="rep-sub">' + escHtml([c.type === 'pro' && c.societe ? ccNom(c) : '', c.email, c.tel, [c.cp, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · ')) + '</div></div>'
+        + '<div class="cc-stat"><b>' + c.dossiers + '</b> dossier' + (c.dossiers > 1 ? 's' : '') + (c.enCours ? '<small>' + c.enCours + ' en cours</small>' : '') + '</div>'
+        + '<div class="rep-go"><button class="btn-s btn-sm">Ouvrir la fiche</button></div>'
+      + '</div></div>';
+  }).join('');
+}
+
+function ccModal() {
+  var m = $('cc-modal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.className = 'rdv-modal';
+  m.id = 'cc-modal';
+  m.style.zIndex = 325;
+  m.onclick = function(e) { if (e.target === m) fermerCompte(); };
+  m.innerHTML = '<div class="rdv-box cc-box" role="dialog" aria-modal="true" aria-labelledby="cc-titre">'
+    + '<button type="button" class="cc-x" onclick="fermerCompte()" aria-label="Fermer">✕</button>'
+    + '<div id="cc-contenu"></div></div>';
+  document.body.appendChild(m);
+  return m;
+}
+function fermerCompte() { var m = $('cc-modal'); if (m) m.classList.remove('open'); _ccId = null; _ccData = null; }
+
+async function ouvrirCompte(id) {
+  _ccId = id; _ccData = null;
+  var m = ccModal();
+  $('cc-contenu').innerHTML = '<div class="rep-vide">Chargement de la fiche…</div>';
+  m.classList.add('open');
+  try {
+    var j = await comptesApi({ action: 'compte', id: id });
+    if (_ccId !== id) return;
+    // Dossiers absents de la liste chargée (au-delà des 200 dernières demandes) : ajoutés
+    // pour que « Ouvrir » et les actions du dossier les trouvent.
+    j.dossiers = j.dossiers.map(function(x) {
+      var ref = 'leads:' + x.id;
+      var d = trouverDemande(ref);
+      if (!d) { d = normaliserDemande(x.id, x.data, 'leads'); _demandes.push(d); }
+      return d;
+    }).sort(function(a, b){ return (b.quand ? b.quand.getTime() : 0) - (a.quand ? a.quand.getTime() : 0); });
+    _ccData = j;
+    // Ouverture de compte pro vue : la demande d'information n'est plus « nouvelle ».
+    ccLeadsPro(j.compte.email).forEach(function(d){ marquerDemande(d.collection + ':' + d.id, 'traite'); });
+    paintCompte();
+  } catch (e) {
+    $('cc-contenu').innerHTML = '<div class="rep-vide" style="color:var(--red)">Impossible d\'ouvrir la fiche : ' + escHtml(e.message) + '</div>';
+  }
+}
+
+function ccChamp(id, label, val, attrs) {
+  return '<div class="fr"><label for="cc-' + id + '">' + label + '</label><input id="cc-' + id + '" value="' + escHtml(val || '') + '"' + (attrs || '') + '/></div>';
+}
+
+function paintCompte() {
+  var j = _ccData; if (!j) return;
+  var c = j.compte, dossiers = j.dossiers;
+  var refs = dossiers.map(function(d){ return 'leads:' + d.id; });
+  var docs = loadDocs().filter(function(x){ return x.demandeRef && refs.indexOf(x.demandeRef) >= 0; })
+    .sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); });
+  var factures = docs.filter(function(x){ return x.type === 'facture' && x.statut !== 'annulé'; });
+  var totalFact = factures.reduce(function(s, x){ return s + (+x.ttc || 0); }, 0);
+  var reste = factures.reduce(function(s, x){ return s + (docResteDu(x) || 0); }, 0);
+  var carnet = loadClients().filter(function(x){ return x.email && String(x.email).toLowerCase() === String(c.email).toLowerCase(); })[0];
+
+  var lignesDossiers = dossiers.length ? dossiers.map(function(d) {
+    var r = d.reparation || {}, ref = 'leads:' + d.id, btq = estBoutique(d);
+    var etape = repEtape(d);
+    return '<div class="cc-dos" onclick="ccOuvrirDossier(\'' + escHtml(ref) + '\')" title="Ouvrir le dossier">'
+      + '<span class="rep-num">' + escHtml(d.dossier || '—') + '</span>'
+      + '<span class="cc-dos-main"><b>' + (btq ? '🛒 ' : '') + escHtml(r.boitierNom || 'Boîtier') + '</b>' + escHtml([r.ref, [d.marque, d.modele].filter(Boolean).join(' ')].filter(Boolean).join(' · ') ? ' · ' + [r.ref, [d.marque, d.modele].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : '') + '</span>'
+      + '<span class="cc-dos-etape' + (etape === 'annulee' || etape === 'attente_paiement' ? ' off' : etape === 'expediee' ? ' ok' : '') + '">' + escHtml(repLibelle(etape, d)) + '</span>'
+      + '<span class="rep-date">' + escHtml(d.quand ? ccDate(d.quand.toISOString()) : '') + '</span></div>';
+  }).join('') : '<div class="cc-vide">Aucun dossier pour l\'instant.</div>';
+
+  var lignesDocs = docs.length ? docs.map(function(x) {
+    var rd = x.type === 'facture' ? docResteDu(x) : 0;
+    return '<div class="cc-dos" onclick="fermerCompte();loadDoc(' + JSON.stringify(x.id).replace(/"/g, '&quot;') + ')" title="Ouvrir le document">'
+      + '<span class="rep-num">' + escHtml(x.num || '—') + '</span>'
+      + '<span class="cc-dos-main"><b>' + (x.type === 'facture' ? 'Facture' : x.type === 'devis' ? 'Devis' : 'Ordre') + '</b> · ' + escHtml(x.date ? new Date(x.date).toLocaleDateString('fr-FR') : '') + '</span>'
+      + '<span class="cc-dos-etape' + (x.statut === 'payé' ? ' ok' : x.statut === 'annulé' ? ' off' : '') + '">' + escHtml(x.statut || '') + (rd > 0.004 ? ' · reste ' + fmt(rd) : '') + '</span>'
+      + '<span class="rep-prix">' + fmt(+x.ttc || 0) + '</span></div>';
+  }).join('') : '<div class="cc-vide">Aucun devis ni facture lié à ses dossiers.</div>';
+
+  var pro = c.type === 'pro';
+  $('cc-contenu').innerHTML = ''
+    + '<div class="cc-tete">'
+      + '<div class="rdv-box-title" id="cc-titre" style="margin:0">👤 ' + escHtml(pro && c.societe ? c.societe : ccNom(c)) + '</div>'
+      + '<div class="cc-tags">' + (pro ? '<span class="rep-tag pro">Pro</span>' : '<span class="rep-tag">Particulier</span>')
+        + (c.bloque ? '<span class="rep-tag wait">Suspendu</span>' : '<span class="rep-tag ok">Actif</span>')
+        + '<span class="rep-date">Compte ouvert le ' + escHtml(c.creeLe ? new Date(c.creeLe).toLocaleDateString('fr-FR') : '—') + (c.majLe ? ' · modifié le ' + escHtml(new Date(c.majLe).toLocaleDateString('fr-FR')) : '') + '</span></div>'
+      + '<div class="cc-contacts">'
+        + (c.tel ? '<a href="tel:' + escHtml(c.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(c.tel) + '</a>' : '')
+        + '<a href="mailto:' + escHtml(c.email) + '" class="btn-s btn-sm">✉️ ' + escHtml(c.email) + '</a>'
+        + (pro && c.siret ? '<a class="btn-s btn-sm" target="_blank" rel="noopener" href="https://annuaire-entreprises.data.gouv.fr/etablissement/' + encodeURIComponent(c.siret) + '">🏢 SIRET ' + escHtml(c.siret) + '</a>' : '')
+        + (carnet ? '<button class="btn-s btn-sm" onclick="fermerCompte();showClientHistory(\'' + escHtml(carnet.id) + '\')">📋 Fiche carnet clients</button>' : '')
       + '</div>'
-    + '</div></div>';
+    + '</div>'
+    + '<div class="cc-kpis">'
+      + '<div><b>' + dossiers.length + '</b><span>dossier' + (dossiers.length > 1 ? 's' : '') + '</span></div>'
+      + '<div><b>' + dossiers.filter(function(d){ return ['expediee', 'annulee', 'attente_paiement'].indexOf(repEtape(d)) < 0; }).length + '</b><span>en cours</span></div>'
+      + '<div><b>' + fmt(totalFact) + '</b><span>facturé TTC</span></div>'
+      + '<div' + (reste > 0.004 ? ' class="due"' : '') + '><b>' + fmt(reste) + '</b><span>reste dû</span></div>'
+    + '</div>'
+    + '<div class="rep-h">Dossiers</div><div class="cc-liste">' + lignesDossiers + '</div>'
+    + '<div class="rep-h">Devis &amp; factures</div><div class="cc-liste">' + lignesDocs + '</div>'
+    + (pro ? '<div class="rep-h">Conditions pro</div><div class="cc-cond">'
+        + '<label><input type="checkbox" id="cc-sansAcompte"' + (c.conditionsPro && c.conditionsPro.sansAcompte ? ' checked' : '') + ' onchange="ccConditions()"/> <span><b>Garage de confiance</b> : pas d\'acompte demandé</span></label>'
+        + '<label><input type="checkbox" id="cc-factureMensuelle"' + (c.conditionsPro && c.conditionsPro.factureMensuelle ? ' checked' : '') + ' onchange="ccConditions()"/> <span><b>Facturation groupée</b> en fin de mois</span></label>'
+        + '<small id="cc-cond-etat">' + (c.conditionsPro && c.conditionsPro.majLe ? 'Modifié le ' + escHtml(new Date(c.conditionsPro.majLe).toLocaleDateString('fr-FR')) + (c.conditionsPro.majPar ? ' par ' + escHtml(c.conditionsPro.majPar) : '') : '') + '</small>'
+      + '</div>' : '')
+    + '<details class="cc-edit"><summary class="rep-h">Coordonnées du compte</summary>'
+      + '<div class="cc-grille">'
+        + '<div class="fr"><label for="cc-type">Type de compte</label><select id="cc-type" onchange="ccTypeChange()"><option value="part"' + (pro ? '' : ' selected') + '>Particulier</option><option value="pro"' + (pro ? ' selected' : '') + '>Professionnel (tarif pro)</option></select></div>'
+        + ccChamp('email', 'E-mail (identifiant de connexion)', c.email, ' type="email" autocomplete="off"')
+        + ccChamp('prenom', 'Prénom', c.prenom) + ccChamp('nom', 'Nom', c.nom)
+        + ccChamp('tel', 'Téléphone', c.tel, ' type="tel"') + ccChamp('adresse', 'Adresse', c.adresse)
+        + ccChamp('cp', 'Code postal', c.cp) + ccChamp('ville', 'Ville', c.ville) + ccChamp('pays', 'Pays', c.pays)
+        + '<div class="cc-pro"' + (pro ? '' : ' hidden') + '>' + ccChamp('societe', 'Raison sociale', c.societe) + ccChamp('siret', 'SIRET', c.siret, ' inputmode="numeric"') + ccChamp('tva', 'N° TVA', c.tva) + '</div>'
+      + '</div>'
+      + '<p class="btq-note">Changer l\'e-mail change l\'identifiant : ses dossiers suivent, et le client se reconnecte avec la nouvelle adresse (son mot de passe ne change pas). Passer un compte en pro applique le tarif pro à ses prochaines demandes seulement.</p>'
+      + '<div class="sc-err" id="cc-err" role="alert"></div>'
+      + '<div class="sc-actions"><button type="button" class="btn-p" id="cc-save" onclick="ccEnregistrer()">Enregistrer les coordonnées</button></div>'
+    + '</details>'
+    + '<div class="rep-h">Gérer le compte</div>'
+    + '<div class="rep-actions cc-actions">'
+      + (c.bloque ? '' : '<button class="btn-s btn-sm" onclick="ccReinit()">🔑 Envoyer un lien de nouveau mot de passe</button>')
+      + '<button class="btn-s btn-sm" onclick="ccBloquer(' + (c.bloque ? 'false' : 'true') + ')">' + (c.bloque ? '✅ Réactiver le compte' : '⛔ Suspendre le compte') + '</button>'
+      + '<button class="btn-s btn-sm cc-danger" onclick="ccSupprimer()">🗑 Supprimer le compte</button>'
+    + '</div>'
+    + '<p class="btq-note">Suspendu : le client ne peut plus se connecter ni faire de demande, ses sessions ouvertes sont coupées. Supprimer efface le compte mais garde ses dossiers, devis et factures.</p>';
+}
+
+function ccTypeChange() { var p = document.querySelector('#cc-modal .cc-pro'); if (p) p.hidden = $('cc-type').value !== 'pro'; }
+
+function ccOuvrirDossier(ref) {
+  fermerCompte();
+  todayOuvrirReparation(ref);
+}
+
+// Met à jour la ligne du compte dans la liste après une action.
+function ccMajListe(id, champs, nouvelId) {
+  if (!_comptes) return;
+  _comptes.forEach(function(x){ if (x.id === id) { Object.assign(x, champs); if (nouvelId) x.id = nouvelId; } });
+  paintReparations();
+}
+
+async function ccEnregistrer() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  var corps = { action: 'maj', id: c.id, type: $('cc-type').value };
+  ['email', 'prenom', 'nom', 'tel', 'adresse', 'cp', 'ville', 'pays', 'societe', 'siret', 'tva'].forEach(function(k){ corps[k] = $('cc-' + k).value; });
+  if (corps.email.trim().toLowerCase() !== c.email && !confirm('Changer l\'identifiant de connexion en « ' + corps.email.trim() + ' » ? Le client devra se reconnecter avec cette adresse.')) return;
+  $('cc-err').textContent = '';
+  $('cc-save').disabled = true;
+  try {
+    var j = await comptesApi(corps);
+    var ancienId = c.id;
+    _ccData.compte = j.compte; _ccId = j.compte.id;
+    if (j.deplace) _ccData.dossiers.forEach(function(d){ if (d.reparation) d.reparation.compteId = j.compte.id; });
+    ccMajListe(ancienId, j.compte, j.compte.id !== ancienId ? j.compte.id : null);
+    paintCompte();
+    var det = document.querySelector('#cc-modal .cc-edit'); if (det) det.open = true;
+    $('cc-err').style.color = 'var(--green)';
+    $('cc-err').textContent = '✓ Coordonnées enregistrées' + (j.deplace ? ' — identifiant changé, ' + j.deplace.dossiers + ' dossier(s) rattaché(s)' : '') + '.';
+  } catch (e) {
+    $('cc-err').style.color = '';
+    $('cc-err').textContent = e.message;
+    $('cc-save').disabled = false;
+  }
+}
+
+async function ccConditions() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  var corps = { action: 'conditions', id: c.id, sansAcompte: $('cc-sansAcompte').checked, factureMensuelle: $('cc-factureMensuelle').checked };
+  $('cc-cond-etat').textContent = 'Enregistrement…';
+  try {
+    var j = await comptesApi(corps);
+    c.conditionsPro = j.conditionsPro;
+    ccMajListe(c.id, { conditionsPro: j.conditionsPro });
+    $('cc-cond-etat').textContent = '✓ Enregistré';
+  } catch (e) {
+    $('cc-sansAcompte').checked = !!(c.conditionsPro && c.conditionsPro.sansAcompte);
+    $('cc-factureMensuelle').checked = !!(c.conditionsPro && c.conditionsPro.factureMensuelle);
+    $('cc-cond-etat').textContent = 'Impossible : ' + e.message;
+  }
+}
+
+async function ccReinit() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  if (!confirm('Envoyer à ' + c.email + ' un lien pour choisir un nouveau mot de passe (valable 1 heure) ?')) return;
+  try { await comptesApi({ action: 'reinit', id: c.id }); alert('Lien envoyé à ' + c.email + '.'); }
+  catch (e) { alert('Envoi impossible : ' + e.message); }
+}
+
+async function ccBloquer(bloque) {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  if (bloque && !confirm('Suspendre le compte de ' + ccNom(c) + ' ? Il ne pourra plus se connecter ni confier de boîtier jusqu\'à sa réactivation.')) return;
+  try {
+    await comptesApi({ action: 'bloquer', id: c.id, bloque: bloque });
+    c.bloque = bloque;
+    ccMajListe(c.id, { bloque: bloque });
+    paintCompte();
+  } catch (e) { alert('Impossible : ' + e.message); }
+}
+
+async function ccSupprimer() {
+  var c = _ccData && _ccData.compte; if (!c) return;
+  var saisie = prompt('Supprimer définitivement le compte de ' + ccNom(c) + ' ?\nSes dossiers, devis et factures sont conservés, mais il ne pourra plus s\'y connecter.\n\nPour confirmer, retapez son e-mail : ' + c.email);
+  if (saisie == null) return;
+  try {
+    await comptesApi({ action: 'supprimer', id: c.id, email: saisie.trim() });
+    if (_comptes) _comptes = _comptes.filter(function(x){ return x.id !== c.id; });
+    fermerCompte();
+    paintReparations();
+  } catch (e) { alert('Suppression impossible : ' + e.message); }
 }
 
 function toggleReparation(ref) {
@@ -8524,9 +8776,16 @@ function toggleReparation(ref) {
 }
 
 function todayOuvrirReparation(ref) {
+  var dd = trouverDemande(ref);
+  // Ouverture de compte pro : liste des comptes clients, filtrée sur son e-mail.
+  if (dd && dd.source === 'compte-pro') {
+    if ($('rep-search')) $('rep-search').value = dd.email || '';
+    showTab('reparations');
+    setRepFilter('comptes');
+    return;
+  }
   _demandeFocus = ref;
   _repOuvert = ref;
-  var dd = trouverDemande(ref);
   if (dd && estBoutique(dd)) { _btqFilter = 'tous'; showTab('boutique'); return; }
   _repFilter = 'tous';
   showTab('reparations');
