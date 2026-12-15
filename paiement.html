@@ -58,11 +58,14 @@
     // Le lien de reprise n'accepte que la forme f=<chiffres>&t=<jeton>.
     var r = q.get('r') || '';
     var reprise = /^f=\d{1,20}&t=[A-Za-z0-9_-]{20,64}$/.test(r) ? '/payer?' + r : '';
+    var acompte = q.get('a') === '1';
     switch (q.get('statut')) {
       case 'ok':
+        if (acompte) { afficher('Merci, acompte <em>reçu</em>', 'Votre acompte est confirmé et sera déduit de votre facture. Vous recevez dans quelques minutes, par e-mail, votre étiquette d\'envoi prépayée et la fiche à glisser dans le colis. Elles restent aussi disponibles dans votre espace client.', compte, true); break; }
         afficher('Merci, paiement <em>reçu</em>', 'Votre règlement de ' + fac + ' est confirmé. Vous recevez un reçu de Stripe par e-mail, et la facture passe en « payée » chez nous automatiquement.', compte, true);
         break;
       case 'deja':
+        if (acompte) { afficher('Acompte <em>déjà réglé</em>', 'Cet acompte est déjà payé. Merci ! Votre étiquette d\'envoi est dans votre espace client.', compte, true); break; }
         afficher('Facture <em>déjà réglée</em>', 'Il ne reste rien à payer sur ' + fac + '. Merci !', compte, true);
         break;
       case 'abandon':

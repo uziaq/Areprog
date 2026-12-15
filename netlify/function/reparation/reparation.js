@@ -19,6 +19,8 @@
 //                             leurs factures (reste dû, lien de paiement en ligne)
 //     {action:'profil'}       mise à jour des coordonnées
 //     {action:'fiche'}        fiche de prise en charge PDF d'un de ses dossiers
+//     {action:'etiquette'}    étiquette d'envoi prépayée (Sendcloud, créée au paiement
+//                             de l'acompte) d'un de ses dossiers
 //   Boutique de calculateurs (/boutique, catalogue boutique-data.js, cf. _lib/boutique.js) :
 //     {action:'stock'}        public : quantités suivies (0 = épuisé)
 //     {action:'commande'}     client connecté : commande BTQ-… (leads, source
@@ -38,6 +40,7 @@ const C = require('./compte');
 const PAY = require('../_lib/paiement');
 const REP = require('../../../reparation-data.js');
 const BQ = require('../_lib/boutique');
+const SC = require('../_lib/sendcloud');
 const BTQ = BQ.BTQ;
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
@@ -141,6 +144,7 @@ function mailClient(lead) {
       + (adr.length
         ? '<div style="background:#f4f5f7;border-left:4px solid #0d5baf;padding:12px 16px;margin:10px 0 16px;font-size:15px;line-height:1.5">' + adr.map(escape).join('<br>') + '</div>'
         : '<p>L\'adresse d\'expédition vous est communiquée par e-mail ou SMS très rapidement.</p>')
+      + '<p style="background:#eef4fb;border-radius:8px;padding:10px 14px">Vous préférez une <strong>étiquette d\'envoi prépayée</strong> ? Attendez notre devis (sous 24 h ouvrées) : dès le règlement en ligne de l\'acompte, déduit de la facture, l\'étiquette vous est envoyée par e-mail.</p>'
       + '<h3 style="font-size:16px;margin:18px 0 6px">3. Nous nous occupons du reste</h3>'
       + `<p>${escape(REP.CONFIG.DELAI)}. Si la panne dépasse le forfait, vous recevez un devis avant toute intervention. `
       + 'Une fois la réparation faite, vous recevez la facture (virement ou carte bancaire par lien) et le boîtier repart en envoi suivi'
@@ -330,6 +334,10 @@ function avancement(doc) {
     suiviColis: r.suiviColis || '',
     suiviUrl: (r.colis && /^https:\/\//.test(r.colis.suiviUrl || '')) ? r.colis.suiviUrl : '',
     etatColis: (r.colis && r.colis.statut) || '',
+    // Acompte demandé avec le devis (lien de paiement ajouté par moi()) et étiquette d'envoi prépayée.
+    acompte: r.acompte && r.acompte.statut ? { statut: r.acompte.statut, montant: Number(r.acompte.montant) || 0, devisId: r.acompte.devisId || null } : null,
+    etiquetteAller: !!(r.colisAller && r.colisAller.parcelId),
+    suiviAller: r.suiviAller || '',
   };
 }
 
@@ -389,6 +397,17 @@ async function moi(s) {
   const dossiers = (await Promise.all(docs.map(async (x) => {
     const a = avancement(x.data());
     try { a.factures = await factures(x.id, a.etape); } catch (e) { console.warn('reparation : factures —', e.message); a.factures = []; }
+    if (a.acompte) {
+      const devisId = a.acompte.devisId;
+      delete a.acompte.devisId;
+      if (a.acompte.statut === 'demande' && devisId && PAY.actif() && a.etape !== 'annulee') {
+        try {
+          const ds = await admin.firestore().collection('docs').doc(String(devisId)).get();
+          const d = ds.exists ? ds.data() : null;
+          if (d && d.acompteDemande && !(d.acompte && d.acompte.recu) && d.statut !== 'annulé') a.acompte.lien = await PAY.assurerLien(admin.firestore(), d);
+        } catch (e) { console.warn('reparation : lien d\'acompte —', e.message); }
+      }
+    }
     return a;
   }))).sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || '')));
   return { status: 200, body: { ok: true, compte: C.publicCompte(s.id, s.c), dossiers } };
@@ -415,6 +434,15 @@ async function fichePdf(r, dossier, vehicle) {
   const tpl = await chargerTemplate();
   return buildFiche({ ...r, dossier, vehicule: { marque: vehicle.brand, modele: vehicle.model, annee: vehicle.year, vin: r.vin } }, tpl,
     { adresseEnvoi: adresseEnvoi(), retourInclus: REP.CONFIG.RETOUR_INCLUS });
+}
+
+async function etiquette(s, body) {
+  const doc = await trouverDossier(s, body.dossier);
+  const c = doc && doc.reparation.colisAller;
+  if (!c || !c.parcelId) return { status: 404, body: { error: 'Pas d\'étiquette d\'envoi sur ce dossier' } };
+  const pdf = await SC.telechargerEtiquette(c.parcelId);
+  if (!pdf) return { status: 502, body: { error: 'Étiquette momentanément indisponible, réessayez dans quelques minutes.' } };
+  return { status: 200, body: { ok: true, dossier: doc.dossier, pdf } };
 }
 
 async function fiche(s, body) {
@@ -706,7 +734,7 @@ exports.ETAPES = ETAPES;
 // Débit par famille d'actions (par IP, fenêtre de 10 min).
 const LIMITES = {
   connexion: ['reparation-auth', 10], inscription: ['reparation-auth', 10], oubli: ['reparation-auth', 10], reinit: ['reparation-auth', 10],
-  demande: ['reparation', 8], commande: ['reparation', 8], conditionsPro: ['reparation-lecture', 60], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60],
+  demande: ['reparation', 8], commande: ['reparation', 8], conditionsPro: ['reparation-lecture', 60], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60], etiquette: ['reparation-lecture', 60],
 };
 
 exports.handler = async (event) => {
@@ -753,6 +781,7 @@ exports.handler = async (event) => {
       else if (a === 'moi') res = await moi(s);
       else if (a === 'profil') res = await profil(s, body);
       else if (a === 'fiche') res = await fiche(s, body);
+      else if (a === 'etiquette') res = await etiquette(s, body);
       else if (a === 'commande') res = await commande(s, body, event);
       else if (a === 'conditionsPro') res = await conditionsPro(s);
       else res = await demande(s, body, event);

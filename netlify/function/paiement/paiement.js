@@ -12,6 +12,14 @@
 //          paiement Stripe, sans doublon), passe la facture en « payé » une
 //          fois couverte, archive dans `paiementsEnLigne/{session}` et
 //          prévient l'atelier par e-mail.
+//   Acompte d'un dossier de réparation : le même lien /payer?f=<id devis>&t=<jeton>
+//        sur un DEVIS portant `acompteDemande = {montant, leadId}` fait payer
+//        l'acompte. Au paiement (webhook, metadata.acompte) : `doc.acompte`
+//        reçu sur le devis (déduit de la facture issue du devis), devis
+//        « accepté », `reparation.acompte.statut = 'paye'` sur le dossier, puis
+//        l'étiquette d'envoi prépayée (Sendcloud, sens « aller ») est créée avec
+//        l'option choisie dans la gestion et envoyée au client avec la fiche de
+//        prise en charge. Aucune étiquette n'est payée tant que l'acompte ne l'est pas.
 //
 // Env vars : STRIPE_SECRET_KEY (sk_live_… ou sk_test_…), STRIPE_WEBHOOK_SECRET
 //            (whsec_…), FIREBASE_SERVICE_ACCOUNT, RESEND_API_KEY (optionnel).
@@ -21,6 +29,9 @@ const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const P = require('../_lib/paiement');
 const BQ = require('../_lib/boutique');
+const SC = require('../_lib/sendcloud');
+const { buildFiche } = require('../reparation/fiche');
+const REP = require('../../../reparation-data.js');
 
 const SITE = P.SITE;
 const MODE = 'Carte bancaire (en ligne)';
@@ -107,6 +118,7 @@ async function payer(event) {
     && crypto.timingSafeEqual(Buffer.from(d.payToken), Buffer.from(jeton));
   if (!ok) return page('invalide');
   if (d.statut === 'annulé') return page('annulee');
+  if (d.type === 'devis') return payerAcompte(d, jeton);
   const reste = P.resteDu(d);
   if (d.type !== 'facture' || reste <= 0) return page('deja', '&f=' + encodeURIComponent(d.num || ''));
   if (reste < 0.5) return page('erreur', '&code=montant-trop-faible'); // minimum Stripe
@@ -129,6 +141,32 @@ async function payer(event) {
   return redirection(session.url);
 }
 
+// Acompte demandé sur un devis (dossier de réparation).
+async function payerAcompte(d, jeton) {
+  const a = d.acompteDemande;
+  const retour = `&f=${encodeURIComponent(d.num || '')}&a=1`;
+  if (!a || !(Number(a.montant) > 0)) return page('invalide');
+  if (d.acompte && d.acompte.recu) return page('deja', retour);
+  const montant = P.round2(a.montant);
+  if (montant < 0.5) return page('erreur', '&code=montant-trop-faible');
+  const meta = { docId: String(d.id), num: d.num || '', acompte: '1', lead: String(a.leadId || '') };
+  const session = await stripe('checkout/sessions', {
+    mode: 'payment',
+    locale: 'fr',
+    client_reference_id: String(d.id),
+    customer_email: /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(d.ce || '') ? d.ce.trim() : '',
+    line_items: { 0: { quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(montant * 100), product_data: {
+      name: `Acompte — devis ${d.num || ''}`.trim(),
+      description: [a.dossier && `Dossier ${a.dossier}`, `déduit de la facture (devis ${eur(d.ttc)} TTC)`, 'étiquette d\'envoi prépayée envoyée dès le paiement'].filter(Boolean).join(' — ').slice(0, 300),
+    } } } },
+    metadata: meta,
+    payment_intent_data: { description: `AREPROG — acompte devis ${d.num || d.id}`, metadata: meta },
+    success_url: `${SITE}/paiement?statut=ok${retour}`,
+    cancel_url: `${SITE}/paiement?statut=abandon${retour}&r=${encodeURIComponent(`f=${d.id}&t=${jeton}`)}`,
+  });
+  return redirection(session.url);
+}
+
 // ── POST /payer/webhook : enregistrement du règlement ───────────────────
 function signatureValide(brut, entete, secret) {
   const parts = {};
@@ -145,6 +183,7 @@ function signatureValide(brut, entete, secret) {
 
 async function enregistrer(s) {
   if (s.metadata && s.metadata.commande) return enregistrerCommande(s);
+  if (s.metadata && s.metadata.acompte) return enregistrerAcompte(s);
   const db = admin.firestore();
   const docId = String((s.metadata && s.metadata.docId) || s.client_reference_id || '');
   const montant = P.round2((s.amount_total || 0) / 100);
@@ -233,6 +272,132 @@ async function enregistrerCommande(s) {
   } catch (e) { console.error('boutique : facture non créée —', e.message); }
   await mailsCommande(res.lead, facture, montant).catch((e) => console.warn('boutique : e-mails —', e.message));
   return res;
+}
+
+// ── Acompte d'un dossier de réparation payé ─────────────────────────────
+// Transaction : acompte reçu sur le devis + dossier « acompte payé » + archive.
+// Puis (une seule fois grâce à l'archive) étiquette d'envoi et e-mails.
+async function enregistrerAcompte(s) {
+  const db = admin.firestore();
+  const docId = String(s.metadata.docId || s.client_reference_id || '');
+  const montant = P.round2((s.amount_total || 0) / 100);
+  const ref = String(s.payment_intent || s.id);
+  const archive = db.collection('paiementsEnLigne').doc(String(s.id));
+  const docRef = db.collection('docs').doc(docId);
+  const maintenant = new Date().toISOString();
+  const res = await db.runTransaction(async (tx) => {
+    const [a, snap] = await Promise.all([tx.get(archive), tx.get(docRef)]);
+    if (a.exists && a.data().enregistre) return null;
+    const base = { sessionId: s.id, ref, docId, num: s.metadata.num || '', acompte: true, montant, email: (s.customer_details && s.customer_details.email) || '', at: maintenant };
+    if (!snap.exists) { tx.set(archive, { ...base, enregistre: false, erreur: 'devis introuvable' }); return null; }
+    const d = snap.data();
+    const leadId = String((d.acompteDemande && d.acompteDemande.leadId) || s.metadata.lead || String(d.demandeRef || '').replace(/^leads:/, ''));
+    const leadRef = leadId ? db.collection('leads').doc(leadId) : null;
+    const leadSnap = leadRef ? await tx.get(leadRef) : null;
+    if (d.acompte && d.acompte.recu && d.acompte.ref === ref) { tx.set(archive, { ...base, enregistre: true }); return null; }
+    const ttc = P.round2(d.ttc);
+    const acompte = {
+      montant, pct: ttc > 0 ? Math.round(montant / ttc * 1000) / 10 : 0, mode: MODE, date: todayParis(), recu: true,
+      ttc, solde: Math.max(0, P.round2(ttc - montant)), ref, enLigne: true,
+    };
+    const upd = { acompte };
+    if (d.statut === 'créé' || d.statut === 'envoyé') upd.statut = 'accepté';
+    tx.update(docRef, upd);
+    let lead = null;
+    if (leadSnap && leadSnap.exists) {
+      lead = leadSnap.data();
+      tx.update(leadRef, {
+        'reparation.acompte.statut': 'paye', 'reparation.acompte.payeLe': maintenant,
+        'reparation.acompte.ref': ref, 'reparation.acompte.montant': montant,
+      });
+    }
+    tx.set(archive, { ...base, enregistre: true, lead: leadId || '' });
+    return { d: { ...d, ...upd }, leadId, lead };
+  });
+  if (!res) return null;
+  const { d, leadId, lead } = res;
+
+  // Étiquette d'envoi prépayée (client → atelier), avec l'option choisie dans la gestion.
+  let etiquette = null, erreurEtiquette = '';
+  const r = (lead && lead.reparation) || {};
+  const choix = r.acompte && r.acompte.etiquette;
+  if (lead && r.envoi === 'postal' && choix && choix.code) {
+    try {
+      if (!SC.actif()) throw new Error('Sendcloud non configuré');
+      const e = await SC.creerEtiquette(db, leadId, { sens: 'aller', code: choix.code, contrat: choix.contrat, poids: choix.poids, auteur: 'acompte en ligne' });
+      if (e.status !== 200 && e.status !== 409) throw new Error(e.body.error || 'Sendcloud ' + e.status);
+      if (e.status === 200) etiquette = e.body;
+      else {
+        const c = (r.colisAller || {});
+        etiquette = { suivi: r.suiviAller || '', transporteur: c.transporteur || '', pdf: c.parcelId ? await SC.telechargerEtiquette(c.parcelId) : '' };
+      }
+    } catch (e) {
+      erreurEtiquette = String(e.message || e).slice(0, 300);
+      console.error('acompte : étiquette non créée —', erreurEtiquette);
+    }
+    await db.collection('leads').doc(leadId).update({ 'reparation.acompte.etiquetteErreur': erreurEtiquette || null }).catch(() => {});
+  }
+  if (lead) await mailsAcompte(lead, d, montant, etiquette, erreurEtiquette).catch((e) => console.warn('acompte : e-mails —', e.message));
+  else await notifier({ d, p: { montant, ref }, reste: P.resteDu(d) }).catch(() => {});
+  return res;
+}
+
+async function ficheBase64(lead) {
+  try {
+    const snap = await admin.firestore().collection('config').doc('template').get();
+    const tpl = snap.exists ? (snap.data() || {}) : {};
+    const v = lead.vehicle || {};
+    return await buildFiche({ ...lead.reparation, dossier: lead.dossier, vehicule: { marque: v.brand, modele: v.model, annee: v.year, vin: lead.reparation.vin } }, tpl,
+      { adresseEnvoi: adresseEnvoi(), retourInclus: REP.CONFIG.RETOUR_INCLUS });
+  } catch (e) { console.warn('acompte : fiche PDF —', e.message); return null; }
+}
+
+async function mailsAcompte(lead, d, montant, etiquette, erreurEtiquette) {
+  const r = lead.reparation, ct = r.contact || {};
+  const style = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55';
+  const pj = [];
+  if (etiquette && etiquette.pdf) pj.push({ filename: `etiquette-envoi-${lead.dossier}.pdf`, content: etiquette.pdf });
+  const fiche = r.envoi === 'postal' ? await ficheBase64(lead) : null;
+  if (fiche) pj.push({ filename: `prise-en-charge-${lead.dossier}.pdf`, content: fiche });
+  const adr = adresseEnvoi();
+  const envoi = r.envoi !== 'postal' ? '<p>Nous vous appelons pour fixer le dépôt de votre boîtier à l\'atelier de Biarritz.</p>'
+    : etiquette && etiquette.pdf
+      ? '<h3 style="font-size:16px;margin:18px 0 6px">Votre étiquette d\'envoi prépayée est jointe</h3>'
+        + '<ol style="padding-left:18px;margin:0 0 12px">'
+        + '<li><strong>N\'ouvrez pas le boîtier.</strong> Placez-le dans un sachet antistatique (ou un sac plastique), puis dans un carton rigide bien calé.</li>'
+        + (r.instructions ? `<li>${escape(r.instructions)}</li>` : '')
+        + '<li>Glissez la <strong>fiche de prise en charge</strong> (jointe) dans le carton.</li>'
+        + '<li>Imprimez l\'<strong>étiquette</strong> (jointe), collez-la sur le carton et déposez le colis'
+        + (etiquette.transporteur ? ` chez ${escape(etiquette.transporteur)}` : '') + ' (bureau de poste ou point relais selon le transporteur).</li>'
+        + '</ol>'
+        + (etiquette.suivi ? `<p>N° de suivi de votre envoi : <strong>${escape(etiquette.suivi)}</strong></p>` : '')
+      : '<p>Votre étiquette d\'envoi prépayée vous parvient très vite par un second e-mail.'
+        + (adr.length ? ' Si vous préférez expédier le colis vous-même, en envoi suivi, voici l\'adresse :</p><p style="padding:10px 14px;background:#f4f5f7;border-radius:6px">' + adr.map(escape).join('<br>') + '</p>' : '</p>');
+  const html = `<div style="${style}"><p>Bonjour ${escape(ct.prenom || '')},</p>`
+    + `<p>Merci, nous avons bien reçu votre acompte de <strong>${escape(eur(montant))}</strong> pour le dossier <strong>${escape(lead.dossier)}</strong> (${escape(r.boitierNom || '')}). Il sera déduit de votre facture.</p>`
+    + envoi
+    + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma réparation</a></p>`
+    + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
+  await mailPj(ct.email, `Acompte reçu — ${etiquette && etiquette.pdf ? 'votre étiquette d\'envoi, ' : ''}dossier ${lead.dossier}`, html, pj)
+    .catch((e) => console.warn('acompte : mail client —', e.message));
+  const atelier = `<div style="${style}"><p>💶 Acompte payé en ligne : <strong>${escape(eur(montant))}</strong> — dossier <strong>${escape(lead.dossier)}</strong>, devis ${escape(d.num || '')} (${escape(lead.name || '')}).</p>`
+    + (r.envoi !== 'postal' ? '<p>Dépôt à l\'atelier : appeler le client pour fixer le rendez-vous.</p>'
+      : etiquette ? `<p>Étiquette d'envoi créée et envoyée au client${etiquette.transporteur ? ' (' + escape(etiquette.transporteur) + ')' : ''}${etiquette.suivi ? ', suivi ' + escape(etiquette.suivi) : ''}.</p>`
+      : `<p><strong>⚠️ Étiquette d'envoi non créée</strong>${erreurEtiquette ? ' : ' + escape(erreurEtiquette) : ''}. Créez-la depuis la gestion (onglet Réparations, « 📦 Étiquette d'envoi client »).</p>`)
+    + '<p>L\'acompte est enregistré sur le devis et sera déduit de la facture créée depuis ce devis.</p></div>';
+  await mail(NOTIF_TO_EMAIL, `💶 Acompte ${eur(montant)} — ${lead.dossier} — ${lead.name || ''}`, atelier, ct.email);
+}
+
+async function mailPj(to, subject, html, attachments) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !to) return false;
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: NOTIF_TO_EMAIL, subject, html, attachments: attachments && attachments.length ? attachments : undefined }),
+  });
+  if (!r.ok) throw new Error('Resend ' + r.status);
+  return true;
 }
 
 function adresseEnvoi() {
