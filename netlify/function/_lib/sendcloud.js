@@ -236,7 +236,16 @@ async function creerEtiquette(db, leadId, o) {
   return { status: 200, body: { ok: true, sens, suivi, suiviUrl, transporteur, colis, pdf } };
 }
 
+// Statuts Sendcloud d'un colis (parcel.status.id) : 11 = livré, 93 = retiré par le
+// destinataire au point relais ; 2000/1999/1002 = annulé ou annonce échouée.
+const STATUTS_LIVRE = [11, 93];
+const STATUTS_CLOS = [11, 93, 1002, 1999, 2000];
+function estLivre(statutId) { return STATUTS_LIVRE.includes(Number(statutId)); }
+// Plus rien à attendre de ce colis (livré, annulé…) : pas d'alerte « colis immobile ».
+function estClos(statutId) { return STATUTS_CLOS.includes(Number(statutId)); }
+
 module.exports = {
+  estLivre, estClos,
   API, actif, sendcloud, messageErreur, decouperAdresse, telephone, poidsValide, adresseClient, destinataire,
   adresseReceptionEnv, adresseAtelier, idAdresseExpediteur, options, telechargerEtiquette, creerEtiquette, champs,
 };

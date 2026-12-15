@@ -24,7 +24,7 @@
 <script src="/boutique-data.js?v=202612141"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=202612153"/>
+<link rel="stylesheet" href="/gestion.css?v=202612155"/>
 </head>
 <body>
 
@@ -932,7 +932,7 @@
         <button class="filter-chip" id="rchip-expedier" onclick="setRepFilter('expedier')">🚚 À rendre <span class="filter-count" id="rcount-expedier"></span></button>
         <button class="filter-chip" id="rchip-termines" onclick="setRepFilter('termines')">✅ Terminés <span class="filter-count" id="rcount-termines"></span></button>
         <button class="filter-chip" id="rchip-tous" onclick="setRepFilter('tous')">Tous <span class="filter-count" id="rcount-tous"></span></button>
-        <button class="filter-chip" id="rchip-comptes" onclick="setRepFilter('comptes')">🏢 Comptes pro <span class="filter-count" id="rcount-comptes"></span></button>
+        <button class="filter-chip" id="rchip-comptes" onclick="setRepFilter('comptes')">👤 Comptes clients <span class="filter-count" id="rcount-comptes"></span></button>
       </div>
       <div class="fr"><input id="rep-search" type="search" placeholder="Rechercher : n° de dossier ou de commande, client, boîtier, référence, VIN…" autocomplete="off" oninput="paintReparations()"/></div>
 
@@ -1653,7 +1653,7 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=202612153"></script>
+<script src="/gestion.js?v=202612155"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {
