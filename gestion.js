@@ -7888,7 +7888,10 @@ function ligneReparation(d) {
         + (ac ? repInfo('Acompte', fmt(ac.montant || 0) + (ac.statut === 'paye'
             ? ' payé en ligne le ' + new Date(ac.payeLe).toLocaleDateString('fr-FR') + (ac.ref ? ' (Stripe ' + ac.ref + ')' : '')
             : ' demandé le ' + new Date(ac.demandeLe).toLocaleDateString('fr-FR') + ' avec le devis ' + (ac.devisNum || '') + ', pas encore payé')) : '')
-        + (ac && ac.etiquette ? repInfo('Envoi client', (ac.etiquette.nom || ac.etiquette.code) + (ac.etiquette.transporteur ? ' · ' + ac.etiquette.transporteur : '') + ' · ' + String(ac.etiquette.poids).replace('.', ',') + ' kg'
+        + (ac && ac.etiquette ? repInfo('Envoi client', (ac.statut !== 'paye' && (ac.options || []).length > 1
+              ? 'au choix du client : ' + ac.options.map(function(o){ return o.nom || o.code; }).join(', ')
+              : (ac.etiquette.nom || ac.etiquette.code) + (ac.etiquette.transporteur ? ' · ' + ac.etiquette.transporteur : '') + (ac.choixClient ? ' (choisi par le client)' : ''))
+            + ' · ' + String(ac.etiquette.poids).replace('.', ',') + ' kg'
             + (r.suiviAller ? ' — suivi ' + r.suiviAller : ac.statut === 'paye' ? '' : ' — étiquette créée au paiement')) : '')
         + (r.colisAller ? repInfo('Colis du client', (r.colisAller.statut || '') + (r.colisAller.statutLe ? ' · ' + new Date(r.colisAller.statutLe).toLocaleString('fr-FR') : '')) : '')
         + (ac && ac.etiquetteErreur && !r.colisAller ? repInfo('Étiquette client', '⚠️ non créée : ' + ac.etiquetteErreur) : '')
@@ -8060,13 +8063,14 @@ function acModal() {
     + '<div class="fr"><label for="ac-montant">Acompte à payer par carte (€ TTC, déduit de la facture)</label>'
     + '<input id="ac-montant" type="number" min="1" step="0.01" inputmode="decimal"/></div>'
     + '<div class="fr"><label for="ac-poids">Étiquette d\'envoi du client : poids du colis (kg)</label>'
+    + '<p class="btq-note" style="margin:0 0 6px">Cochez les modes d\'envoi proposés : le client choisit le sien juste avant de payer l\'acompte (un seul coché = imposé).</p>'
     + '<div class="sc-poids"><input id="ac-poids" type="number" min="0.1" max="30" step="0.1" inputmode="decimal" value="1"/>'
     + '<button type="button" class="btn-s" onclick="acChargerOptions()">Voir les tarifs</button></div></div>'
     + '<div id="ac-options" class="sc-options"></div>'
     + '<div class="sc-err" id="ac-err" role="alert"></div>'
     + '<div class="sc-actions"><button type="button" class="btn-s" onclick="$(\'ac-modal\').classList.remove(\'open\')">Annuler</button>'
     + '<button type="button" class="btn-p" id="ac-go" onclick="acValider()">Créer le devis et l\'envoyer</button></div>'
-    + '<p class="btq-note">Rien n\'est payé à Sendcloud maintenant : l\'étiquette n\'est créée (et facturée) qu\'une fois l\'acompte réglé, puis envoyée au client avec la fiche de prise en charge.</p>'
+    + '<p class="btq-note">Les prix affichés sont ceux de Sendcloud, payés par l\'atelier. Rien n\'est payé à Sendcloud maintenant : l\'étiquette n\'est créée (et facturée) qu\'une fois l\'acompte réglé, puis envoyée au client avec la fiche de prise en charge.</p>'
     + '</div>';
   document.body.appendChild(m);
   return m;
@@ -8101,7 +8105,8 @@ function demanderAcompte(ref) {
   $('ac-go').disabled = false;
   $('ac-go').textContent = devis ? 'Enregistrer et envoyer le devis' : 'Créer le devis et l\'envoyer';
   m.classList.add('open');
-  acChargerOptions(et && et.code);
+  var dejaProposes = (r.acompte && r.acompte.options || []).map(function(o){ return o.code; });
+  acChargerOptions(dejaProposes.length ? dejaProposes : et && et.code ? [et.code] : null);
 }
 async function acChargerOptions(codeVoulu) {
   var poids = parseFloat(String($('ac-poids').value).replace(',', '.'));
@@ -8112,10 +8117,13 @@ async function acChargerOptions(codeVoulu) {
     var o = await livraisonApi({ action: 'options', poids: poids });
     _acOptions = (o.options || []).slice(0, 20);
     if (!_acOptions.length) { $('ac-options').innerHTML = ''; $('ac-err').textContent = 'Aucune option d\'expédition active dans Sendcloud pour ce poids.'; return; }
-    var choisi = typeof codeVoulu === 'string' ? codeVoulu : (localStorage.getItem('ar_acompte_option') || '');
-    var iChoisi = Math.max(0, _acOptions.findIndex(function(x){ return x.code === choisi; }));
+    // Cochés : ceux déjà proposés sur ce dossier, sinon ceux de la dernière fois, sinon les 3 moins chers.
+    var voulus = Array.isArray(codeVoulu) ? codeVoulu : [];
+    if (!voulus.length) { try { voulus = JSON.parse(localStorage.getItem('ar_acompte_options') || '[]'); } catch (e) { voulus = []; } }
+    var coches = _acOptions.map(function(x){ return voulus.indexOf(x.code) >= 0; });
+    if (coches.indexOf(true) < 0) coches = _acOptions.map(function(x, i){ return i < 3; });
     $('ac-options').innerHTML = _acOptions.map(function(x, i) {
-      return '<label class="sc-opt"><input type="radio" name="ac-opt" value="' + i + '"' + (i === iChoisi ? ' checked' : '') + '/>'
+      return '<label class="sc-opt"><input type="checkbox" name="ac-opt" value="' + i + '"' + (coches[i] ? ' checked' : '') + '/>'
         + '<span><b>' + escHtml(x.nom) + '</b><small>' + escHtml(x.transporteur || '') + '</small></span>'
         + '<em>' + (x.prix != null ? fmt(x.prix) + ' HT' : '—') + '</em></label>';
     }).join('');
@@ -8132,10 +8140,13 @@ function acValider() {
     if (v > 0) prix[inp.dataset.i] = Math.round(v * 100) / 100; else manque = true;
   });
   if (manque) { $('ac-err').textContent = 'Indiquez le prix HT de chaque ligne à tarifer.'; return; }
-  var sel = document.querySelector('input[name="ac-opt"]:checked');
-  var opt = sel && _acOptions[+sel.value];
   var poids = parseFloat(String($('ac-poids').value).replace(',', '.'));
-  if (!opt && !confirm('Aucune option d\'expédition choisie : l\'étiquette ne sera pas créée automatiquement au paiement (vous pourrez la créer à la main). Continuer ?')) return;
+  var proposes = Array.prototype.map.call(document.querySelectorAll('input[name="ac-opt"]:checked'), function(c) {
+    var x = _acOptions[+c.value];
+    return { code: x.code, contrat: x.contrat || null, poids: poids, nom: x.nom || '', transporteur: x.transporteur || '', prix: x.prix };
+  });
+  var opt = proposes[0] || null;
+  if (!opt && !confirm('Aucun mode d\'envoi coché : l\'étiquette ne sera pas créée automatiquement au paiement (vous pourrez la créer à la main). Continuer ?')) return;
 
   // Devis : formulaire rempli depuis la demande (ou devis existant rouvert), prix complétés.
   demandeVersDevis(ref);
@@ -8156,14 +8167,15 @@ function acValider() {
   lierDevisALaDemande(ref, doc);
   var acompte = {
     statut: 'demande', montant: montant, devisId: doc.id, devisNum: doc.num || '', demandeLe: maintenant,
-    etiquette: opt ? { code: opt.code, contrat: opt.contrat || null, poids: poids, nom: opt.nom || '', transporteur: opt.transporteur || '', prix: opt.prix } : null
+    // Étiquette par défaut (1er mode coché) ; le client choisit parmi `options` au paiement.
+    etiquette: opt, options: proposes
   };
   d.reparation.acompte = acompte;
   db.collection(d.collection).doc(d.id).update({ 'reparation.acompte': acompte })
     .catch(function(e){ showNotifBanner('⚠️', 'Acompte non enregistré sur le dossier', e.message || String(e)); });
   localStorage.setItem('ar_acompte_rep', String(montant));
   localStorage.setItem('ar_acompte_poids', String(poids || 1));
-  if (opt) localStorage.setItem('ar_acompte_option', opt.code);
+  if (proposes.length) localStorage.setItem('ar_acompte_options', JSON.stringify(proposes.map(function(o){ return o.code; })));
   $('ac-modal').classList.remove('open');
   renderDash();
   paintDemandes();
@@ -8176,6 +8188,7 @@ function acValider() {
   $('send-message').value = 'Bonjour' + (prenom ? ' ' + prenom : '') + ',\n\n'
     + 'Voici notre devis pour la réparation de votre boîtier (dossier ' + (d.dossier || '') + ').\n\n'
     + 'Pour lancer la prise en charge, réglez l\'acompte de ' + fmt(montant) + ' par carte avec le bouton ci-dessous : il sera déduit de la facture. '
+    + (proposes.length > 1 ? 'Juste avant le paiement, vous choisissez votre mode d\'envoi. ' : '')
     + 'Dès le paiement, vous recevez par e-mail votre étiquette d\'envoi prépayée et la fiche à glisser dans le colis.\n\n'
     + 'Cordialement,\nAREPROG';
   $('send-opt-paie').checked = true;
