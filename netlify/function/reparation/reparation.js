@@ -482,7 +482,7 @@ async function demande(s, body, event) {
   }
   const ct = r.contact;
   if (!texte(v.marque, 60) || !texte(v.modele, 80)) return { status: 400, body: { error: 'Marque et modèle du véhicule requis' } };
-  if (!b && !r.ref) return { status: 400, body: { error: 'Indiquez la référence ou le nom du boîtier' } };
+  if (!r.ref) return { status: 400, body: { error: 'Indiquez la référence lue sur l\'étiquette du boîtier' } };
   if (body.cgv !== true) return { status: 400, body: { error: 'Merci d\'accepter les conditions de prise en charge' } };
 
   const dossier = numeroDossier();
