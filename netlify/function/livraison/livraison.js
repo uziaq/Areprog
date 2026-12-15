@@ -48,6 +48,13 @@ function cheminDemande(event) {
 
 const SC = require('../_lib/sendcloud');
 const MB = require('../_lib/mails-boutique');
+const { buildFiche } = require('../reparation/fiche');
+const REP = require('../../../reparation-data.js');
+
+const SITE = 'https://areprog.fr';
+const NOTIF_TO_EMAIL = 'contact@areprog.fr';
+const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
+const escape = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // ── Signature du webhook ──
 function signatureValide(brut, signature, secret) {
@@ -73,9 +80,59 @@ async function actionEtiquette(body, auteur) {
   if (body.sens === 'sav') return actionEtiquetteRetour(body, auteur);
   const id = lireRef(body.ref);
   if (!id) return { status: 400, body: { error: 'Dossier requis' } };
-  return SC.creerEtiquette(admin.firestore(), id, {
+  const res = await SC.creerEtiquette(admin.firestore(), id, {
     sens: body.sens, code: body.code, contrat: body.contrat, poids: body.poids, nouvelle: !!body.nouvelle, auteur,
   });
+  // Étiquette d'envoi du client créée depuis la gestion (garage de confiance sans
+  // acompte, ou reprise après un échec au paiement de l'acompte) : elle part
+  // aussitôt chez le client avec la fiche de prise en charge.
+  if (res.status === 200 && res.body.sens === 'aller' && body.mailClient !== false) {
+    try { res.body.mailClient = await mailEtiquetteAller(id, res.body); } catch (e) { console.warn('livraison : mail étiquette client —', e.message); res.body.mailClient = false; }
+  }
+  return res;
+}
+
+function adresseEnvoi() {
+  const brut = (process.env.ADRESSE_ENVOI_CALCULATEUR || '').trim();
+  return brut ? brut.split(/\\n|\n|\|/).map((l) => l.trim()).filter(Boolean) : [];
+}
+
+async function mailEtiquetteAller(leadId, etiquette) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const snap = await admin.firestore().collection('leads').doc(leadId).get();
+  const lead = snap.exists ? snap.data() : null;
+  const r = (lead && lead.reparation) || {};
+  const ct = r.contact || {};
+  if (!apiKey || !lead || !ct.email) return false;
+  const pj = [];
+  if (etiquette.pdf) pj.push({ filename: `etiquette-envoi-${lead.dossier}.pdf`, content: etiquette.pdf });
+  try {
+    const t = await admin.firestore().collection('config').doc('template').get();
+    const v = lead.vehicle || {};
+    const fiche = await buildFiche({ ...r, dossier: lead.dossier, vehicule: { marque: v.brand, modele: v.model, annee: v.year, vin: r.vin } },
+      t.exists ? (t.data() || {}) : {}, { adresseEnvoi: adresseEnvoi(), retourInclus: REP.CONFIG.RETOUR_INCLUS });
+    if (fiche) pj.push({ filename: `prise-en-charge-${lead.dossier}.pdf`, content: fiche });
+  } catch (e) { console.warn('livraison : fiche PDF —', e.message); }
+  const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
+    + `<p>Bonjour ${escape(ct.prenom || '')},</p>`
+    + `<p>Voici votre <strong>étiquette d'envoi prépayée</strong> pour le dossier <strong>${escape(lead.dossier)}</strong> (${escape(r.boitierNom || '')}).</p>`
+    + '<ol style="padding-left:18px;margin:0 0 12px">'
+    + '<li><strong>N\'ouvrez pas le boîtier.</strong> Placez-le dans un sachet antistatique (ou un sac plastique), puis dans un carton rigide bien calé.</li>'
+    + (r.instructions ? `<li>${escape(r.instructions)}</li>` : '')
+    + '<li>Glissez la <strong>fiche de prise en charge</strong> (jointe) dans le carton.</li>'
+    + '<li>Imprimez l\'<strong>étiquette</strong> (jointe), collez-la sur le carton et déposez le colis'
+    + (etiquette.transporteur ? ` chez ${escape(etiquette.transporteur)}` : '') + ' (bureau de poste ou point relais selon le transporteur).</li>'
+    + '</ol>'
+    + (etiquette.suivi ? `<p>N° de suivi de votre envoi : <strong>${escape(etiquette.suivi)}</strong></p>` : '')
+    + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma réparation</a></p>`
+    + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [ct.email], reply_to: NOTIF_TO_EMAIL, subject: `Votre étiquette d'envoi — dossier ${lead.dossier}`, html, attachments: pj.length ? pj : undefined }),
+  });
+  if (!res.ok) throw new Error('Resend ' + res.status);
+  return true;
 }
 
 async function actionPdf(body) {
@@ -150,6 +207,21 @@ async function actionSav(body, auteur) {
 }
 
 
+// Colis du client livré à l'atelier (étiquette « aller ») : le dossier passe tout seul
+// de « Demande enregistrée » à « Pièce reçue », comme le bouton « → Colis reçu » de la gestion.
+function majReception(lead, sens, statutId, quand) {
+  const r = (lead && lead.reparation) || {};
+  if (sens !== 'aller' || !lead || lead.source !== 'reparation' || !SC.estLivre(statutId)) return {};
+  if ((r.etape || 'enregistree') !== 'enregistree') return {};
+  const maj = {
+    'reparation.etape': 'recue',
+    'reparation.recueAuto': quand,
+    etapes: admin.firestore.FieldValue.arrayUnion({ etape: 'recue', at: quand, par: 'sendcloud' }),
+  };
+  if (lead.status === 'nouveau') maj.status = 'traite';
+  return maj;
+}
+
 // ── Webhook : statut du colis ──
 async function webhook(event) {
   const json = (status, body) => ({ statusCode: status, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -188,6 +260,7 @@ async function webhook(event) {
   };
   if (p.tracking_number) maj['reparation.' + f.suivi] = String(p.tracking_number).slice(0, 60);
   if (p.tracking_url) maj['reparation.' + f.colis + '.suiviUrl'] = String(p.tracking_url).slice(0, 500);
+  Object.assign(maj, majReception(snap.data(), sens, p.status && p.status.id, quand));
   await snap.ref.update(maj);
   return json(200, { recu: true });
 }
@@ -232,4 +305,4 @@ exports.handler = async (event) => {
   }
 };
 
-exports._test = { signatureValide, decouperAdresse: SC.decouperAdresse, telephone: SC.telephone, destinataire: SC.destinataire, poidsValide: SC.poidsValide };
+exports._test = { signatureValide, majReception, decouperAdresse: SC.decouperAdresse, telephone: SC.telephone, destinataire: SC.destinataire, poidsValide: SC.poidsValide };

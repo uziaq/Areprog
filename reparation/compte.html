@@ -161,6 +161,8 @@
         + acompte(d)
         + factures(d.factures)
         + (btq ? retour(d) : '')
+        + (d.factureMensuelle && !(d.factures && d.factures.length) && (d.etape === 'prete' || fini)
+          ? '<ul class="rc-facts"><li class="rc-fact rc-fact--ok"><span>Réparation reportée sur votre <b>facture groupée de fin de mois</b></span></li></ul>' : '')
         + '<details' + (ouvert === d.dossier ? ' open' : '') + '><summary>Historique et documents</summary>'
         + '<ul class="rc-histo">' + histo + '</ul>'
         + '<div class="rc-d-liens">'
@@ -245,7 +247,7 @@
     function factures(liste) {
       if (!liste || !liste.length) return '';
       return '<ul class="rc-facts">' + liste.map(function (f) {
-        var nom = 'Facture ' + esc(f.num);
+        var nom = (f.groupee ? 'Facture groupée ' : 'Facture ') + esc(f.num);
         if (f.reste <= 0) return '<li class="rc-fact rc-fact--ok"><span>' + nom + ' réglée</span><b>' + esc(eur(f.ttc)) + ' TTC</b></li>';
         return '<li class="rc-fact rc-fact--due"><span>' + nom + ' · reste à régler <b>' + esc(eur(f.reste)) + '</b></span>'
           + (f.lien ? '<a class="btn btn-primary" href="' + esc(f.lien) + '" rel="noopener">Payer ' + esc(eur(f.reste)) + ' par carte</a>'

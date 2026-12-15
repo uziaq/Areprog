@@ -18,6 +18,7 @@
 // envoi déclenché par le navigateur de la gestion).
 
 const admin = require('firebase-admin');
+const push = require('./push');
 
 const DEFAULT_FROM = 'AREPROG <contact@areprog.fr>';
 const JOURNAL = 'mailsAuto';
@@ -78,6 +79,31 @@ const TYPES = [
 ];
 const IDS = new Set(TYPES.map((t) => t.id));
 
+// Notification push envoyée en plus de chaque mail « atelier » (cf. _lib/push.js),
+// même si le mail lui-même est désactivé : titre + onglet de la gestion ouvert
+// au toucher. Le corps de la notification est l'objet du mail.
+const PUSH = {
+  'rdv-rappel': { titre: '⏰ Rappel de RDV', onglet: 'agenda' },
+  'rdv-demande-atelier': { titre: '📅 Nouvelle demande de RDV', onglet: 'agenda' },
+  'lead-atelier': { titre: '📩 Nouvelle demande', onglet: 'demandes' },
+  'compte-pro-atelier': { titre: '🏢 Nouveau compte pro', onglet: 'reparations' },
+  'reparation-atelier': { titre: '🔧 Nouvelle réparation', onglet: 'reparations' },
+  'acompte-atelier': { titre: '💶 Acompte payé', onglet: 'reparations' },
+  'commande-atelier': { titre: '🛒 Nouvelle commande', onglet: 'boutique' },
+  'paiement-atelier': { titre: '💳 Paiement reçu', onglet: 'liste' },
+  'impaye-alerte': { titre: '⚠️ Facture impayée', onglet: 'liste' },
+};
+
+async function pousser(type, msg) {
+  const p = PUSH[type];
+  if (!p) return;
+  await push.notifier(type, {
+    title: p.titre,
+    body: msg.pushBody || msg.subject || '',
+    url: '/gestion?onglet=' + p.onglet,
+  });
+}
+
 let cache = { t: 0, off: {} };
 const CACHE_MS = 20 * 1000;
 
@@ -115,6 +141,7 @@ async function envoyer(type, msg) {
   const to = Array.isArray(msg.to) ? msg.to : [msg.to];
   const base = { type, to, subject: String(msg.subject || '').slice(0, 300), ref: msg.ref || '' };
   if (!to[0]) return { envoye: false };
+  await pousser(type, msg);
   if (!(await estActif(type))) {
     await journaliser({ ...base, statut: 'desactive' });
     return { envoye: false, desactive: true };
@@ -164,4 +191,4 @@ async function envoyer(type, msg) {
   return { envoye: true, id };
 }
 
-module.exports = { TYPES, IDS, envoyer, estActif, lireConfig, journaliser, JOURNAL };
+module.exports = { TYPES, IDS, PUSH, pousser, envoyer, estActif, lireConfig, journaliser, JOURNAL };

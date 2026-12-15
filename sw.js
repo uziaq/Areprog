@@ -1,4 +1,4 @@
-// AREPROG — Service Worker v2
+// AREPROG — Service Worker v3
 // Cache hors-ligne + notifications push en arrière-plan
 
 // Incrémenter à chaque changement de stratégie : l'activation purge les
@@ -131,30 +131,36 @@ self.addEventListener('fetch', function(e) {
   }
 });
 
-// Réception d'un push
+// Réception d'un push (envoyé par netlify/function/_lib/push.js)
 self.addEventListener('push', function(e) {
-  var data = e.data ? e.data.json() : {};
+  var data = {};
+  try { data = e.data ? e.data.json() : {}; } catch (err) { data = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(
     self.registration.showNotification(data.title || 'AREPROG', {
       body: data.body || '',
       icon: '/favicon-512.png',
       badge: '/favicon-32x32.png',
-      tag: 'areprog-rdv',
+      // Un tag distinct par événement : deux demandes ne s'écrasent pas.
+      tag: data.tag || ('areprog-' + Date.now()),
+      data: { url: data.url || '/gestion' },
     })
   );
 });
 
-// Clic sur notification
+// Clic sur notification : ouvre (ou ramène) la gestion sur le bon onglet
 self.addEventListener('notificationclick', function(e) {
   e.notification.close();
+  var cible = new URL((e.notification.data && e.notification.data.url) || '/gestion', self.location.origin).href;
   e.waitUntil(
-    clients.matchAll({ type: 'window' }).then(function(list) {
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(list) {
       for (var i = 0; i < list.length; i++) {
-        if (list[i].url.includes('areprog.fr') && 'focus' in list[i]) {
-          return list[i].focus();
+        var c = list[i];
+        if (new URL(c.url).pathname.indexOf('/gestion') === 0 && 'focus' in c) {
+          c.postMessage({ type: 'OUVRIR_URL', url: cible });
+          return c.focus();
         }
       }
-      if (clients.openWindow) return clients.openWindow('https://areprog.fr/gestion');
+      if (clients.openWindow) return clients.openWindow(cible);
     })
   );
 });

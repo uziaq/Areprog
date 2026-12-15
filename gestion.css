@@ -1485,6 +1485,54 @@ a.tb-icon-btn{text-decoration:none}
   .rep-cols{grid-template-columns:1fr}
 }
 
+/* ── Comptes clients (filtre de l'onglet Réparations + fiche en fenêtre) ── */
+.cc-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.cc-ligne .rep-top{grid-template-columns:150px minmax(0,1fr) 120px auto}
+.cc-stat{font-size:12.5px;color:var(--text-dim);text-align:right;line-height:1.3}
+.cc-stat b{font-family:var(--fm);font-size:15px;color:var(--text)}
+.cc-stat small{display:block;color:var(--blue);font-size:11.5px}
+.rdv-box.cc-box{width:760px;max-width:100%;position:relative}
+.cc-x{position:absolute;top:14px;right:14px;border:none;background:transparent;font-size:18px;color:var(--muted);cursor:pointer;padding:4px 8px}
+.cc-tete{padding-right:28px;margin-bottom:14px}
+.cc-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.cc-contacts{display:flex;flex-wrap:wrap;gap:6px}
+.cc-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 16px}
+.cc-kpis>div{background:var(--bg3);border-radius:6px;padding:8px 10px}
+.cc-kpis b{display:block;font-family:var(--fm);font-size:16px;color:var(--text)}
+.cc-kpis span{font-size:11.5px;color:var(--muted)}
+.cc-kpis .due b{color:var(--red)}
+.cc-liste{margin:0 0 16px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cc-dos{display:grid;grid-template-columns:130px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 10px;font-size:13px;cursor:pointer;border-top:1px solid var(--line)}
+.cc-dos:first-child{border-top:none}
+.cc-dos:hover{background:var(--bg3)}
+.cc-dos .rep-num{width:auto}
+.cc-dos-main{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-dim)}
+.cc-dos-main b{color:var(--text);font-weight:600}
+.cc-dos-etape{font-size:11.5px;padding:2px 7px;border-radius:3px;background:rgba(13,91,175,.1);color:var(--blue);white-space:nowrap}
+.cc-dos-etape.ok{background:rgba(11,122,82,.12);color:var(--green)}
+.cc-dos-etape.off{background:var(--bg3);color:var(--muted)}
+.cc-vide{padding:12px;font-size:13px;color:var(--muted)}
+.cc-cond{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:0 0 16px;font-size:13px}
+.cc-cond label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.cc-cond small{color:var(--muted);font-size:11.5px}
+.cc-edit{margin:0 0 16px}
+.cc-edit summary{cursor:pointer;list-style:revert}
+.cc-grille,.cc-pro{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.cc-pro{grid-column:1/-1}
+.cc-pro[hidden]{display:none}
+.cc-grille .fr input,.cc-grille .fr select{width:100%}
+.cc-actions{margin-top:0;padding-top:0;border-top:none}
+.cc-danger{color:var(--red)}
+@media(max-width:1000px){
+  .cc-ligne .rep-top{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:640px){
+  .cc-kpis{grid-template-columns:1fr 1fr}
+  .cc-dos{grid-template-columns:minmax(0,1fr) auto}
+  .cc-dos .rep-date,.cc-dos .rep-prix{display:none}
+  .cc-grille,.cc-pro{grid-template-columns:1fr}
+}
+
 /* ── Recherche rapide Ctrl/⌘+K ── */
 .qs-modal{position:fixed;inset:0;z-index:400;background:var(--overlay);display:flex;justify-content:center;align-items:flex-start;padding:11vh 16px 16px}
 .qs-modal[hidden]{display:none}
@@ -1635,9 +1683,34 @@ body.qs-open{overflow:hidden}
 .ac-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;border-bottom:1px dashed var(--line);padding:4px 0}
 .ac-ligne b{font-family:var(--fm);white-space:nowrap}
 .ac-prix{max-width:110px}
+/* Réparations : tableau de bord et facturation pro groupée */
+.rd-tete{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.rd-periodes{display:flex;gap:6px;flex-wrap:wrap}
+.rd-h{font-family:var(--fh);font-size:15px;font-weight:700;margin:16px 0 8px}
+.rd-note{font-size:12px;color:var(--muted);margin:6px 0 10px}
+.rd-table{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rd-row{display:grid;grid-template-columns:minmax(0,2.4fr) .8fr .8fr 1fr minmax(0,2fr);gap:10px;align-items:center;padding:8px 12px;font-size:13px;border-top:1px solid var(--line)}
+.rd-row:first-child{border-top:0}
+.rd-head{background:var(--bg3);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.rd-nom{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-ca{position:relative;display:flex;align-items:center;min-height:22px}
+.rd-ca i{position:absolute;left:0;top:3px;bottom:3px;background:rgba(13,91,175,.14);border-radius:3px}
+.rd-ca b{position:relative;font-family:var(--fm);font-weight:600;padding-left:6px}
+.rd-groupe{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.rd-groupe.is-mensuel{border-color:var(--blue)}
+.rd-g-tete{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:8px}
+.rd-g-tete small,.rd-g-total small{display:block;font-size:11.5px;color:var(--muted);font-weight:400}
+.rd-g-total{font-family:var(--fm);font-weight:700;text-align:right;white-space:nowrap}
+.rd-g-ligne{display:grid;grid-template-columns:150px minmax(0,1fr) 90px 110px;gap:10px;font-size:12.5px;padding:4px 0;border-top:1px dashed var(--line)}
+.rd-g-ligne b{font-family:var(--fm);text-align:right;font-weight:600}
+.rd-g-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap}
 @media (max-width:768px){
   .btq-kpis{grid-template-columns:1fr 1fr}
   .btq-stock-liste{grid-template-columns:1fr}
+  .rd-row{grid-template-columns:minmax(0,1.6fr) .6fr .6fr minmax(0,1.4fr)}
+  .rd-row>span:nth-child(4){display:none}
+  .rd-g-ligne{grid-template-columns:minmax(0,1fr) auto}
+  .rd-g-ligne>span:nth-child(2),.rd-g-ligne>span:nth-child(3){display:none}
 }
 
 /* ── Onglet « Mails auto » (gestion.js : loadMailsAuto / renderMailsAuto) ── */
@@ -1708,3 +1781,20 @@ body.qs-open{overflow:hidden}
 .btq-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:400;max-width:min(92vw,520px);padding:10px 16px;border-radius:8px;background:#1a1c1f;color:#fff;font-size:13.5px;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .2s,transform .2s}
 .btq-toast.on{opacity:1;transform:translate(-50%,0)}
 @media (max-width:767px){.btq-toast{bottom:84px}}
+
+/* ── Notifications push (onglet Mails auto + rappel sur Aujourd'hui) ── */
+.push-card{margin:0 0 16px;padding:14px 16px}
+.push-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.push-titre{font-family:var(--fh);font-size:17px;font-weight:700}
+.push-etat{font-size:13px;color:var(--muted);margin-top:3px;max-width:620px;line-height:1.45}
+.push-actions{display:flex;gap:6px;flex-wrap:wrap}
+.push-sous{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+.push-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 16px}
+.push-type{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;padding:4px 0;cursor:pointer}
+.push-liste{list-style:none;margin:0;padding:0}
+.push-liste li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}
+.push-liste li:first-child{border-top:0}
+.push-liste small{display:block;color:var(--muted);font-size:12px}
+.push-nudge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eaf2fc;border:1px solid #bcd3ef;border-radius:var(--radius-lg,8px);padding:10px 14px;margin:0 0 14px;font-size:13.5px;line-height:1.45}
+.push-nudge>span{flex:1 1 260px}
+[data-theme="dark"] .push-nudge{background:rgba(13,91,175,.18);border-color:rgba(13,91,175,.45)}
