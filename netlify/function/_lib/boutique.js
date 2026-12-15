@@ -108,7 +108,7 @@ async function clientPour(db, lead) {
   const veh = { id: 'cv' + Date.now(), vm: v.brand || '', vmo: v.model || '', vmot: v.engine || '', van: v.year || '', vim: '', notes: '', photos: [], videos: [] };
   const r = lead.reparation;
   const nouveau = {
-    id: Date.now(), nom: r.societe || `${ct.prenom || ''} ${ct.nom || ''}`.trim() || 'Client boutique', tel: ct.tel || '', email: ct.email || '',
+    id: Date.now(), nom: r.societe || `${ct.prenom || ''} ${ct.nom || ''}`.trim() || 'Client', tel: ct.tel || '', email: ct.email || '',
     adr: ct.adresse || '', ville: `${ct.cp || ''} ${ct.ville || ''}`.trim(), type: r.profil === 'pro' ? 'pro' : 'particulier',
     siret: r.siret || '', tvaIntra: r.tva || '', vehs: [veh], documents: [],
     vm: veh.vm, vmo: veh.vmo, vmot: veh.vmot, van: veh.van, vim: '',
@@ -145,4 +145,4 @@ async function creerFacture(db, leadId, lead, paiement) {
   return doc;
 }
 
-module.exports = { BTQ, ETAPES, ANNULEE, numeroDossier, lireStock, stripe, lignesFacture, creerFacture, round2, todayParis };
+module.exports = { BTQ, ETAPES, ANNULEE, numeroDossier, lireStock, stripe, lignesFacture, creerFacture, round2, todayParis, genNum, clientPour, TVA_RATE };

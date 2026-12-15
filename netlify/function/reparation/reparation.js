@@ -333,7 +333,7 @@ function avancement(doc) {
     suiviAller: r.suiviAller || '',
     // Devis complémentaire proposé après diagnostic (détail ajouté par moi()).
     complement: r.complement && ['propose', 'accepte', 'refuse'].indexOf(r.complement.statut) >= 0
-      ? { statut: r.complement.statut, proposeLe: r.complement.proposeLe || null, reponduLe: r.complement.reponduLe || null }
+      ? { statut: r.complement.statut, proposeLe: r.complement.proposeLe || null, reponduLe: r.complement.reponduLe || null, fraisDiagnostic: S.FRAIS_DIAGNOSTIC_TTC }
       : null,
     // Étiquette retour programmée : créée automatiquement au paiement du solde.
     retourAuPaiement: !!(r.retourAuto && r.retourAuto.statut === 'attente' && !(r.colis && r.colis.parcelId)),
@@ -470,6 +470,10 @@ async function complement(s, body) {
     return { status: 409, body: { error: res.deja === 'accepte' ? 'Vous avez déjà accepté ce devis.' : res.deja === 'refuse' ? 'Vous avez déjà refusé ce devis.' : 'Ce devis n\'attend plus de réponse : contactez-nous au 06 67 92 46 30.' } };
   }
   const lead = res.lead, r = lead.reparation;
+  let fd = null;
+  if (choix === 'refuser') {
+    try { fd = await S.creerFactureDiagnostic(db, t.ref.id); } catch (e) { console.error('reparation : facture de diagnostic —', e.message); fd = { erreur: e.message }; }
+  }
   try {
     await envoyerMail({
       to: NOTIF_TO_EMAIL, replyTo: r.contact && r.contact.email,
@@ -477,7 +481,10 @@ async function complement(s, body) {
       html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'
         + `<p>Le client a <strong>${choix === 'accepter' ? 'accepté' : 'refusé'}</strong> le devis complémentaire ${escape(res.c.devisNum || '')} du dossier <strong>${escape(lead.dossier)}</strong> (${escape(r.boitierNom || '')}).</p>`
         + (choix === 'accepter' ? '<p>Le dossier est passé en « Réparation en cours ».</p>'
-          : '<p>Le dossier est passé en « Retour sans réparation » et le devis est annulé. Facturez ce qui doit l\'être (ou rien), puis préparez l\'étiquette retour : elle n\'est créée qu\'une fois les factures du dossier réglées.</p>')
+          : '<p>Le dossier est passé en « Retour sans réparation », le devis complémentaire est annulé.</p>'
+            + (fd && fd.num ? `<p>Facture de diagnostic <strong>${escape(fd.num)}</strong> (${escape(eur(fd.ttc))} TTC) créée automatiquement${fd.acompte ? `, acompte de ${escape(eur(fd.acompte))} transféré dessus (devis initial annulé)` : ''}.${fd.trop ? ` <strong>⚠️ L'acompte dépasse les frais : ${escape(eur(fd.trop))} à rembourser au client.</strong>` : ''}</p>`
+              : `<p><strong>⚠️ Facture de diagnostic non créée${fd && fd.erreur ? ' : ' + escape(fd.erreur) : ''}</strong> — à faire à la main (${S.FRAIS_DIAGNOSTIC_TTC} € TTC, acompte déduit).</p>`)
+            + '<p>Préparez l\'étiquette retour (« 📦 Étiquette retour au paiement ») : elle est créée dès que le client a réglé.</p>')
         + '</div>',
     });
   } catch (e) { console.warn('reparation : notification réponse devis —', e.message); }

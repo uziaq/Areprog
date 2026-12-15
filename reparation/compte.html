@@ -204,7 +204,8 @@
           + '<div class="rc-compl-act">'
           + '<button type="button" class="btn btn-primary rc-rep" data-choix="accepter">Accepter (' + esc(pro ? eur(c.ht) + ' HT' : eur(c.ttc) + ' TTC') + ')</button>'
           + '<button type="button" class="btn rc-compl-refus rc-rep" data-choix="refuser">Refuser : retour sans réparation</button>'
-          + '</div><p class="rc-err" role="alert"></p></div>';
+          + '</div><p class="rc-retour">En cas de refus, seuls les frais de diagnostic (' + esc(eur(c.fraisDiagnostic || 59)) + ' TTC) sont facturés, acompte déduit, et le boîtier vous est renvoyé en l\'état.</p>'
+          + '<p class="rc-err" role="alert"></p></div>';
       }
       return '<div class="rc-compl rc-compl--fait"><h4>Devis complémentaire ' + esc(c.num || '') + '</h4>'
         + '<p>' + (c.statut === 'accepte' ? '✓ Accepté le ' + esc(date(c.reponduLe)) + ' : réparation lancée.'
@@ -216,7 +217,7 @@
       var bloc = b.closest('.rc-compl'), n = bloc.getAttribute('data-dossier'), choix = b.getAttribute('data-choix');
       var msg = choix === 'accepter'
         ? 'Confirmer votre accord sur le devis complémentaire ? Nous lançons la réparation.'
-        : 'Confirmer le refus du devis ? Votre boîtier vous sera renvoyé sans réparation, dans l\'état où nous l\'avons reçu.';
+        : 'Confirmer le refus du devis ? Votre boîtier vous sera renvoyé sans réparation, dans l\'état où nous l\'avons reçu. Les frais de diagnostic sont facturés, acompte déduit.';
       if (!confirm(msg)) return;
       bloc.querySelectorAll('.rc-rep').forEach(function (x) { x.disabled = true; });
       R.api('complement', { dossier: n, choix: choix }).then(function () { ouvert = n; espace(); },

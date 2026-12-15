@@ -11,6 +11,7 @@
 //                       (une étape revisitée renvoie un e-mail, un double appel non).
 //   facturesDossier()   factures liées au dossier (`demandeRef == 'leads:<id>'`)
 //   soldeDossier()      reste dû total de ces factures → règle « solde avant retour »
+//   creerFactureDiagnostic()  devis complémentaire refusé → facture de 59 € TTC, acompte déduit
 //
 // Pas de SMS : aucun fournisseur n'est configuré (Resend ne fait que l'e-mail).
 
@@ -18,6 +19,9 @@ const P = require('./paiement');
 const BQ = require('./boutique');
 
 const SITE = P.SITE;
+// Frais de diagnostic facturés quand le client refuse le devis complémentaire
+// (décision d'Arthur, 2026-12-15) ; l'acompte déjà payé vient en déduction.
+const FRAIS_DIAGNOSTIC_TTC = 59;
 const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
 
@@ -98,6 +102,60 @@ async function blocageRetour(db, leadId, lead) {
   return null;
 }
 
+// ── Facture de diagnostic (devis complémentaire refusé) ─────────────────
+// Facture « créée » de FRAIS_DIAGNOSTIC_TTC, liée au dossier (demandeRef) : elle s'affiche
+// dans l'espace client avec son bouton Payer. L'acompte payé sur le devis initial y est
+// transféré (retiré du devis, qui est annulé : le forfait ne sera pas réalisé), pour ne
+// jamais être compté deux fois. Idempotent via `reparation.factureDiagnostic`.
+async function creerFactureDiagnostic(db, leadId) {
+  const leadRef = db.collection('leads').doc(String(leadId));
+  const snap = await leadRef.get();
+  if (!snap.exists) return null;
+  const lead = snap.data();
+  const r = lead.reparation || {};
+  if (r.factureDiagnostic && r.factureDiagnostic.id) return { deja: true, ...r.factureDiagnostic };
+  const docsSnap = await db.collection('docs').get();
+  const docs = docsSnap.docs.map((x) => x.data()).filter((d) => d && d.id != null);
+  const cl = await BQ.clientPour(db, lead);
+  const taux = BQ.TVA_RATE;
+  const ht = Math.round(FRAIS_DIAGNOSTIC_TTC / (1 + taux / 100) * 10000) / 10000;
+  const id = Date.now();
+  const v = lead.vehicle || {};
+  // Acompte du devis initial (payé en ligne ou à la main) → transféré sur cette facture.
+  const devisInitial = r.acompte && r.acompte.devisId ? docs.find((d) => String(d.id) === String(r.acompte.devisId))
+    : docs.find((d) => d.type === 'devis' && d.demandeRef === 'leads:' + leadId && !d.complementDe && d.statut !== 'annulé');
+  const acompte = devisInitial && devisInitial.acompte && devisInitial.acompte.recu
+    ? { ...devisInitial.acompte, note: `Acompte versé sur le devis ${devisInitial.num || ''}`.trim(), ttc: FRAIS_DIAGNOSTIC_TTC,
+      solde: Math.max(0, P.round2(FRAIS_DIAGNOSTIC_TTC - (Number(devisInitial.acompte.montant) || 0))) }
+    : null;
+  const doc = {
+    id, type: 'facture', num: BQ.genNum('FAC', docs), date: BQ.todayParis(), ech: BQ.todayParis(), statut: 'créé',
+    cn: cl.nom, ca: cl.adr || '', cv: cl.ville || '', ct: cl.tel || '', ce: cl.email || (r.contact || {}).email || '', csiret: cl.siret || '', ctva: cl.tvaIntra || '',
+    vm: v.brand || '', vmo: v.model || '', vmot: v.engine || '', van: v.year || '', vim: '', vkm: '',
+    lines: [{ id: id + 0.1, label: 'FRAIS DE DIAGNOSTIC — ' + (r.boitierNom || 'boîtier électronique'), qte: 1, pu: ht, ref: '', remise: 0, remiseType: 'pct',
+      desc: `Dossier ${lead.dossier || ''} · devis complémentaire refusé, retour du boîtier sans réparation` }],
+    gains: null, customGains: [], declare: true, tvaRate: taux,
+    htBrut: ht, remiseLignes: 0, remiseGlobale: { type: 'none', val: 0, montant: 0 }, remiseTotale: 0,
+    ht, tva: ht * taux / 100, ttc: FRAIS_DIAGNOSTIC_TTC,
+    notes: `Dossier ${lead.dossier || ''} : devis complémentaire refusé, boîtier renvoyé sans réparation.`
+      + (acompte ? ` Acompte de ${eur(acompte.montant)} déduit.` : ''),
+    nint: 'Facture créée automatiquement au refus du devis complémentaire (espace client).',
+    acompte, paiements: [], motif: '', delai: '', sigclient: false, accordUsage: null,
+    demandeRef: 'leads:' + leadId, source: 'reparation',
+  };
+  if (P.resteDu(doc) <= 0) doc.statut = 'payé';
+  doc.payToken = P.nouveauJeton();
+  await db.collection('docs').doc(String(id)).set(doc);
+  if (devisInitial && devisInitial.statut !== 'annulé') {
+    const maj = { statut: 'annulé', motifAnnulation: `Devis complémentaire refusé : facture de diagnostic ${doc.num}` };
+    if (acompte) { maj.acompte = null; maj.acompteTransfere = { factureId: id, num: doc.num, montant: acompte.montant }; }
+    await db.collection('docs').doc(String(devisInitial.id)).update(maj);
+  }
+  const info = { id, num: doc.num, ttc: FRAIS_DIAGNOSTIC_TTC, acompte: acompte ? acompte.montant : 0, trop: acompte ? Math.max(0, P.round2(acompte.montant - FRAIS_DIAGNOSTIC_TTC)) : 0 };
+  await leadRef.update({ 'reparation.factureDiagnostic': info });
+  return info;
+}
+
 // ── Devis complémentaire ────────────────────────────────────────────────
 // Lignes du devis telles que le client les voit (libellé, quantité, total HT).
 function lignesDevis(d) {
@@ -161,8 +219,14 @@ async function contenuMail(db, leadId, lead, etape) {
       : '<p>Le diagnostic est fait et la panne entre dans le forfait : la réparation est en cours (intervention sur la carte puis essais sur banc).</p>';
   } else if (etape === 'non_reparee') {
     const s = await soldeDossier(db, leadId);
+    const liens = [];
+    if (P.actif()) for (const f of s.factures) if (P.resteDu(f) > 0) liens.push({ f, url: await P.assurerLien(db, f) });
+    const fd = r.factureDiagnostic;
     corps = '<p>Vous avez choisi de ne pas faire réaliser le devis complémentaire : votre boîtier vous est renvoyé <strong>sans réparation</strong>, dans l\'état où nous l\'avons reçu.</p>'
-      + (s.reste > 0 ? `<p>Reste à régler avant le retour : <strong>${escape(eur(s.reste))}</strong>. Le paiement se fait par carte depuis votre espace client.</p>` : '<p>Nous préparons le colis retour : vous recevez le n° de suivi dès l\'expédition.</p>');
+      + (fd ? `<p>Seuls les <strong>frais de diagnostic (${escape(eur(fd.ttc))} TTC)</strong> sont facturés${fd.acompte ? `, acompte de ${escape(eur(fd.acompte))} déduit` : ''}.</p>` : '')
+      + (s.reste > 0 ? `<p>Reste à régler avant le retour : <strong>${escape(eur(s.reste))}</strong>. Le boîtier repart en envoi suivi dès le paiement.</p>`
+          + liens.map((x) => `<p>${bouton(x.url, `Payer ${escape(eur(P.resteDu(x.f)))} par carte`, '#0b7a52')} <span style="color:#666;font-size:12.5px">facture ${escape(x.f.num || '')}</span></p>`).join('')
+        : '<p>Rien à régler : nous préparons le colis retour, vous recevez le n° de suivi dès l\'expédition.</p>');
   } else if (etape === 'prete' && !btq) {
     const s = await soldeDossier(db, leadId);
     const liens = [];
@@ -243,6 +307,7 @@ async function notifierEtape(db, leadId, o) {
 }
 
 module.exports = {
+  FRAIS_DIAGNOSTIC_TTC, creerFactureDiagnostic,
   ETAPES, ANNULEE, SANS_MAIL, etapesVisibles, libelleEtape, facturesDossier, soldeDossier, blocageRetour,
   lignesDevis, devisComplement, contenuMail, notifierEtape, envoyerMail, eur, escape,
 };
