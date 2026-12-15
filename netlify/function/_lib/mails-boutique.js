@@ -132,6 +132,17 @@ async function contenuEtape(db, leadId, lead, etape) {
     };
   }
 
+  // Commande pro à 30 jours : le clonage est facturé à terme, le renvoi n'attend pas le règlement.
+  if (etape === 'prete' && clonage && b.paiementMode === '30j') {
+    return {
+      type: 'commande-prete',
+      sujet: `Clone prêt — commande ${lead.dossier}`,
+      html: cadre(lead, `<p>Bonne nouvelle : le clonage est terminé. Le calculateur d'occasion porte maintenant les données de votre calculateur d'origine et a été contrôlé.</p>`
+        + `<p>Le clonage (${escape(eur(b.prix && b.prix.plusTard != null ? b.prix.plusTard : BTQ.CONFIG.CLONAGE_TTC))} TTC) est facturé à ${BTQ.CONFIG.ECHEANCE_JOURS} jours, comme le calculateur : `
+        + `${retrait ? 'vous pouvez retirer vos deux calculateurs à l\'atelier sans attendre.' : 'nous vous renvoyons vos deux calculateurs sans attendre le règlement, et vous recevez le n° de suivi par e-mail.'}</p>`),
+    };
+  }
+
   if (etape === 'prete' && clonage) {
     const { facture, lien } = await factureClonage(db, leadId);
     if (!facture) return { raison: 'facture-clonage', message: 'Aucune facture de clonage à régler sur ce dossier : créez-la (→ Devis clonage, puis facture), puis renvoyez l\'e-mail.' };

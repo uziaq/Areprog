@@ -24,11 +24,28 @@
   function option() { return document.querySelector('input[name="option"]:checked').value; }
   function livraison() { return document.querySelector('input[name="livraison"]:checked').value; }
 
+  // ── Compte pro : tarif revendeur (−REMISE_PRO % HT) et, si activé, paiement à 30 jours ──
+  var cond = null; // réponse de l'action 'conditionsPro' pour le compte connecté
+  function estPro() { var c = R.connecte() && R.compte(); return !!(c && c.type === 'pro'); }
+  function profil() { return estPro() ? 'pro' : undefined; }
+  function aTerme() { var r = document.querySelector('input[name="paiement"]:checked'); return !!(cond && cond.paiement30j && r && r.value === '30j'); }
+  function chargerConditions() {
+    cond = null;
+    if (!estPro()) { recap(); return; }
+    R.api('conditionsPro', {}).then(function (j) { cond = j; recap(); }).catch(function () { cond = null; recap(); });
+  }
+  function prixTexte(ttc) {
+    // Compte pro : prix HT remisé en premier, c'est ce que compare un garage.
+    if (!estPro()) return eur(ttc) + ' TTC';
+    var r = B.remisePro(ttc, B.CONFIG.REMISE_PRO);
+    return eur(r.ht) + ' HT pro (' + eur(r.ttc) + ' TTC)';
+  }
+
   function options() {
-    var p = produit();
-    $('o-clonage').textContent = eur(p.prixEtat) + ' TTC + clonage ' + eur(B.CONFIG.CLONAGE_TTC) + ' payé avant le renvoi. Vous nous envoyez votre calculateur d\'origine.';
-    $('o-etat').textContent = eur(p.prixEtat) + ' TTC. Sans clonage : à adapter à votre véhicule par votre garagiste.';
-    $('o-vierge').textContent = eur(p.prixVierge) + ' TTC. Immo off, à programmer avec le logiciel de votre véhicule.';
+    var p = produit(), pc = B.prix(p, 'clonage', 'envoi', profil());
+    $('o-clonage').textContent = prixTexte(p.prixEtat) + ' + clonage ' + eur(pc.plusTard) + ' TTC ' + (aTerme() ? 'facturé au renvoi' : 'payé avant le renvoi') + '. Vous nous envoyez votre calculateur d\'origine.';
+    $('o-etat').textContent = prixTexte(p.prixEtat) + '. Sans clonage : à adapter à votre véhicule par votre garagiste.';
+    $('o-vierge').textContent = prixTexte(p.prixVierge) + '. Immo off, à programmer avec le logiciel de votre véhicule.';
     $('ref-req').hidden = option() !== 'clonage';
   }
 
@@ -81,32 +98,56 @@
     if (c) {
       $('t-compte').innerHTML = '<span>Au nom de</span><b>' + esc(c.prenom + ' ' + c.nom) + (c.type === 'pro' ? ' · ' + esc(c.societe) : '') + '</b>'
         + '<small>' + esc(c.adresse + ', ' + c.cp + ' ' + c.ville) + '</small><button type="button" class="rc-lien" id="b-sortir">Ce n\'est pas moi</button>';
-      $('b-sortir').addEventListener('click', function () { R.deconnecter(); blocCompte(); });
+      $('b-sortir').addEventListener('click', function () { R.deconnecter(); blocCompte(); chargerConditions(); });
     } else {
       $('t-compte').innerHTML = '<span>Espace client</span><b>À créer ou à ouvrir (étape 4)</b>';
       R.monterAcces($('acces'), {
-        onConnecte: function () { blocCompte(); $('t-err').textContent = ''; $('t-compte').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+        onConnecte: function () { blocCompte(); chargerConditions(); $('t-err').textContent = ''; $('t-compte').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
       });
     }
   }
 
   // ── Récapitulatif ──
   function recap() {
-    var p = produit(), o = option(), l = livraison(), m = B.prix(p, o, l);
+    var p = produit(), o = option(), l = livraison(), m = B.prix(p, o, l, profil());
+    var terme = aTerme();
     options();
+    // Règlement : le choix « 30 jours » n'apparaît que pour un compte pro activé.
+    $('t-pro').hidden = estPro();
+    $('t-paiement').hidden = !(cond && cond.paiement30j);
+    var depasse = false;
+    if (cond && cond.paiement30j) {
+      var ajout = m.calculateurHT + B.ht(m.livraison);
+      depasse = ajout > cond.disponibleHT + 0.005;
+      $('t-encours').textContent = depasse
+        ? 'Plafond atteint : ' + eur(cond.encoursHT) + ' HT en cours sur ' + eur(cond.plafondHT) + ' HT.'
+        : 'Encours ' + eur(cond.encoursHT) + ' HT sur ' + eur(cond.plafondHT) + ' HT autorisés.';
+      var r30 = document.querySelector('input[name="paiement"][value="30j"]');
+      r30.disabled = depasse;
+      r30.closest('label').classList.toggle('is-off', depasse);
+      if (depasse && r30.checked) { document.querySelector('input[name="paiement"][value="carte"]').checked = true; terme = false; options(); }
+    }
     $('adr-bloc').hidden = l !== 'envoi';
     $('t-nom').textContent = B.nom(p);
     $('t-opt').textContent = B.OPTIONS[o].nom;
     $('t-lignes').innerHTML = '<tr><td>Calculateur ' + (o === 'vierge' ? 'vierge immo off' : 'dans l\'état') + '</td><td>' + eur(m.calculateur) + '</td></tr>'
       + '<tr><td>' + (l === 'envoi' ? 'Envoi suivi' : 'Retrait à l\'atelier') + '</td><td>' + (m.livraison ? eur(m.livraison) : 'offert') + '</td></tr>'
       + (m.plusTard ? '<tr class="later"><td>Clonage, payé avant le renvoi</td><td>' + eur(m.plusTard) + '</td></tr>' : '');
-    $('t-maintenant').innerHTML = '<span>À payer maintenant</span><b>' + eur(m.maintenant) + ' TTC</b>';
-    $('t-plustard').textContent = m.plusTard
-      ? 'Puis ' + eur(m.plusTard) + ' TTC de clonage, réglés par carte depuis votre espace une fois le clone prêt. Total ' + eur(m.total) + ' TTC.'
-      : 'Rien d\'autre à payer.';
+    var htTotal = m.calculateurHT + B.ht(m.livraison);
+    $('t-maintenant').innerHTML = terme
+      ? '<span>Facturé à ' + B.CONFIG.ECHEANCE_JOURS + ' jours</span><b>' + eur(m.maintenant) + ' TTC</b>'
+      : '<span>À payer maintenant</span><b>' + eur(m.maintenant) + ' TTC</b>';
+    $('t-plustard').textContent = (m.pro ? 'Tarif pro −' + m.remise + ' % : ' + eur(Math.round(htTotal * 100) / 100) + ' HT. ' : '') + (m.plusTard
+      ? (terme ? 'Puis ' + eur(m.plusTard) + ' TTC de clonage, facturés à ' + B.CONFIG.ECHEANCE_JOURS + ' jours au renvoi.'
+        : 'Puis ' + eur(m.plusTard) + ' TTC de clonage, réglés par carte depuis votre espace une fois le clone prêt.') + ' Total ' + eur(m.total) + ' TTC.'
+      : 'Rien d\'autre à payer.');
+    $('b-payer').textContent = terme ? 'Commander à ' + B.CONFIG.ECHEANCE_JOURS + ' jours' : 'Payer par carte';
+    $('t-secu').textContent = terme
+      ? 'Rien n\'est débité : la facture, payable sous ' + B.CONFIG.ECHEANCE_JOURS + ' jours par virement ou par carte, arrive dans votre espace client.'
+      : 'Paiement sécurisé par Stripe. Vous êtes redirigé vers sa page de paiement.';
   }
   sel.addEventListener('change', function () { remplirMarques(); recap(); });
-  document.querySelectorAll('input[name="option"], input[name="livraison"]').forEach(function (r) { r.addEventListener('change', recap); });
+  document.querySelectorAll('input[name="option"], input[name="livraison"], input[name="paiement"]').forEach(function (r) { r.addEventListener('change', recap); });
 
   // ── Paiement ──
   function erreur(msg, el) {
@@ -126,19 +167,21 @@
     if (autre && ['f-r-nom', 'f-r-adresse', 'f-r-cp', 'f-r-ville'].some(function (id) { return !$(id).value.trim(); })) return erreur('Complétez l\'adresse de livraison (étape 3).', $('f-r-nom'));
     if (!R.connecte()) return erreur('Créez votre espace client ou connectez-vous (étape 4) : la commande est établie à votre nom.', $('b-compte'));
     if (!$('f-cgv').checked) return erreur('Merci d\'accepter les conditions de vente.', $('f-cgv'));
-    var btn = $('b-payer'); btn.disabled = true; btn.textContent = 'Redirection vers le paiement…';
+    var terme = aTerme();
+    var btn = $('b-payer'); btn.disabled = true; btn.textContent = terme ? 'Enregistrement de la commande…' : 'Redirection vers le paiement…';
     R.api('commande', {
       produit: sel.value, option: o, livraison: l,
       ref: $('f-ref').value.trim(),
       vehicule: { marque: $('f-marque').value.trim(), modele: modeleChoisi(), annee: $('f-annee').value.trim(), moteur: $('f-moteur').value.trim(), vin: $('f-vin').value.trim() },
       adresse: autre ? { nom: $('f-r-nom').value.trim(), adresse: $('f-r-adresse').value.trim(), cp: $('f-r-cp').value.trim(), ville: $('f-r-ville').value.trim() } : null,
+      paiement: terme ? '30j' : 'carte',
       cgv: true, website: $('f-website').value,
       page: location.pathname + location.search,
     }).then(function (j) {
       if (j.url) location.href = j.url;
       else throw new Error('Paiement indisponible pour le moment.');
     }).catch(function (e) {
-      btn.disabled = false; btn.textContent = 'Payer par carte';
+      btn.disabled = false; recap();
       if (e.session === false) { blocCompte(); return erreur('Votre session a expiré : reconnectez-vous (étape 4).', $('b-compte')); }
       erreur(e.message && e.message !== 'Failed to fetch' ? e.message : 'La commande a échoué. Réessayez ou appelez-nous au 06 67 92 46 30.');
     });
@@ -147,4 +190,5 @@
   blocCompte();
   remplirMarques();
   recap();
+  chargerConditions();
 })();
