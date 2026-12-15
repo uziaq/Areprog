@@ -1,6 +1,9 @@
 // Netlify Function — historique des emails envoyés (Resend → Firestore)
 // GET /.netlify/functions/emails-envoyes          → liste (synchronisée avec Resend)
 // GET /.netlify/functions/emails-envoyes?id=<id> → détail d'un email (contenu HTML)
+// GET  …?auto=1[&after=<iso>] → mails automatiques : catalogue, interrupteurs,
+//                               journal (60 jours, ou seulement après <iso>)
+// POST {action:'mailsAuto', type, actif} → active / désactive un mail automatique
 //
 // Réservée aux utilisateurs authentifiés (gestion.html, onglet Mail).
 // Resend ne conserve ses journaux que pendant une durée limitée : à chaque
@@ -14,6 +17,7 @@
 //   RESEND_API_KEY           : clé API Resend                     (requis)
 
 const admin = require('firebase-admin');
+const MA = require('../_lib/mails-auto');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 const COLLECTION = 'emailsEnvoyes';
@@ -111,11 +115,11 @@ exports.handler = async function (event) {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   };
 
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: cors, body: '' };
-  if (event.httpMethod !== 'GET') {
+  if (event.httpMethod !== 'GET' && event.httpMethod !== 'POST') {
     return { statusCode: 405, headers: cors, body: JSON.stringify({ error: 'Method Not Allowed' }) };
   }
   if (origin && !ALLOWED_ORIGINS.includes(origin)) {
@@ -133,6 +137,38 @@ exports.handler = async function (event) {
     const db = admin.firestore();
     const apiKey = process.env.RESEND_API_KEY;
     const qs = event.queryStringParameters || {};
+
+    // ── Mails automatiques : interrupteur ──
+    if (event.httpMethod === 'POST') {
+      let body;
+      try { body = JSON.parse(event.body || '{}'); } catch (e) { body = {}; }
+      if (body.action !== 'mailsAuto' || !MA.IDS.has(body.type) || typeof body.actif !== 'boolean') {
+        return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'Requête invalide' }) };
+      }
+      await db.collection('config').doc('mailsAuto').set({
+        off: { [body.type]: body.actif ? admin.firestore.FieldValue.delete() : true },
+        historique: admin.firestore.FieldValue.arrayUnion({
+          type: body.type, actif: body.actif, par: caller.email || caller.uid, at: new Date().toISOString(),
+        }),
+        majLe: new Date().toISOString(),
+      }, { merge: true });
+      const off = await MA.lireConfig(true);
+      return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true, off: off }) };
+    }
+
+    // ── Mails automatiques : catalogue, état, journal ──
+    if (qs.auto) {
+      const off = await MA.lireConfig(true);
+      const after = typeof qs.after === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(qs.after) ? qs.after : '';
+      const depuis = after || new Date(Date.now() - 60 * 86400000).toISOString();
+      const snap = await db.collection(MA.JOURNAL).where('at', '>', depuis).orderBy('at', 'desc').limit(after ? 200 : 1500).get();
+      const journal = snap.docs.map(function (d) {
+        const e = d.data();
+        return { id: d.id, type: e.type || '', to: e.to || [], subject: e.subject || '', ref: e.ref || '',
+          statut: e.statut || '', erreur: e.erreur || '', resendId: e.resendId || '', at: e.at || '' };
+      });
+      return { statusCode: 200, headers: cors, body: JSON.stringify({ types: MA.TYPES, off: off, journal: journal, partiel: !!after }) };
+    }
 
     // ── Détail d'un email ──
     if (qs.id) {
