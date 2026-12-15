@@ -82,6 +82,21 @@ async function actionPdf(body) {
   return { status: 200, body: { pdf } };
 }
 
+// Colis du client livré à l'atelier (étiquette « aller ») : le dossier passe tout seul
+// de « Demande enregistrée » à « Pièce reçue », comme le bouton « → Colis reçu » de la gestion.
+function majReception(lead, sens, statutId, quand) {
+  const r = (lead && lead.reparation) || {};
+  if (sens !== 'aller' || !lead || lead.source !== 'reparation' || !SC.estLivre(statutId)) return {};
+  if ((r.etape || 'enregistree') !== 'enregistree') return {};
+  const maj = {
+    'reparation.etape': 'recue',
+    'reparation.recueAuto': quand,
+    etapes: admin.firestore.FieldValue.arrayUnion({ etape: 'recue', at: quand, par: 'sendcloud' }),
+  };
+  if (lead.status === 'nouveau') maj.status = 'traite';
+  return maj;
+}
+
 // ── Webhook : statut du colis ──
 async function webhook(event) {
   const json = (status, body) => ({ statusCode: status, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -119,6 +134,7 @@ async function webhook(event) {
   };
   if (p.tracking_number) maj['reparation.' + f.suivi] = String(p.tracking_number).slice(0, 60);
   if (p.tracking_url) maj['reparation.' + f.colis + '.suiviUrl'] = String(p.tracking_url).slice(0, 500);
+  Object.assign(maj, majReception(snap.data(), sens, p.status && p.status.id, quand));
   await snap.ref.update(maj);
   return json(200, { recu: true });
 }
@@ -160,4 +176,4 @@ exports.handler = async (event) => {
   }
 };
 
-exports._test = { signatureValide, decouperAdresse: SC.decouperAdresse, telephone: SC.telephone, destinataire: SC.destinataire, poidsValide: SC.poidsValide };
+exports._test = { signatureValide, majReception, decouperAdresse: SC.decouperAdresse, telephone: SC.telephone, destinataire: SC.destinataire, poidsValide: SC.poidsValide };

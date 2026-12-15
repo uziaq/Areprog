@@ -116,6 +116,7 @@
           (reprise ? '<a href="' + reprise + '" class="c-btn c-btn--primary">Réessayer le paiement</a>' : '') + '<a href="/contact" class="c-btn c-btn--ghost">Nous contacter</a>');
         break;
       case 'annulee':
+        if (acompte) { afficher('Dossier <em>clos</em>', 'Ce dossier a été clos faute de règlement de l\'acompte : rien n\'a été débité. Contactez-nous pour le relancer, nous vous envoyons un nouveau lien.', '<a href="/contact" class="c-btn c-btn--primary">Nous contacter</a>'); break; }
         afficher('Facture <em>annulée</em>', 'Cette facture a été annulée : elle n\'est plus à régler. Contactez-nous en cas de doute.');
         break;
       case 'invalide':

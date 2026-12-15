@@ -160,6 +160,12 @@ async function payerAcompte(db, d, jeton, q) {
   const retour = `&f=${encodeURIComponent(d.num || '')}&a=1`;
   if (!a || !(Number(a.montant) > 0)) return q.info ? jsonRep(404, { error: 'invalide' }) : page('invalide');
   if (d.acompte && d.acompte.recu) return q.info ? jsonRep(409, { error: 'deja', num: d.num || '' }) : page('deja', retour);
+  // Dossier clos faute d'acompte (relance automatique, 7 jours) : le lien ne vaut plus.
+  if (a.leadId) {
+    const ls = await db.collection('leads').doc(String(a.leadId)).get();
+    const r = ls.exists ? (ls.data().reparation || {}) : {};
+    if ((r.acompte && r.acompte.statut === 'abandonne') || r.etape === 'annulee') return q.info ? jsonRep(410, { error: 'annulee' }) : page('annulee', retour);
+  }
   const montant = P.round2(a.montant);
   if (montant < 0.5) return page('erreur', '&code=montant-trop-faible');
   const leadSnap = a.leadId ? await db.collection('leads').doc(String(a.leadId)).get() : null;

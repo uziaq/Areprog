@@ -7861,7 +7861,11 @@ function ligneReparation(d) {
     : '';
   var tagAcompte = !ac ? ''
     : ac.statut === 'paye' ? '<span class="rep-tag ok">💶 Acompte payé</span>'
-    : '<span class="rep-tag wait">💶 Acompte demandé</span>';
+    : ac.statut === 'abandonne' ? '<span class="rep-tag">💶 Acompte non payé, clos</span>'
+    : '<span class="rep-tag wait">💶 Acompte ' + (ac.relanceLe ? 'relancé' : 'demandé') + '</span>';
+  // Colis signalé par la relance automatique (statut Sendcloud inchangé depuis 5 jours).
+  var immobile = ['colisAller', 'colis'].some(function(k) { var c = r[k]; return c && c.alerteLe && c.alerteLe === (c.statutLe || c.creeLe); });
+  if (immobile && !annulee) tagAcompte += '<span class="rep-tag wait" title="Le statut Sendcloud n\'a pas bougé depuis 5 jours">📦 Colis immobile</span>';
 
   var detail = '';
   if (ouvert) {
@@ -7888,7 +7892,10 @@ function ligneReparation(d) {
         + repInfo('Tarif', prix)
         + (ac ? repInfo('Acompte', fmt(ac.montant || 0) + (ac.statut === 'paye'
             ? ' payé en ligne le ' + new Date(ac.payeLe).toLocaleDateString('fr-FR') + (ac.ref ? ' (Stripe ' + ac.ref + ')' : '')
-            : ' demandé le ' + new Date(ac.demandeLe).toLocaleDateString('fr-FR') + ' avec le devis ' + (ac.devisNum || '') + ', pas encore payé')) : '')
+            : ' demandé le ' + new Date(ac.demandeLe).toLocaleDateString('fr-FR') + ' avec le devis ' + (ac.devisNum || '')
+              + (ac.statut === 'abandonne' ? ', jamais payé : dossier clos automatiquement le ' + new Date(ac.abandonLe).toLocaleDateString('fr-FR')
+                : ', pas encore payé' + (ac.relanceLe ? ' (rappel ' + (ac.relanceEnvoyee === false ? 'non envoyé' : 'envoyé') + ' le ' + new Date(ac.relanceLe).toLocaleDateString('fr-FR') + ')' : '')))) : '')
+        + (r.recueAuto ? repInfo('Réception', 'Colis livré à l\'atelier (Sendcloud) le ' + new Date(r.recueAuto).toLocaleString('fr-FR') + ' : étape passée toute seule à « Pièce reçue »') : '')
         + (ac && ac.etiquette ? repInfo('Envoi client', (ac.statut !== 'paye' && (ac.options || []).length > 1
               ? 'au choix du client : ' + ac.options.map(function(o){ return o.nom || o.code; }).join(', ')
               : (ac.etiquette.nom || ac.etiquette.code) + (ac.etiquette.transporteur ? ' · ' + ac.etiquette.transporteur : '') + (ac.choixClient ? ' (choisi par le client)' : ''))
@@ -8173,7 +8180,14 @@ function acValider() {
     etiquette: opt, options: proposes
   };
   d.reparation.acompte = acompte;
-  db.collection(d.collection).doc(d.id).update({ 'reparation.acompte': acompte })
+  var majAc = { 'reparation.acompte': acompte };
+  // Dossier clos faute d'acompte (relance automatique) : renvoyer le devis le rouvre.
+  if (repEtape(d) === 'annulee') {
+    majAc['reparation.etape'] = 'enregistree';
+    majAc.etapes = firebase.firestore.FieldValue.arrayUnion({ etape: 'enregistree', at: maintenant });
+    d.reparation.etape = 'enregistree';
+  }
+  db.collection(d.collection).doc(d.id).update(majAc)
     .catch(function(e){ showNotifBanner('⚠️', 'Acompte non enregistré sur le dossier', e.message || String(e)); });
   localStorage.setItem('ar_acompte_rep', String(montant));
   localStorage.setItem('ar_acompte_poids', String(poids || 1));
