@@ -1542,10 +1542,18 @@ function openPaiementModal(docId) {
 // pour le reste dû (recalculé côté serveur), et le règlement s'ajoute tout seul
 // à doc.paiements[] (mode « Carte bancaire (en ligne) ») via le webhook Stripe.
 function docPayableEnLigne(doc) {
-  // La facture doit être enregistrée : le serveur la relit dans Firestore.
-  return !!doc && doc.type === 'facture' && doc.statut !== 'annulé' && docResteDu(doc) > 0
-    && loadDocs().some(function(d) { return d.id === doc.id; });
+  // Le document doit être enregistré : le serveur le relit dans Firestore.
+  if (!doc || doc.statut === 'annulé' || !loadDocs().some(function(d) { return d.id === doc.id; })) return false;
+  if (doc.type === 'devis') return acompteAPayer(doc) > 0;
+  return doc.type === 'facture' && docResteDu(doc) > 0;
 }
+// Acompte demandé sur un devis (bouton « 💶 Devis + acompte » des Réparations), pas encore payé.
+function acompteAPayer(doc) {
+  if (!doc || doc.type !== 'devis' || !doc.acompteDemande || (doc.acompte && doc.acompte.recu)) return 0;
+  return Math.round((Number(doc.acompteDemande.montant) || 0) * 100) / 100;
+}
+// Montant que le lien de paiement fait régler : acompte (devis) ou reste dû (facture).
+function montantEnLigne(doc) { return doc && doc.type === 'devis' ? acompteAPayer(doc) : docResteDu(doc); }
 
 function lienPaiementDoc(doc) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(doc.payToken || '')) {
@@ -1783,7 +1791,7 @@ function buildObj() {
   var rg = getRemiseGlobale(netLignes);
   var ht = Math.max(0, netLignes - rg.eur);
   var tvaRate = parseFloat($('f-tva').value) / 100 || 0;
-  return {
+  var obj = {
     id: editId || Date.now(),
     type: $('f-type').value,
     num: $('f-num').value,
@@ -1827,6 +1835,19 @@ function buildObj() {
     // localement sans dépendre du lien devisId écrit sur la demande.
     demandeRef: _demandeActuelle || null,
   };
+  return garderChampsServeur(obj);
+}
+
+// Champs posés hors du formulaire (lien de paiement, acompte demandé / payé en
+// ligne par le webhook Stripe) : un nouvel enregistrement du formulaire ne doit
+// pas les effacer.
+function garderChampsServeur(obj) {
+  var avant = editId ? loadDocs().find(function(d) { return d.id === obj.id; }) : null;
+  if (!avant) return obj;
+  if (avant.payToken && !obj.payToken) obj.payToken = avant.payToken;
+  if (avant.acompteDemande && obj.type === 'devis') obj.acompteDemande = avant.acompteDemande;
+  if (avant.acompte && avant.acompte.enLigne && !(obj.acompte && obj.acompte.recu)) obj.acompte = avant.acompte;
+  return obj;
 }
 
 function saveDoc() {
@@ -4491,7 +4512,14 @@ function buildDocEmailHtml(doc, tpl, type, message, opts) {
         + '<p style="margin:0 0 18px;font-size:14px;color:#111;line-height:1.6">' + escHtml(message).replace(/\n/g, '<br>') + '</p>'
         + (opts.recap ? '<div style="background:#f9fafb;border:1px solid #eef0f2;border-radius:8px;padding:14px 18px;margin:0 0 18px">' + recap + '</div>' : '')
         + (opts.pj ? '<p style="margin:0' + (type === 'Facture' ? ' 0 22px' : '') + ';font-size:13px;color:#374151">📎 Vous trouverez ' + docTypeArticle(type) + ' en pièce jointe, au format PDF.</p>' : '')
-        + (opts.lienPaiement
+        + (opts.lienPaiement && doc.type === 'devis'
+          ? '<div style="text-align:center;padding:18px 0 20px;border-top:1px solid #eef0f2">'
+            + '<p style="margin:0 0 12px;font-size:13px;color:#374151">Réglez l\'acompte de <strong>' + fmt(opts.resteDu) + '</strong> par carte bancaire : il est déduit de la facture, et votre étiquette d\'envoi prépayée vous arrive par e-mail dès le paiement.</p>'
+            + '<a href="' + escHtml(opts.lienPaiement) + '" style="display:inline-block;background:#0b7a52;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:8px">💳 Payer l\'acompte de ' + fmt(opts.resteDu) + '</a>'
+            + '<p style="margin:10px 0 0;font-size:11px;color:#9ca3af">Paiement sécurisé par Stripe.</p>'
+          + '</div>'
+          : '')
+        + (opts.lienPaiement && doc.type !== 'devis'
           ? '<div style="text-align:center;padding:18px 0 20px;border-top:1px solid #eef0f2">'
             + '<p style="margin:0 0 12px;font-size:13px;color:#374151">Réglez ' + (opts.resteDu < (doc.ttc || 0) ? 'le reste dû (' + fmt(opts.resteDu) + ')' : 'cette facture') + ' en ligne par carte bancaire, en toute sécurité :</p>'
             + '<a href="' + escHtml(opts.lienPaiement) + '" style="display:inline-block;background:#0b7a52;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:8px">💳 Payer ' + fmt(opts.resteDu) + ' par carte</a>'
@@ -4580,7 +4608,7 @@ async function confirmSendEmail() {
     };
     if ($('send-opt-paie').checked && docPayableEnLigne(doc)) {
       opts.lienPaiement = lienPaiementDoc(doc);
-      opts.resteDu = docResteDu(doc);
+      opts.resteDu = montantEnLigne(doc);
     }
     var html = buildDocEmailHtml(doc, tpl, type, message, opts);
 
@@ -5039,6 +5067,8 @@ function duplicateDoc(docId) {
   copy.statut = 'créé';
   copy.paiements = [];
   delete copy.payToken; // nouveau lien de paiement pour la copie
+  delete copy.acompteDemande;
+  if (copy.acompte && copy.acompte.enLigne) copy.acompte = null; // payé sur l'original
   copy.tvaRate = TVA_RATE;
   copy.tva = (copy.ht || 0) * TVA_RATE / 100;
   copy.ttc = (copy.ht || 0) + copy.tva;
@@ -5075,6 +5105,10 @@ function devisToFacture(docId) {
   facture.statut = 'créé';
   facture.paiements = [];
   facture.refDevis = devis.num; // référence au devis d'origine
+  // L'acompte payé sur le devis (doc.acompte) reste et se déduit de la facture ;
+  // la demande d'acompte et le lien de paiement du devis, non.
+  delete facture.acompteDemande;
+  delete facture.payToken;
   docs.unshift(facture);
   // Marquer le devis comme accepté
   var devisIdx = docs.findIndex(function(d){ return d.id === docId; });
@@ -7600,9 +7634,16 @@ function ligneReparation(d) {
     + etapes.map(function(e, i){ return '<span class="' + (i < pos ? 'ok' : i === pos ? 'cur' : '') + '"></span>'; }).join('') + '</div>';
 
   var suivante = repSuivante(d);
-  var btnSuivante = suivante
+  var ac = r.acompte || null;
+  var proposerAcompte = !btq && r.envoi === 'postal' && etape === 'enregistree' && !ac;
+  var btnSuivante = proposerAcompte
+    ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();demanderAcompte(\'' + ref + '\')">💶 Devis + acompte</button>'
+    : suivante
     ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();majEtapeReparation(\'' + ref + '\',\'' + suivante + '\')">→ ' + escHtml(repLibelleSuivante(d, suivante)) + '</button>'
     : '';
+  var tagAcompte = !ac ? ''
+    : ac.statut === 'paye' ? '<span class="rep-tag ok">💶 Acompte payé</span>'
+    : '<span class="rep-tag wait">💶 Acompte demandé</span>';
 
   var detail = '';
   if (ouvert) {
@@ -7627,12 +7668,24 @@ function ligneReparation(d) {
         + repInfo('Suivi colis', r.suiviColis ? r.suiviColis + (r.colis && r.colis.transporteur ? ' (' + r.colis.transporteur + ')' : '') : '')
         + (r.colis ? repInfo('État du colis', (r.colis.statut || '') + (r.colis.statutLe ? ' · ' + new Date(r.colis.statutLe).toLocaleString('fr-FR') : '')) : '')
         + repInfo('Tarif', prix)
+        + (ac ? repInfo('Acompte', fmt(ac.montant || 0) + (ac.statut === 'paye'
+            ? ' payé en ligne le ' + new Date(ac.payeLe).toLocaleDateString('fr-FR') + (ac.ref ? ' (Stripe ' + ac.ref + ')' : '')
+            : ' demandé le ' + new Date(ac.demandeLe).toLocaleDateString('fr-FR') + ' avec le devis ' + (ac.devisNum || '') + ', pas encore payé')) : '')
+        + (ac && ac.etiquette ? repInfo('Envoi client', (ac.etiquette.nom || ac.etiquette.code) + (ac.etiquette.transporteur ? ' · ' + ac.etiquette.transporteur : '') + ' · ' + String(ac.etiquette.poids).replace('.', ',') + ' kg'
+            + (r.suiviAller ? ' — suivi ' + r.suiviAller : ac.statut === 'paye' ? '' : ' — étiquette créée au paiement')) : '')
+        + (r.colisAller ? repInfo('Colis du client', (r.colisAller.statut || '') + (r.colisAller.statutLe ? ' · ' + new Date(r.colisAller.statutLe).toLocaleString('fr-FR') : '')) : '')
+        + (ac && ac.etiquetteErreur && !r.colisAller ? repInfo('Étiquette client', '⚠️ non créée : ' + ac.etiquetteErreur) : '')
         + (d.clientNotified === false ? repInfo('Mail client', '⚠️ non envoyé — fiche et adresse d\'envoi à transmettre') : '')
       + '</div></div>'
       + '<div class="rep-actions">'
         + '<label class="rep-etape">Étape <select onchange="majEtapeReparation(\'' + ref + '\', this.value)">'
           + repEtapesDe(d).map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
         + '</select></label>'
+        + (!btq && r.envoi === 'postal' && (etape === 'enregistree' || ac) && !(ac && ac.statut === 'paye')
+          ? '<button class="btn-p btn-sm" onclick="demanderAcompte(\'' + ref + '\')">💶 ' + (ac ? 'Renvoyer le devis + acompte' : 'Devis + acompte') + '</button>' : '')
+        + (!btq && r.envoi === 'postal' && (r.colisAller && r.colisAller.parcelId
+          ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\',\'aller\')">🖨️ Étiquette du client</button>'
+          : ac && ac.statut === 'paye' ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\',\'aller\')">📦 Étiquette d\'envoi client</button>' : ''))
         + (btq && btq.option !== 'clonage' ? '' : '<button class="btn-s btn-sm" onclick="demandeVersDevis(\'' + ref + '\')">' + (d.devisId ? '✏️ Ouvrir le devis' : btq ? '→ Devis clonage' : '→ Créer le devis') + '</button>')
         + (r.envoi === 'atelier' && !(btq && btq.livraison === 'envoi') ? '' : r.colis && r.colis.parcelId
           ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\')">🖨️ Étiquette</button>'
@@ -7649,7 +7702,7 @@ function ligneReparation(d) {
         + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
         + (r.profil === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '')
         + (btq ? '<span class="rep-tag">🛒 ' + (btq.option === 'clonage' ? 'Clonage' : btq.option === 'etat' ? 'Dans l\'état' : 'Vierge') + '</span>'
-          : '<span class="rep-tag">' + (r.envoi === 'atelier' ? 'Dépôt' : 'Colis') + '</span>')
+          : '<span class="rep-tag">' + (r.envoi === 'atelier' ? 'Dépôt' : 'Colis') + '</span>' + tagAcompte)
         + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
       + '<div class="rep-main"><div class="rep-boitier">' + escHtml(r.boitierNom || 'Boîtier') + (r.ref ? ' <span>· ' + escHtml(r.ref) + '</span>' : '') + '</div>'
         + '<div class="rep-sub">' + escHtml([r.profil === 'pro' && r.societe ? r.societe : d.nom, veh].filter(Boolean).join(' · ')) + '</div></div>'
@@ -7680,7 +7733,7 @@ function ouvrirPdfBase64(b64, nom) {
   setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
 }
 // Fenêtre « Étiquette Sendcloud » : poids → options avec prix → création + PDF.
-var _scRef = null, _scOptions = [];
+var _scRef = null, _scOptions = [], _scSens = 'retour';
 function scModal() {
   var m = $('sc-modal');
   if (m) return m;
@@ -7704,14 +7757,16 @@ function scModal() {
   document.body.appendChild(m);
   return m;
 }
-function etiquetteSendcloud(ref) {
+// sens 'retour' (défaut) : atelier → client ; 'aller' : étiquette prépayée client → atelier.
+function etiquetteSendcloud(ref, sens) {
   var d = trouverDemande(ref);
   if (!d || d.collection !== 'leads') return;
-  _scRef = ref; _scOptions = [];
+  _scRef = ref; _scOptions = []; _scSens = sens === 'aller' ? 'aller' : 'retour';
   var m = scModal();
   var r = d.reparation || {}, ct = r.contact || {};
-  var dest = r.retour && r.retour.adresse ? r.retour : { nom: [ct.prenom, ct.nom].filter(Boolean).join(' '), adresse: ct.adresse, cp: ct.cp, ville: ct.ville };
-  $('sc-dest').innerHTML = '<span>' + escHtml(d.dossier || '') + ' · ' + escHtml(r.boitierNom || '') + '</span><b>' + escHtml(dest.nom || d.nom || '') + '</b>'
+  var dest = r.retour && r.retour.adresse && _scSens === 'retour' ? r.retour : { nom: [ct.prenom, ct.nom].filter(Boolean).join(' '), adresse: ct.adresse, cp: ct.cp, ville: ct.ville };
+  $('sc-titre').textContent = _scSens === 'aller' ? '📦 Étiquette d\'envoi du client (vers l\'atelier)' : '📦 Étiquette Sendcloud';
+  $('sc-dest').innerHTML = '<span>' + escHtml(d.dossier || '') + ' · ' + escHtml(r.boitierNom || '') + (_scSens === 'aller' ? ' · expéditeur :' : '') + '</span><b>' + escHtml(dest.nom || d.nom || '') + '</b>'
     + escHtml([dest.adresse, [dest.cp, dest.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Adresse manquante') + (d.tel ? ' · ' + escHtml(d.tel) : '');
   $('sc-options').innerHTML = '';
   $('sc-err').textContent = '';
@@ -7747,8 +7802,9 @@ async function scCreer() {
   $('sc-go').textContent = 'Création…';
   $('sc-err').textContent = '';
   try {
-    var e = await livraisonApi({ action: 'etiquette', ref: _scRef, code: opt.code, contrat: opt.contrat, poids: poids });
-    d.reparation.colis = e.colis; d.reparation.suiviColis = e.suivi;
+    var e = await livraisonApi({ action: 'etiquette', ref: _scRef, sens: _scSens, code: opt.code, contrat: opt.contrat, poids: poids });
+    if (_scSens === 'aller') { d.reparation.colisAller = e.colis; d.reparation.suiviAller = e.suivi; }
+    else { d.reparation.colis = e.colis; d.reparation.suiviColis = e.suivi; }
     $('sc-modal').classList.remove('open');
     paintDemandes();
     if (e.pdf) ouvrirPdfBase64(e.pdf, (d.dossier || 'etiquette') + '.pdf');
@@ -7756,10 +7812,157 @@ async function scCreer() {
   } catch (err) { $('sc-err').textContent = 'Sendcloud : ' + err.message; $('sc-go').disabled = false; }
   $('sc-go').textContent = 'Créer l\'étiquette';
 }
-async function etiquetteSendcloudPdf(ref) {
+async function etiquetteSendcloudPdf(ref, sens) {
   var d = trouverDemande(ref);
-  try { var j = await livraisonApi({ action: 'pdf', ref: ref }); ouvrirPdfBase64(j.pdf, ((d && d.dossier) || 'etiquette') + '.pdf'); }
+  try { var j = await livraisonApi({ action: 'pdf', ref: ref, sens: sens || 'retour' }); ouvrirPdfBase64(j.pdf, ((d && d.dossier) || 'etiquette') + (sens === 'aller' ? '-envoi-client' : '') + '.pdf'); }
   catch (err) { alert('Sendcloud : ' + err.message); }
+}
+
+// ── « 💶 Devis + acompte » (Réparations) ─────────────────────────────────────
+// Un clic sur une demande « envoi postal » : devis enregistré (repris du devis
+// existant ou du brouillon de la demande), acompte demandé sur ce devis, option
+// d'étiquette d'envoi choisie d'avance, puis fenêtre d'envoi du devis avec le
+// bouton « Payer l'acompte ». Au paiement (webhook Stripe, paiement.js), l'acompte
+// est enregistré sur le devis (déduit de la facture qui en sera tirée) et
+// l'étiquette prépayée client → atelier est créée et envoyée au client.
+// Aucune étiquette n'est payée tant que le client n'a rien réglé.
+var _acRef = null, _acOptions = [];
+var AC_DEFAUT_TTC = 30;
+function acModal() {
+  var m = $('ac-modal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.className = 'rdv-modal';
+  m.id = 'ac-modal';
+  m.style.zIndex = 330;
+  m.onclick = function(e) { if (e.target === m) m.classList.remove('open'); };
+  m.innerHTML = '<div class="rdv-box sc-box" role="dialog" aria-modal="true" aria-labelledby="ac-titre">'
+    + '<div class="rdv-box-title" id="ac-titre">💶 Devis + acompte</div>'
+    + '<div class="sc-dest" id="ac-dest"></div>'
+    + '<div class="ac-devis" id="ac-devis"></div>'
+    + '<div class="fr"><label for="ac-montant">Acompte à payer par carte (€ TTC, déduit de la facture)</label>'
+    + '<input id="ac-montant" type="number" min="1" step="0.01" inputmode="decimal"/></div>'
+    + '<div class="fr"><label for="ac-poids">Étiquette d\'envoi du client : poids du colis (kg)</label>'
+    + '<div class="sc-poids"><input id="ac-poids" type="number" min="0.1" max="30" step="0.1" inputmode="decimal" value="1"/>'
+    + '<button type="button" class="btn-s" onclick="acChargerOptions()">Voir les tarifs</button></div></div>'
+    + '<div id="ac-options" class="sc-options"></div>'
+    + '<div class="sc-err" id="ac-err" role="alert"></div>'
+    + '<div class="sc-actions"><button type="button" class="btn-s" onclick="$(\'ac-modal\').classList.remove(\'open\')">Annuler</button>'
+    + '<button type="button" class="btn-p" id="ac-go" onclick="acValider()">Créer le devis et l\'envoyer</button></div>'
+    + '<p class="btq-note">Rien n\'est payé à Sendcloud maintenant : l\'étiquette n\'est créée (et facturée) qu\'une fois l\'acompte réglé, puis envoyée au client avec la fiche de prise en charge.</p>'
+    + '</div>';
+  document.body.appendChild(m);
+  return m;
+}
+// Devis déjà enregistré pour la demande, sinon null.
+function devisDeDemande(d, ref) {
+  return loadDocs().find(function(doc){ return doc.type === 'devis' && ((d.devisId && doc.id === d.devisId) || doc.demandeRef === ref); }) || null;
+}
+function demanderAcompte(ref) {
+  var d = trouverDemande(ref);
+  if (!d || d.collection !== 'leads' || !d.reparation) return;
+  if (!d.email) { alert('Pas d\'e-mail sur ce dossier : impossible d\'envoyer le devis.'); return; }
+  _acRef = ref; _acOptions = [];
+  var m = acModal();
+  var r = d.reparation, ct = r.contact || {};
+  var devis = devisDeDemande(d, ref);
+  var lignes = devis ? devis.lines : ((d.devisDraft && d.devisDraft.lignes) || []);
+  $('ac-dest').innerHTML = '<span>' + escHtml(d.dossier || '') + ' · ' + escHtml(r.boitierNom || '') + (devis ? ' · devis ' + escHtml(devis.num || '') : ' · nouveau devis') + '</span>'
+    + '<b>' + escHtml(d.nom || '') + '</b>' + escHtml([ct.adresse, [ct.cp, ct.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Adresse manquante');
+  $('ac-devis').innerHTML = lignes.map(function(l, i) {
+    return '<div class="ac-ligne"><span>' + escHtml(l.label || '') + '</span>'
+      + (l.pu > 0 ? '<b>' + fmt(l.pu * (l.qte || 1)) + ' HT</b>'
+        : '<input type="number" min="0" step="0.01" inputmode="decimal" class="ac-prix" data-i="' + i + '" placeholder="Prix HT" aria-label="Prix HT de « ' + escHtml(l.label || '') + ' »"/>')
+      + '</div>';
+  }).join('') || '<div class="ac-ligne"><span>Aucune ligne : complétez le devis après coup.</span></div>';
+  var deja = r.acompte && r.acompte.montant;
+  $('ac-montant').value = (deja || parseFloat(localStorage.getItem('ar_acompte_rep')) || AC_DEFAUT_TTC).toFixed(2);
+  var et = r.acompte && r.acompte.etiquette;
+  $('ac-poids').value = et && et.poids ? et.poids : (localStorage.getItem('ar_acompte_poids') || '1');
+  $('ac-options').innerHTML = '';
+  $('ac-err').textContent = '';
+  $('ac-go').disabled = false;
+  $('ac-go').textContent = devis ? 'Enregistrer et envoyer le devis' : 'Créer le devis et l\'envoyer';
+  m.classList.add('open');
+  acChargerOptions(et && et.code);
+}
+async function acChargerOptions(codeVoulu) {
+  var poids = parseFloat(String($('ac-poids').value).replace(',', '.'));
+  $('ac-err').textContent = '';
+  if (!(poids > 0 && poids <= 30)) { $('ac-err').textContent = 'Poids invalide (entre 0,1 et 30 kg).'; return; }
+  $('ac-options').innerHTML = '<div class="rep-vide" style="padding:14px">Chargement des tarifs…</div>';
+  try {
+    var o = await livraisonApi({ action: 'options', poids: poids });
+    _acOptions = (o.options || []).slice(0, 20);
+    if (!_acOptions.length) { $('ac-options').innerHTML = ''; $('ac-err').textContent = 'Aucune option d\'expédition active dans Sendcloud pour ce poids.'; return; }
+    var choisi = typeof codeVoulu === 'string' ? codeVoulu : (localStorage.getItem('ar_acompte_option') || '');
+    var iChoisi = Math.max(0, _acOptions.findIndex(function(x){ return x.code === choisi; }));
+    $('ac-options').innerHTML = _acOptions.map(function(x, i) {
+      return '<label class="sc-opt"><input type="radio" name="ac-opt" value="' + i + '"' + (i === iChoisi ? ' checked' : '') + '/>'
+        + '<span><b>' + escHtml(x.nom) + '</b><small>' + escHtml(x.transporteur || '') + '</small></span>'
+        + '<em>' + (x.prix != null ? fmt(x.prix) + ' HT' : '—') + '</em></label>';
+    }).join('');
+  } catch (err) { $('ac-options').innerHTML = ''; $('ac-err').textContent = 'Sendcloud : ' + err.message; }
+}
+function acValider() {
+  var ref = _acRef, d = trouverDemande(ref);
+  if (!d || !db) return;
+  var montant = Math.round((parseFloat(String($('ac-montant').value).replace(',', '.')) || 0) * 100) / 100;
+  if (!(montant >= 1)) { $('ac-err').textContent = 'Montant d\'acompte invalide.'; return; }
+  var prix = {}, manque = false;
+  document.querySelectorAll('#ac-devis .ac-prix').forEach(function(inp) {
+    var v = parseFloat(String(inp.value).replace(',', '.'));
+    if (v > 0) prix[inp.dataset.i] = Math.round(v * 100) / 100; else manque = true;
+  });
+  if (manque) { $('ac-err').textContent = 'Indiquez le prix HT de chaque ligne à tarifer.'; return; }
+  var sel = document.querySelector('input[name="ac-opt"]:checked');
+  var opt = sel && _acOptions[+sel.value];
+  var poids = parseFloat(String($('ac-poids').value).replace(',', '.'));
+  if (!opt && !confirm('Aucune option d\'expédition choisie : l\'étiquette ne sera pas créée automatiquement au paiement (vous pourrez la créer à la main). Continuer ?')) return;
+
+  // Devis : formulaire rempli depuis la demande (ou devis existant rouvert), prix complétés.
+  demandeVersDevis(ref);
+  Object.keys(prix).forEach(function(i) { if (lines[+i]) lines[+i].pu = prix[i]; });
+  renderLines();
+  calcTotaux();
+  if (!$('f-cnom').value.trim()) { alert('Renseignez le nom du client avant de confirmer.'); return; }
+  var doc = buildObj();
+  if (montant > (doc.ttc || 0)) { showTab('reparations'); $('ac-err').textContent = 'L\'acompte dépasse le total du devis (' + fmt(doc.ttc || 0) + ' TTC).'; return; }
+  var maintenant = new Date().toISOString();
+  doc.acompteDemande = { montant: montant, leadId: d.id, dossier: d.dossier || '', demandeLe: maintenant };
+  var docs = loadDocs();
+  var i = docs.findIndex(function(x) { return x.id === doc.id; });
+  if (i >= 0) docs[i] = doc; else docs.unshift(doc);
+  editId = doc.id;
+  saveDocs(docs);
+  lienPaiementDoc(doc); // jeton de paiement enregistré avec le devis
+  lierDevisALaDemande(ref, doc);
+  var acompte = {
+    statut: 'demande', montant: montant, devisId: doc.id, devisNum: doc.num || '', demandeLe: maintenant,
+    etiquette: opt ? { code: opt.code, contrat: opt.contrat || null, poids: poids, nom: opt.nom || '', transporteur: opt.transporteur || '', prix: opt.prix } : null
+  };
+  d.reparation.acompte = acompte;
+  db.collection(d.collection).doc(d.id).update({ 'reparation.acompte': acompte })
+    .catch(function(e){ showNotifBanner('⚠️', 'Acompte non enregistré sur le dossier', e.message || String(e)); });
+  localStorage.setItem('ar_acompte_rep', String(montant));
+  localStorage.setItem('ar_acompte_poids', String(poids || 1));
+  if (opt) localStorage.setItem('ar_acompte_option', opt.code);
+  $('ac-modal').classList.remove('open');
+  renderDash();
+  paintDemandes();
+
+  // Fenêtre d'envoi habituelle (PDF officiel), message et bouton d'acompte préremplis.
+  previewDoc(doc.id);
+  sendDocByEmail();
+  var prenom = ((d.reparation.contact || {}).prenom || '').trim();
+  $('send-subject').value = 'Devis ' + (doc.num || '') + ' — réparation ' + (d.reparation.boitierNom || 'boîtier') + ' (' + (d.dossier || '') + ')';
+  $('send-message').value = 'Bonjour' + (prenom ? ' ' + prenom : '') + ',\n\n'
+    + 'Voici notre devis pour la réparation de votre boîtier (dossier ' + (d.dossier || '') + ').\n\n'
+    + 'Pour lancer la prise en charge, réglez l\'acompte de ' + fmt(montant) + ' par carte avec le bouton ci-dessous : il sera déduit de la facture. '
+    + 'Dès le paiement, vous recevez par e-mail votre étiquette d\'envoi prépayée et la fiche à glisser dans le colis.\n\n'
+    + 'Cordialement,\nAREPROG';
+  $('send-opt-paie').checked = true;
+  $('send-opt-paie-row').style.display = 'flex';
 }
 
 // ── Onglet Boutique : commandes /boutique (leads source 'boutique'), stock, expéditions ──

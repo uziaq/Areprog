@@ -1453,6 +1453,8 @@ a.tb-icon-btn{text-decoration:none}
 .rep-tag{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:1px 6px;border-radius:3px;background:var(--bg3);color:var(--text-dim)}
 .rep-tag.new{background:var(--blue);color:#fff}
 .rep-tag.pro{background:rgba(138,82,0,.12);color:var(--amber)}
+.rep-tag.ok{background:rgba(11,122,82,.12);color:var(--green)}
+.rep-tag.wait{background:rgba(138,82,0,.12);color:var(--amber)}
 .rep-main{min-width:0}
 .rep-boitier{font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rep-boitier span{font-family:var(--fm);font-size:12px;font-weight:500;color:var(--text-dim)}
@@ -1628,6 +1630,11 @@ body.qs-open{overflow:hidden}
 .sc-opt em{font-style:normal;font-family:var(--fm);white-space:nowrap}
 .sc-err{color:var(--red,#c0392b);font-size:12.5px;min-height:1em;margin:4px 0}
 .sc-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+/* « 💶 Devis + acompte » (Réparations) */
+.ac-devis{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.ac-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;border-bottom:1px dashed var(--line);padding:4px 0}
+.ac-ligne b{font-family:var(--fm);white-space:nowrap}
+.ac-prix{max-width:110px}
 @media (max-width:768px){
   .btq-kpis{grid-template-columns:1fr 1fr}
   .btq-stock-liste{grid-template-columns:1fr}
