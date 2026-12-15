@@ -158,12 +158,14 @@
         + (d.suiviColis ? '<p class="rc-colis">N° de suivi ' + (btq ? 'du colis' : 'du retour') + ' : <b>' + esc(d.suiviColis) + '</b>'
           + (d.etatColis ? ' · ' + esc(d.etatColis) : '')
           + (d.suiviUrl ? ' · <a href="' + esc(d.suiviUrl) + '" target="_blank" rel="noopener">Suivre le colis</a>' : '') + '</p>' : '')
+        + acompte(d)
         + factures(d.factures)
         + (btq ? retour(d) : '')
         + '<details' + (ouvert === d.dossier ? ' open' : '') + '><summary>Historique et documents</summary>'
         + '<ul class="rc-histo">' + histo + '</ul>'
         + '<div class="rc-d-liens">'
         + (d.envoi === 'postal' && !fini && !close ? '<button type="button" class="btn btn-blue-outline rc-pdf" data-dossier="' + esc(d.dossier) + '">Fiche de prise en charge (PDF)</button>' : '')
+        + (d.etiquetteAller && !fini && !close ? '<button type="button" class="btn btn-blue-outline rc-pdf" data-action="etiquette" data-dossier="' + esc(d.dossier) + '">Étiquette d\'envoi (PDF)</button>' : '')
         + (btq && d.slug ? '<a href="/boutique/' + esc(d.slug) + '">Fiche du calculateur</a>'
           : d.slug && d.slug !== 'autre' ? '<a href="/reparation/' + esc(d.slug) + '">Fiche du boîtier</a>' : '')
         + '<a href="tel:+33667924630">Une question ? 06 67 92 46 30</a></div>'
@@ -225,6 +227,20 @@
         function (e) { b.disabled = false; alerteSession(e); });
     }
 
+    // Acompte demandé avec le devis : bouton de paiement, puis étiquette d'envoi prépayée.
+    function acompte(d) {
+      var a = d.acompte;
+      if (!a || d.etape === 'annulee') return '';
+      if (a.statut === 'paye') {
+        if (!d.etiquetteAller || d.etape !== 'enregistree') return '<ul class="rc-facts"><li class="rc-fact rc-fact--ok"><span>Acompte réglé</span><b>' + esc(eur(a.montant)) + '</b></li></ul>';
+        return '<ul class="rc-facts"><li class="rc-fact rc-fact--due"><span>Acompte réglé · imprimez votre <b>étiquette d\'envoi prépayée</b>'
+          + (d.suiviAller ? ' (suivi ' + esc(d.suiviAller) + ')' : '') + '</span>'
+          + '<button type="button" class="btn btn-primary rc-pdf" data-action="etiquette" data-dossier="' + esc(d.dossier) + '">Télécharger l\'étiquette</button></li></ul>';
+      }
+      return '<ul class="rc-facts"><li class="rc-fact rc-fact--due"><span>Acompte de <b>' + esc(eur(a.montant)) + '</b> à régler, déduit de la facture : l\'étiquette d\'envoi prépayée vous est envoyée dès le paiement</span>'
+        + (a.lien ? '<a class="btn btn-primary" href="' + esc(a.lien) + '" rel="noopener">Payer l\'acompte par carte</a>' : '<small>Lien de paiement dans l\'e-mail du devis</small>') + '</li></ul>';
+    }
+
     // Factures du dossier : bouton de paiement par carte tant qu'il reste un montant dû.
     function factures(liste) {
       if (!liste || !liste.length) return '';
@@ -255,13 +271,14 @@
 
     function telecharger(b) {
       var n = b.getAttribute('data-dossier');
+      var action = b.getAttribute('data-action') === 'etiquette' ? 'etiquette' : 'fiche';
       b.disabled = true;
-      R.api('fiche', { dossier: n }).then(function (j) {
+      R.api(action, { dossier: n }).then(function (j) {
         b.disabled = false;
         var bin = atob(j.pdf), bytes = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-        var a = document.createElement('a'); a.href = url; a.download = 'prise-en-charge-' + n + '.pdf';
+        var a = document.createElement('a'); a.href = url; a.download = (action === 'etiquette' ? 'etiquette-envoi-' : 'prise-en-charge-') + n + '.pdf';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       }, function (e) { b.disabled = false; alerteSession(e); });
