@@ -20,10 +20,10 @@
 
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
+const MA = require('../_lib/mails-auto');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 
-const RESEND_FROM  = 'AREPROG <contact@areprog.fr>';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
 
 const MAX = { court: 120, moyen: 200, long: 2000 };
@@ -212,24 +212,15 @@ function mailClientDeblocage(lead) {
 // postal, les instructions d'expédition. Comme la notification interne, un
 // échec ne doit jamais faire perdre la demande.
 async function mailPriseEnCharge(lead) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !lead.email) return false;
+  if (!lead.email) return false;
   if (lead.ecu && lead.ecu.mode === 'postal' && !adresseEnvoi().length) {
     console.warn('lead-capture : ADRESSE_ENVOI_CALCULATEUR absente — mail de prise en charge sans adresse');
   }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({
-      from: process.env.RESEND_FROM || RESEND_FROM,
-      to: [lead.email],
-      reply_to: NOTIF_TO_EMAIL,
-      subject: `Prise en charge de votre calculateur — dossier ${lead.dossier}`,
-      html: mailClientDeblocage(lead),
-    }),
-  });
-  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
-  return true;
+  return (await MA.envoyer('deblocage-client', {
+    to: lead.email, replyTo: NOTIF_TO_EMAIL, ref: lead.dossier,
+    subject: `Prise en charge de votre calculateur — dossier ${lead.dossier}`,
+    html: mailClientDeblocage(lead),
+  })).envoye;
 }
 
 const SOURCE_TEXTE = { contact: 'Formulaire de contact', simulateur: 'Simulateur', deblocage: 'Déblocage calculateur' };
@@ -279,26 +270,13 @@ function devisDraftHtml(draft) {
 }
 
 async function notifier(lead) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.warn('lead-capture : notification ignorée (RESEND_API_KEY absente)');
-    return false;
-  }
-
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({
-      from: process.env.RESEND_FROM || RESEND_FROM,
-      to: [NOTIF_TO_EMAIL],
-      subject: lead.source === 'deblocage'
-        ? `Déblocage calculateur ${lead.dossier} — ${lead.name || 'sans nom'}`
-        : `Nouvelle demande — ${lead.name || 'sans nom'}`,
-      html: resumeHtml(lead) + devisDraftHtml(lead.devisDraft),
-    }),
-  });
-  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
-  return true;
+  return (await MA.envoyer('lead-atelier', {
+    to: NOTIF_TO_EMAIL, ref: lead.dossier || lead.name || '',
+    subject: lead.source === 'deblocage'
+      ? `Déblocage calculateur ${lead.dossier} — ${lead.name || 'sans nom'}`
+      : `Nouvelle demande — ${lead.name || 'sans nom'}`,
+    html: resumeHtml(lead) + devisDraftHtml(lead.devisDraft),
+  })).envoye;
 }
 
 exports.handler = async (event) => {
