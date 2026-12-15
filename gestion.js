@@ -7492,6 +7492,7 @@ function normaliserDemande(id, d, collection) {
     dossier: d.dossier || '',
     clientNotified: d.clientNotified,
     reparation: d.reparation || null,
+    etapes: Array.isArray(d.etapes) ? d.etapes : [],
     pro: d.pro || null
   };
 }
@@ -7609,6 +7610,7 @@ function majEtapeReparation(ref, etape) {
   db.collection(d.collection).doc(d.id).update(maj)
     .then(function(){
       d.reparation.etape = etape;
+      (d.etapes = d.etapes || []).push({ etape: etape, at: new Date().toISOString() });
       if (maj.status) d.statut = maj.status;
       if (maj['reparation.suiviColis'] !== undefined) d.reparation.suiviColis = maj['reparation.suiviColis'];
       paintDemandes();
@@ -8312,7 +8314,7 @@ async function scCreerRetour(opt, poids, d) {
 // ── Onglet Boutique : commandes /boutique (leads source 'boutique'), stock, expéditions ──
 var _btqFilter = 'actifs';
 var _btqStockCharge = false;
-function setBtqFilter(f) { _btqFilter = f; paintBoutique(); }
+function setBtqFilter(f) { _btqFilter = f; if (f === 'bord') _btqBord = null; paintBoutique(); }
 function btqSavOuvert(d) { var s = (d.reparation || {}).sav; return !!s && ['demandee', 'acceptee', 'recu'].indexOf(s.statut) >= 0; }
 function btqDansFiltre(d, f) {
   if (f === 'tous') return true;
@@ -8331,7 +8333,7 @@ function paintBoutique() {
     var c = $('bcount-' + f);
     if (c) c.textContent = cmds.filter(function(d){ return btqDansFiltre(d, f); }).length;
   });
-  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'retours', 'stock'].forEach(function(f) {
+  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'retours', 'stock', 'bord'].forEach(function(f) {
     var b = $('bchip-' + f);
     if (b) b.classList.toggle('active', f === _btqFilter);
   });
@@ -8356,10 +8358,11 @@ function paintBoutique() {
     + '<div class="btq-kpi' + (epuises ? ' warn' : '') + '"><b>' + (_btqStock ? epuises : '…') + '</b><span>référence' + (epuises > 1 ? 's' : '') + ' épuisée' + (epuises > 1 ? 's' : '') + '</span></div>'
     + '<div class="btq-kpi' + (retoursATraiter ? ' warn' : '') + '"><b>' + retoursATraiter + '</b><span>retour' + (retoursATraiter > 1 ? 's' : '') + ' à examiner</span></div>';
 
-  var stock = _btqFilter === 'stock';
+  var stock = _btqFilter === 'stock' || _btqFilter === 'bord';
   if ($('btq-search-row')) $('btq-search-row').hidden = stock;
   el.hidden = stock;
   paintStockBoutique();
+  paintBordBoutique();
   if (stock) return;
   if (_demandesEtat === 'attente' && !cmds.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
   var q = ($('btq-search') && $('btq-search').value || '').trim().toLowerCase();
@@ -8407,7 +8410,7 @@ function paintStockBoutique() {
         + '<div class="btq-st-nom"><b>' + escHtml(p.marque + ' ' + p.famille) + '</b><small>Dans l\'état ' + fmt(p.prixEtat) + ' · vierge ' + fmt(p.prixVierge) + ' · <a href="/boutique/' + escHtml(p.slug) + '" target="_blank" rel="noopener">fiche ↗</a></small><small class="btq-st-etat">' + etat + '</small></div>'
         + '<div class="btq-st-qte">'
           + '<button type="button" class="btn-s btn-sm" aria-label="Retirer 1" onclick="stockBoutiquePas(\'' + p.slug + '\', -1)">−</button>'
-          + '<input type="number" min="0" step="1" inputmode="numeric" placeholder="—" aria-label="Stock ' + escHtml(p.famille) + '" value="' + (q == null ? '' : escHtml(q)) + '" onchange="majStockBoutique(\'' + p.slug + '\', this.value)"/>'
+          + '<input type="number" min="0" step="1" inputmode="numeric" placeholder="—" aria-label="Stock ' + escHtml(p.famille) + '" value="' + (q == null ? '' : escHtml(String(q))) + '" onchange="majStockBoutique(\'' + p.slug + '\', this.value)"/>'
           + '<button type="button" class="btn-s btn-sm" aria-label="Ajouter 1" onclick="stockBoutiquePas(\'' + p.slug + '\', 1)">+</button>'
         + '</div></div>';
     }).join('') + '</div>';
@@ -8426,6 +8429,195 @@ function majStockBoutique(slug, val) {
     .then(function() { return db.collection('config').doc('boutique').update(maj); })
     .then(function() { if (v === '') delete _btqStock[slug]; else _btqStock[slug] = maj['stock.' + slug]; paintBoutique(); })
     .catch(function(e) { alert('Stock non enregistré : ' + e.message); });
+}
+
+// ── Tableau de bord de la boutique : CA, marge par référence, délais ──
+// Toutes les commandes boutique sont relues (pas seulement les 200 dernières
+// demandes) ; le prix d'achat moyen par référence vit dans
+// config/boutique.achat = { <slug>: € } — jamais lu par le site public
+// (lireStock côté serveur ne prend que `stock`).
+var _btqPeriode = 'mois';
+var _btqBord = null;          // { cmds: [...], achat: {slug: €} } ou null = à charger
+var _btqBordCharge = false;
+function setBtqPeriode(p) { _btqPeriode = p; paintBoutique(); }
+function chargerBordBoutique() {
+  if (!db || _btqBordCharge) return;
+  _btqBordCharge = true;
+  Promise.all([
+    db.collection('leads').where('source', '==', 'boutique').get(),
+    db.collection('config').doc('boutique').get()
+  ]).then(function(r) {
+    var cmds = [];
+    r[0].forEach(function(x){ cmds.push(normaliserDemande(x.id, x.data(), 'leads')); });
+    var cfg = r[1].exists ? r[1].data() : {};
+    _btqStock = cfg.stock || {};
+    _btqBord = { cmds: cmds, achat: cfg.achat || {} };
+    _btqBordCharge = false;
+    paintBoutique();
+  }, function(e) {
+    _btqBordCharge = false;
+    if ($('btq-bord')) $('btq-bord').innerHTML = '<div class="rep-vide">Tableau de bord illisible : ' + escHtml(e.message) + '</div>';
+  });
+}
+
+// Début de la période (ISO) ; '' = depuis toujours.
+function btqDebutPeriode(p, now) {
+  now = now || new Date();
+  var y = now.getFullYear(), m = now.getMonth();
+  var d = p === 'mois' ? new Date(y, m, 1) : p === 'trim' ? new Date(y, m - 2, 1) : p === 'an' ? new Date(y, m - 11, 1) : p === 'annee' ? new Date(y, 0, 1) : null;
+  return d ? d.toISOString() : '';
+}
+
+// Date d'une étape (première fois qu'elle est atteinte) ; 'payee' retombe sur payeLe.
+function btqDateEtape(d, k, derniere) {
+  var l = (d.etapes || []).filter(function(e){ return e && e.etape === k && e.at; }).map(function(e){ return e.at; }).sort();
+  if (!l.length && k === 'payee') return (btqInfo(d).payeLe) || null;
+  return l.length ? (derniere ? l[l.length - 1] : l[0]) : null;
+}
+function btqDelai(d, de, a) {
+  var t0 = btqDateEtape(d, de), t1 = btqDateEtape(d, a, true);
+  if (!t0 || !t1) return null;
+  var j = (new Date(t1) - new Date(t0)) / 86400000;
+  return j >= 0 ? j : null;
+}
+
+// Calcul pur (testable) : cmds = commandes normalisées, docs = factures de la
+// gestion, achat = { slug: prix d'achat }, debut = ISO ('' = tout).
+function statsBoutique(cmds, docs, achat, debut) {
+  var TVA = 1.2;
+  var r2 = function(n){ return Math.round(n * 100) / 100; };
+  var dansPeriode = function(iso){ return !!iso && (!debut || String(iso) >= debut); };
+  var payees = cmds.filter(function(d){ var b = btqInfo(d); return b.paiement && dansPeriode(b.payeLe); });
+  var annulees = payees.filter(function(d){ return repEtape(d) === 'annulee'; });
+  var ventes = payees.filter(function(d){ return repEtape(d) !== 'annulee'; });
+  var creees = cmds.filter(function(d){ return d.quand && dansPeriode(d.quand.toISOString ? d.quand.toISOString() : d.quand); });
+  var abandons = creees.filter(function(d){ return repEtape(d) === 'attente_paiement'; }).length;
+
+  // Factures de clonage : celles liées à la commande, hors facture du calculateur.
+  var clonageDe = function(d) {
+    var ref = 'leads:' + d.id;
+    return (docs || []).filter(function(f){ return f.type === 'facture' && f.demandeRef === ref && f.source !== 'boutique' && f.statut !== 'annulé'; });
+  };
+
+  var parRef = {};
+  var tot = { ttc: 0, ht: 0, clonageHT: 0, clonageTTC: 0, cout: 0, margeHT: 0, htAvecAchat: 0, sansAchat: 0, n: ventes.length };
+  ventes.forEach(function(d) {
+    var b = btqInfo(d), prix = b.prix || {};
+    var calcTTC = Number(prix.calculateur) || 0, livTTC = Number(prix.livraison) || 0;
+    var encTTC = Number(b.paiement.montant) || (calcTTC + livTTC);
+    var clTTC = 0, clHT = 0;
+    clonageDe(d).forEach(function(f){
+      var enc = docEncaisse(f);
+      clTTC += enc;
+      clHT += f.ttc ? enc * (f.ht || 0) / f.ttc : enc / TVA;
+    });
+    var ht = encTTC / TVA + clHT;
+    var slug = b.produit || '?';
+    var a = achat && achat[slug] != null && achat[slug] !== '' ? Number(achat[slug]) : null;
+    var x = parRef[slug] || (parRef[slug] = { slug: slug, nom: b.produitNom || slug, n: 0, etat: 0, clonage: 0, vierge: 0, ttc: 0, ht: 0, clonageHT: 0, achat: a, cout: 0, marge: 0 });
+    x.n++; x[b.option === 'clonage' ? 'clonage' : b.option === 'vierge' ? 'vierge' : 'etat']++;
+    x.ttc += encTTC + clTTC; x.ht += ht; x.clonageHT += clHT;
+    tot.ttc += encTTC + clTTC; tot.ht += ht; tot.clonageHT += clHT; tot.clonageTTC += clTTC;
+    if (a != null) { x.cout += a; x.marge += ht - a; tot.cout += a; tot.margeHT += ht - a; tot.htAvecAchat += ht; }
+    else tot.sansAchat++;
+  });
+  var refs = Object.keys(parRef).map(function(k){
+    var x = parRef[k];
+    ['ttc', 'ht', 'clonageHT', 'cout', 'marge'].forEach(function(c){ x[c] = r2(x[c]); });
+    x.tauxMarge = x.achat != null && x.ht ? x.marge / x.ht : null;
+    return x;
+  }).sort(function(a, b){ return b.ht - a.ht; });
+  ['ttc', 'ht', 'clonageHT', 'clonageTTC', 'cout', 'margeHT', 'htAvecAchat'].forEach(function(c){ tot[c] = r2(tot[c]); });
+  tot.tauxMarge = tot.htAvecAchat ? tot.margeHT / tot.htAvecAchat : null;
+  tot.panier = ventes.length ? r2(tot.ttc / ventes.length) : 0;
+
+  // Délais moyens (jours calendaires), sur les commandes payées de la période.
+  var moy = function(liste, de, a) {
+    var v = liste.map(function(d){ return btqDelai(d, de, a); }).filter(function(j){ return j != null; });
+    return { n: v.length, j: v.length ? v.reduce(function(s, j){ return s + j; }, 0) / v.length : null };
+  };
+  var simples = ventes.filter(function(d){ return btqInfo(d).option !== 'clonage'; });
+  var clonages = ventes.filter(function(d){ return btqInfo(d).option === 'clonage'; });
+  var delais = [
+    { t: 'Dans l\'état / vierge : paiement → expédition', s: 'Délai annoncé : 48 h ouvrées', v: moy(simples, 'payee', 'expediee') },
+    { t: 'Clonage : paiement → original reçu', s: 'Côté client (envoi de son calculateur)', v: moy(clonages, 'payee', 'recue') },
+    { t: 'Clonage : original reçu → clone prêt', s: 'Côté atelier — annoncé 24 à 48 h ouvrées', v: moy(clonages, 'recue', 'prete') },
+    { t: 'Clonage : clone prêt → expédition', s: 'Attente du règlement du clonage compris', v: moy(clonages, 'prete', 'expediee') },
+    { t: 'Clonage : paiement → expédition', s: 'Délai total vu par le client', v: moy(clonages, 'payee', 'expediee') }
+  ];
+  return { tot: tot, refs: refs, delais: delais, annulees: annulees.length, abandons: abandons, creees: creees.length };
+}
+
+function fmtJours(j) {
+  if (j == null) return '—';
+  if (j < 1) return Math.max(1, Math.round(j * 24)) + ' h';
+  return (Math.round(j * 10) / 10).toString().replace('.', ',') + ' j';
+}
+
+function paintBordBoutique() {
+  var el = $('btq-bord');
+  if (!el) return;
+  el.hidden = _btqFilter !== 'bord';
+  if (el.hidden) return;
+  if (!_btqBord) { el.innerHTML = '<div class="rep-vide">Chargement du tableau de bord…</div>'; chargerBordBoutique(); return; }
+  var achat = _btqBord.achat;
+  var s = statsBoutique(_btqBord.cmds, loadDocs(), achat, btqDebutPeriode(_btqPeriode));
+  var t = s.tot;
+  var pct = function(x){ return x == null ? '—' : Math.round(x * 100) + ' %'; };
+  var periodes = [['mois', 'Ce mois'], ['trim', '3 mois'], ['an', '12 mois'], ['annee', 'Année ' + new Date().getFullYear()], ['tout', 'Tout']];
+  var html = '<div class="btq-periodes">' + periodes.map(function(p){
+      return '<button type="button" class="filter-chip' + (p[0] === _btqPeriode ? ' active' : '') + '" onclick="setBtqPeriode(\'' + p[0] + '\')">' + p[1] + '</button>';
+    }).join('') + '<button type="button" class="btn-s btn-sm" style="margin-left:auto" onclick="_btqBord=null;paintBoutique()">↻ Recalculer</button></div>'
+    + '<div class="btq-kpis">'
+      + '<div class="btq-kpi"><b>' + fmt(t.ttc) + '</b><span>CA encaissé TTC · ' + fmt(t.ht) + ' HT</span></div>'
+      + '<div class="btq-kpi' + (t.sansAchat ? ' warn' : '') + '"><b>' + (t.htAvecAchat ? fmt(t.margeHT) : '—') + '</b><span>marge HT ' + pct(t.tauxMarge) + (t.sansAchat ? ' · ' + t.sansAchat + ' vente' + (t.sansAchat > 1 ? 's' : '') + ' sans prix d\'achat' : '') + '</span></div>'
+      + '<div class="btq-kpi"><b>' + t.n + '</b><span>vente' + (t.n > 1 ? 's' : '') + ' · panier moyen ' + fmt(t.panier) + '</span></div>'
+      + '<div class="btq-kpi' + (s.annulees ? ' warn' : '') + '"><b>' + fmt(t.clonageHT) + '</b><span>dont clonages HT' + (s.annulees ? ' · ' + s.annulees + ' annulée' + (s.annulees > 1 ? 's' : '') + ' après paiement (hors CA)' : '') + '</span></div>'
+    + '</div>'
+    + (s.creees ? '<p class="btq-note" style="margin:0 0 12px">' + s.creees + ' commande' + (s.creees > 1 ? 's' : '') + ' créée' + (s.creees > 1 ? 's' : '') + ' sur la période, dont ' + s.abandons + ' paiement' + (s.abandons > 1 ? 's' : '') + ' abandonné' + (s.abandons > 1 ? 's' : '') + ' (' + Math.round(s.abandons / s.creees * 100) + ' %).</p>' : '');
+
+  // Marge par référence : toutes les références du catalogue, vendues ou non,
+  // pour pouvoir saisir le prix d'achat dès la réception du stock.
+  var vendues = {};
+  s.refs.forEach(function(x){ vendues[x.slug] = x; });
+  var lignes = (window.BOUTIQUE ? window.BOUTIQUE.PRODUITS : []).map(function(p){
+    if (vendues[p.slug]) { vendues[p.slug].nom = p.marque + ' ' + p.famille; return vendues[p.slug]; }
+    return { slug: p.slug, nom: p.marque + ' ' + p.famille, n: 0, etat: 0, clonage: 0, vierge: 0, ht: 0, achat: achat[p.slug] != null ? Number(achat[p.slug]) : null, cout: 0, marge: 0, tauxMarge: null };
+  });
+  s.refs.forEach(function(x){ if (!lignes.some(function(l){ return l.slug === x.slug; })) lignes.push(x); });
+  lignes.sort(function(a, b){ return (b.ht - a.ht) || a.nom.localeCompare(b.nom); });
+  html += '<h3 class="btq-h">Marge par référence</h3>'
+    + '<p class="btq-note" style="margin:0 0 8px">Prix d\'achat = ce que vous coûte en moyenne un calculateur de cette référence (achat + port d\'achat). La marge compare ce coût au CA HT encaissé (calculateur, envoi et clonage). Les frais d\'envoi Sendcloud ne sont pas déduits.</p>'
+    + '<div class="btq-table-wrap"><table class="btq-table"><thead><tr><th>Référence</th><th>Vendus</th><th>CA HT</th><th>Prix d\'achat</th><th>Coût</th><th>Marge HT</th><th>%</th></tr></thead><tbody>'
+    + lignes.map(function(x){
+      var detail = [x.etat && x.etat + ' état', x.clonage && x.clonage + ' clonage', x.vierge && x.vierge + ' vierge'].filter(Boolean).join(' · ');
+      return '<tr' + (x.n ? '' : ' class="is-muted"') + '><td><b>' + escHtml(x.nom) + '</b>' + (detail ? '<small>' + escHtml(detail) + '</small>' : '') + '</td>'
+        + '<td>' + x.n + '</td><td>' + (x.n ? fmt(x.ht) : '—') + '</td>'
+        + '<td><input type="number" min="0" step="1" inputmode="decimal" placeholder="—" aria-label="Prix d\'achat ' + escHtml(x.nom) + '" value="' + (x.achat == null ? '' : escHtml(String(x.achat))) + '" onchange="majAchatBoutique(\'' + escHtml(x.slug) + '\', this.value)"/> €</td>'
+        + '<td>' + (x.n && x.achat != null ? fmt(x.cout) : '—') + '</td>'
+        + '<td class="' + (x.n && x.achat != null ? (x.marge >= 0 ? 'pos' : 'neg') : '') + '">' + (x.n && x.achat != null ? fmt(x.marge) : '—') + '</td>'
+        + '<td>' + (x.n ? pct(x.tauxMarge) : '—') + '</td></tr>';
+    }).join('')
+    + '</tbody><tfoot><tr><td>Total</td><td>' + t.n + '</td><td>' + fmt(t.ht) + '</td><td></td><td>' + fmt(t.cout) + '</td><td class="' + (t.margeHT >= 0 ? 'pos' : 'neg') + '">' + (t.htAvecAchat ? fmt(t.margeHT) : '—') + '</td><td>' + pct(t.tauxMarge) + '</td></tr></tfoot></table></div>';
+
+  html += '<h3 class="btq-h">Délais moyens de traitement</h3>'
+    + '<p class="btq-note" style="margin:0 0 8px">Jours calendaires, mesurés sur les dates de changement d\'étape des commandes payées de la période.</p>'
+    + '<div class="btq-delais">' + s.delais.map(function(x){
+      return '<div class="btq-kpi"><b>' + fmtJours(x.v.j) + '</b><span>' + escHtml(x.t) + '</span><small>' + escHtml(x.s) + ' · ' + x.v.n + ' commande' + (x.v.n > 1 ? 's' : '') + '</small></div>';
+    }).join('') + '</div>';
+  el.innerHTML = html;
+}
+
+function majAchatBoutique(slug, val) {
+  if (!db || !_btqBord) return;
+  var v = String(val).trim().replace(',', '.');
+  var n = v === '' ? null : Math.max(0, Math.round((parseFloat(v) || 0) * 100) / 100);
+  var maj = {};
+  maj['achat.' + slug] = n == null ? firebase.firestore.FieldValue.delete() : n;
+  db.collection('config').doc('boutique').set({ achat: {} }, { merge: true })
+    .then(function() { return db.collection('config').doc('boutique').update(maj); })
+    .then(function() { if (n == null) delete _btqBord.achat[slug]; else _btqBord.achat[slug] = n; paintBoutique(); })
+    .catch(function(e) { alert('Prix d\'achat non enregistré : ' + e.message); });
 }
 
 function ligneComptePro(d) {
