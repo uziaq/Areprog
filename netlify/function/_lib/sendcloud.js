@@ -7,7 +7,7 @@
 //              Stockée dans `reparation.colis`, n° dans `reparation.suiviColis`.
 //   'aller'  : du client vers l'atelier (le client colle l'étiquette prépayée
 //              sur son colis). Stockée dans `reparation.colisAller`, n° dans
-//              `reparation.suiviAller`. Créée seulement une fois l'acompte payé.
+//              `reparation.suiviAller`. Créée une fois l'acompte payé (ou tout de suite pour un garage de confiance).
 //
 // Env vars : SENDCLOUD_PUBLIC_KEY, SENDCLOUD_SECRET_KEY (requis),
 //            SENDCLOUD_SENDER_ADDRESS_ID (optionnel, sinon l'adresse par défaut du compte),

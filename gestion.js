@@ -1849,6 +1849,8 @@ function garderChampsServeur(obj) {
   if (avant.payToken && !obj.payToken) obj.payToken = avant.payToken;
   if (avant.acompteDemande && obj.type === 'devis') obj.acompteDemande = avant.acompteDemande;
   if (avant.acompte && avant.acompte.enLigne && !(obj.acompte && obj.acompte.recu)) obj.acompte = avant.acompte;
+  // Facture groupée de fin de mois (compte pro) : dossiers couverts et répartition du CA.
+  if (avant.demandeRefs && !obj.demandeRefs) { obj.demandeRefs = avant.demandeRefs; obj.repartition = avant.repartition; obj.factureGroupee = avant.factureGroupee; }
   return obj;
 }
 
@@ -7799,13 +7801,16 @@ function setRepFilter(f) {
 function paintReparations() {
   var el = $('rep-body');
   var tous = (_demandes || []).filter(function(d){ return estReparation(d) && !estBoutique(d); });
-  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes'].forEach(function(f) {
+  ['actifs', 'recevoir', 'atelier', 'expedier', 'termines', 'tous', 'comptes', 'stats', 'mensuel'].forEach(function(f) {
     var c = $('rcount-' + f);
     if (c) c.textContent = f === 'comptes' ? (_comptes ? _comptes.length : '') : tous.filter(function(d){ return repDansFiltre(d, f); }).length;
     var b = $('rchip-' + f);
     if (b) b.classList.toggle('active', f === _repFilter);
   });
   if (!el) return;
+  if ($('rep-search-row')) $('rep-search-row').hidden = _repFilter === 'stats' || _repFilter === 'mensuel';
+  if (_repFilter === 'stats') { paintRepStats(el); return; }
+  if (_repFilter === 'mensuel') { paintRepMensuel(el); return; }
   if (_demandesEtat === 'attente' && !tous.length) { el.innerHTML = '<div class="rep-vide">Chargement…</div>'; return; }
 
   var q = ($('rep-search') && $('rep-search').value || '').trim().toLowerCase();
@@ -7856,9 +7861,13 @@ function ligneReparation(d) {
 
   var suivante = repSuivante(d);
   var ac = r.acompte || null;
-  var proposerAcompte = !btq && r.envoi === 'postal' && etape === 'enregistree' && !ac;
+  var proposerAcompte = !btq && r.envoi === 'postal' && etape === 'enregistree' && !ac && !r.sansAcompte;
+  // Garage de confiance (compte pro dispensé d'acompte) : l'étiquette d'envoi part tout de suite.
+  var proposerEtiquette = !btq && r.envoi === 'postal' && etape === 'enregistree' && r.sansAcompte && !(r.colisAller && r.colisAller.parcelId);
   var btnSuivante = proposerAcompte
     ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();demanderAcompte(\'' + ref + '\')">💶 Devis + acompte</button>'
+    : proposerEtiquette
+    ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();etiquetteSendcloud(\'' + ref + '\',\'aller\')">📦 Étiquette d\'envoi client</button>'
     : suivante
     ? '<button class="btn-p btn-sm" onclick="event.stopPropagation();majEtapeReparation(\'' + ref + '\',\'' + suivante + '\')">→ ' + escHtml(repLibelleSuivante(d, suivante)) + '</button>'
     : '';
@@ -7887,6 +7896,8 @@ function ligneReparation(d) {
       + '</div><div>'
         + '<div class="rep-h">Client &amp; logistique</div>'
         + repInfo('Client', d.nom) + repInfo('Profil', r.profil === 'pro' ? 'Pro — SIRET ' + r.siret + (r.tva ? ' · TVA ' + r.tva : '') : 'Particulier')
+        + repInfo('Conditions pro', [r.sansAcompte && 'garage de confiance, sans acompte', r.factureMensuelle && 'facture groupée en fin de mois'].filter(Boolean).join(' · '))
+        + (r.factureGroupee ? repInfo('Facture groupée', (r.factureGroupee.num || '') + ' (' + moisLibelle(r.factureGroupee.mois) + ')') : '')
         + repInfo('Adresse', ct.adresse ? ct.adresse + ', ' + ct.cp + ' ' + ct.ville + (ct.pays && ct.pays !== 'France' ? ', ' + ct.pays : '') : '')
  + repInfo(btq ? 'Livraison' : 'Formule', btq ? (btq.livraison === 'retrait' ? 'Retrait à l\'atelier' : 'Envoi suivi') : r.envoi === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal')
         + repInfo(btq ? 'Livrer à' : 'Retour à', r.retour ? r.retour.nom + ', ' + r.retour.adresse + ', ' + r.retour.cp + ' ' + r.retour.ville : '')
@@ -7912,11 +7923,12 @@ function ligneReparation(d) {
         + '<label class="rep-etape">Étape <select onchange="majEtapeReparation(\'' + ref + '\', this.value)">'
           + repEtapesDe(d).map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
         + '</select></label>'
-        + (!btq && r.envoi === 'postal' && (etape === 'enregistree' || ac) && !(ac && ac.statut === 'paye')
+        + (!btq && r.envoi === 'postal' && (etape === 'enregistree' || ac) && !(ac && ac.statut === 'paye') && !(r.sansAcompte && !ac)
           ? '<button class="btn-p btn-sm" onclick="demanderAcompte(\'' + ref + '\')">💶 ' + (ac ? 'Renvoyer le devis + acompte' : 'Devis + acompte') + '</button>' : '')
         + (!btq && r.envoi === 'postal' && (r.colisAller && r.colisAller.parcelId
           ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\',\'aller\')">🖨️ Étiquette du client</button>'
-          : ac && ac.statut === 'paye' ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\',\'aller\')">📦 Étiquette d\'envoi client</button>' : ''))
+          : (ac && ac.statut === 'paye') || r.sansAcompte ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\',\'aller\')">📦 Étiquette d\'envoi client</button>' : ''))
+        + (r.compteId && typeof ouvrirCompte === 'function' ? '<button class="btn-s btn-sm" onclick="ouvrirCompte(\'' + escHtml(r.compteId) + '\')">👤 Compte client</button>' : '')
         + (btq && btq.option !== 'clonage' ? '' : '<button class="btn-s btn-sm" onclick="demandeVersDevis(\'' + ref + '\')">' + (d.devisId ? '✏️ Ouvrir le devis' : btq ? '→ Devis clonage' : '→ Créer le devis') + '</button>')
         + (r.envoi === 'atelier' && !(btq && btq.livraison === 'envoi') ? '' : r.colis && r.colis.parcelId
           ? '<button class="btn-s btn-sm" onclick="etiquetteSendcloudPdf(\'' + ref + '\')">🖨️ Étiquette</button>'
@@ -7933,6 +7945,8 @@ function ligneReparation(d) {
       + '<div class="rep-id"><span class="rep-num">' + escHtml(d.dossier || '—') + '</span>'
         + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
         + (r.profil === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '')
+        + (r.sansAcompte ? '<span class="rep-tag ok" title="Garage de confiance : pas d\'acompte">🤝 Sans acompte</span>' : '')
+        + (r.factureMensuelle ? '<span class="rep-tag" title="Facture groupée en fin de mois">🗓️ Mensuel</span>' : '')
         + (btq ? '<span class="rep-tag">🛒 ' + (btq.option === 'clonage' ? 'Clonage' : btq.option === 'etat' ? 'Dans l\'état' : 'Vierge') + '</span>'
           : '<span class="rep-tag">' + (r.envoi === 'atelier' ? 'Dépôt' : 'Colis') + '</span>' + tagAcompte)
         + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
@@ -8035,7 +8049,10 @@ async function scCreer() {
   $('sc-err').textContent = '';
   try {
     var e = await livraisonApi({ action: 'etiquette', ref: _scRef, sens: _scSens, code: opt.code, contrat: opt.contrat, poids: poids });
-    if (_scSens === 'aller') { d.reparation.colisAller = e.colis; d.reparation.suiviAller = e.suivi; }
+    if (_scSens === 'aller') {
+      d.reparation.colisAller = e.colis; d.reparation.suiviAller = e.suivi;
+      showNotifBanner(e.mailClient ? '✉️' : '⚠️', e.mailClient ? 'Étiquette envoyée au client' : 'Étiquette créée, e-mail au client non parti', e.mailClient ? 'avec la fiche de prise en charge' : 'transmettez-lui le PDF');
+    }
     else { d.reparation.colis = e.colis; d.reparation.suiviColis = e.suivi; }
     $('sc-modal').classList.remove('open');
     paintDemandes();
@@ -8790,6 +8807,282 @@ function toggleReparation(ref) {
   _repOuvert = _repOuvert === ref ? null : ref;
   paintReparations();
   paintBoutique();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RÉPARATIONS — tableau de bord et facturation pro de fin de mois
+//  Lit TOUS les dossiers `leads` source 'reparation' (pas seulement les
+//  200 dernières demandes chargées par renderDemandes), à la demande.
+// ══════════════════════════════════════════════════════════════
+var _repTous = null;          // dossiers de réparation normalisés (toute l'histoire)
+var _repTousEtat = 'vide';    // vide | attente | ok | erreur
+var _repPeriode = '90';       // jours, ou 'tout'
+var _repMois = null;          // 'AAAA-MM' de la facturation groupée
+var REP_ABANDON_JOURS = 14;   // une demande jamais envoyée au-delà compte comme abandonnée
+
+function chargerRepTous(force) {
+  if (!db || (_repTousEtat === 'attente') || (_repTousEtat === 'ok' && !force)) return;
+  _repTousEtat = 'attente';
+  db.collection('leads').where('source', '==', 'reparation').get()
+    .then(function(snap) {
+      var out = [];
+      snap.forEach(function(doc){ out.push(normaliserDemande(doc.id, doc.data(), 'leads')); });
+      _repTous = out;
+      _repTousEtat = 'ok';
+      paintReparations();
+    })
+    .catch(function(e) {
+      _repTousEtat = 'erreur';
+      var el = $('rep-body');
+      if (el) el.innerHTML = '<div class="rep-vide" style="color:#ef4444">Erreur de chargement : ' + escHtml(e.message) + '</div>';
+    });
+}
+
+// Date de la première arrivée d'un dossier à une étape (historique `etapes[]`).
+function repDateEtape(d, k) {
+  var e = (d.etapes || []).filter(function(x){ return x.etape === k && x.at; })[0];
+  return e ? new Date(e.at) : null;
+}
+function repJours(a, b) { return (b.getTime() - a.getTime()) / 86400000; }
+function moisCle(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); }
+function moisLibelle(cle) {
+  if (!cle) return '';
+  var p = String(cle).split('-');
+  var s = new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function fmtJours(n) { return n == null ? '—' : (n < 10 ? n.toFixed(1).replace('.', ',') : Math.round(n)) + ' j'; }
+function moyenne(t) { return t.length ? t.reduce(function(a, b){ return a + b; }, 0) / t.length : null; }
+
+// Factures (non annulées) d'un dossier : la sienne (demandeRef) ou une facture groupée (demandeRefs).
+function facturesDuDossier(ref) {
+  return loadDocs().filter(function(x) {
+    return x.type === 'facture' && x.statut !== 'annulé'
+      && (x.demandeRef === ref || (Array.isArray(x.demandeRefs) && x.demandeRefs.indexOf(ref) >= 0));
+  });
+}
+// Part HT d'une facture revenant à un dossier (facture groupée : répartition enregistrée à sa création).
+function partHtDossier(f, ref) {
+  if (Array.isArray(f.demandeRefs) && f.demandeRefs.length) {
+    if (f.repartition && typeof f.repartition[ref] === 'number') return f.repartition[ref];
+    return (f.ht || 0) / f.demandeRefs.length;
+  }
+  return f.ht || 0;
+}
+
+function repRefDe(d) { return d.collection + ':' + d.id; }
+
+function paintRepStats(el) {
+  if (_repTousEtat !== 'ok') { el.innerHTML = '<div class="rep-vide">Chargement de tous les dossiers…</div>'; chargerRepTous(); return; }
+  var now = new Date();
+  var debut = _repPeriode === 'tout' ? null : new Date(now.getTime() - (+_repPeriode) * 86400000);
+  var dansPeriode = function(dt) { return dt && (!debut || dt >= debut); };
+  var tous = _repTous || [];
+  var crees = tous.filter(function(d){ return dansPeriode(d.quand); });
+
+  // Délais : dossiers rendus (étape « expédiée ») pendant la période.
+  var rendus = tous.filter(function(d){ return repEtape(d) === 'expediee' && dansPeriode(repDateEtape(d, 'expediee') || d.quand); });
+  var dAtelier = [], dTotal = [];
+  rendus.forEach(function(d) {
+    var fin = repDateEtape(d, 'expediee'), recue = repDateEtape(d, 'recue');
+    if (fin && recue && fin >= recue) dAtelier.push(repJours(recue, fin));
+    if (fin && d.quand && fin >= d.quand) dTotal.push(repJours(d.quand, fin));
+  });
+
+  // Abandon : dossier clos sans avoir été réparé, ou jamais envoyé après REP_ABANDON_JOURS.
+  var limite = new Date(now.getTime() - REP_ABANDON_JOURS * 86400000);
+  var eligibles = crees.filter(function(d){ return !(repEtape(d) === 'enregistree' && d.quand > limite); });
+  var abandons = { annule: 0, jamaisEnvoye: 0, acompteImpaye: 0 };
+  eligibles.forEach(function(d) {
+    var e = repEtape(d), ac = (d.reparation || {}).acompte;
+    if (e === 'annulee' && !repDateEtape(d, 'reparation')) abandons.annule++;
+    else if (e === 'enregistree') { if (ac && ac.statut === 'demande') abandons.acompteImpaye++; else abandons.jamaisEnvoye++; }
+  });
+  var nbAbandons = abandons.annule + abandons.jamaisEnvoye + abandons.acompteImpaye;
+  var taux = eligibles.length ? nbAbandons / eligibles.length * 100 : null;
+
+  // Chiffre d'affaires : factures liées aux dossiers, datées dans la période.
+  var parBoitier = {}, caPro = 0, caPart = 0, caTotal = 0, encaisse = 0;
+  var ligne = function(nom) {
+    return parBoitier[nom] || (parBoitier[nom] = { nom: nom, dossiers: 0, rendus: 0, ca: 0, delais: [] });
+  };
+  crees.forEach(function(d){ ligne((d.reparation || {}).boitierNom || 'Autre').dossiers++; });
+  rendus.forEach(function(d) {
+    var b = ligne((d.reparation || {}).boitierNom || 'Autre');
+    b.rendus++;
+    var fin = repDateEtape(d, 'expediee'), recue = repDateEtape(d, 'recue');
+    if (fin && recue && fin >= recue) b.delais.push(repJours(recue, fin));
+  });
+  var vues = {};
+  tous.forEach(function(d) {
+    var ref = repRefDe(d);
+    facturesDuDossier(ref).forEach(function(f) {
+      var dt = f.date ? new Date(f.date) : null;
+      if (!dansPeriode(dt)) return;
+      var part = partHtDossier(f, ref);
+      ligne((d.reparation || {}).boitierNom || 'Autre').ca += part;
+      if ((d.reparation || {}).profil === 'pro') caPro += part; else caPart += part;
+      caTotal += part;
+      if (!vues[f.id]) { vues[f.id] = 1; encaisse += docEncaisse(f); }
+    });
+  });
+  var lignes = Object.keys(parBoitier).map(function(k){ return parBoitier[k]; })
+    .sort(function(a, b){ return (b.ca - a.ca) || (b.dossiers - a.dossiers); });
+  var caMax = Math.max.apply(null, lignes.map(function(l){ return l.ca; }).concat([1]));
+  var enCours = tous.filter(function(d){ var g = repGroupe(d); return g !== 'termines'; }).length;
+
+  var periodes = [['30', '30 jours'], ['90', '3 mois'], ['365', '12 mois'], ['tout', 'Depuis le début']];
+  var kpi = function(val, lib, cls, titre) { return '<div class="btq-kpi' + (cls ? ' ' + cls : '') + '"' + (titre ? ' title="' + escHtml(titre) + '"' : '') + '><b>' + val + '</b><span>' + lib + '</span></div>'; };
+  el.innerHTML = '<div class="rd-tete"><div class="rd-periodes">'
+      + periodes.map(function(p){ return '<button class="filter-chip' + (p[0] === _repPeriode ? ' active' : '') + '" onclick="_repPeriode=\'' + p[0] + '\';paintReparations()">' + p[1] + '</button>'; }).join('')
+    + '</div><button class="btn-s btn-sm" onclick="chargerRepTous(true)">↻ Recharger</button></div>'
+    + '<div class="btq-kpis rd-kpis">'
+      + kpi(crees.length, 'demandes reçues' + (crees.length ? ' · ' + crees.filter(function(d){ return (d.reparation || {}).profil === 'pro'; }).length + ' pro' : ''))
+      + kpi(enCours, 'dossiers en cours (aujourd\'hui)')
+      + kpi(fmtJours(moyenne(dAtelier)), 'délai atelier moyen · ' + dAtelier.length + ' dossier' + (dAtelier.length > 1 ? 's' : ''), '', 'De la réception du boîtier à son retour')
+      + kpi(fmtJours(moyenne(dTotal)), 'délai total moyen', '', 'De la demande en ligne au retour du boîtier')
+      + kpi(taux == null ? '—' : Math.round(taux) + ' %', 'taux d\'abandon · ' + nbAbandons + '/' + eligibles.length, taux != null && taux >= 30 ? 'warn' : '',
+          'Dossiers clos sans réparation, ou jamais envoyés ' + REP_ABANDON_JOURS + ' jours après la demande. Les demandes plus récentes ne comptent pas encore.')
+      + kpi(fmt(caTotal), 'CA réparations HT')
+      + kpi(fmt(caPro) + ' / ' + fmt(caPart), 'pros / particuliers HT')
+      + kpi(fmt(encaisse), 'encaissé TTC sur ces factures')
+    + '</div>'
+    + (nbAbandons ? '<p class="rd-note">Abandons : ' + [abandons.jamaisEnvoye && abandons.jamaisEnvoye + ' jamais envoyé' + (abandons.jamaisEnvoye > 1 ? 's' : ''),
+        abandons.acompteImpaye && abandons.acompteImpaye + ' acompte non payé',
+        abandons.annule && abandons.annule + ' clos sans réparation'].filter(Boolean).join(' · ') + '.</p>' : '')
+    + '<div class="rd-h">Par type de boîtier</div>'
+    + (lignes.length
+      ? '<div class="rd-table"><div class="rd-row rd-head"><span>Boîtier</span><span>Demandes</span><span>Rendus</span><span>Délai atelier</span><span>CA HT</span></div>'
+        + lignes.map(function(l) {
+          return '<div class="rd-row"><span class="rd-nom">' + escHtml(l.nom) + '</span><span>' + l.dossiers + '</span><span>' + l.rendus + '</span><span>' + fmtJours(moyenne(l.delais)) + '</span>'
+            + '<span class="rd-ca"><i style="width:' + Math.round(l.ca / caMax * 100) + '%"></i><b>' + fmt(l.ca) + '</b></span></div>';
+        }).join('') + '</div>'
+      : '<div class="rep-vide">Aucun dossier sur cette période.</div>')
+    + '<p class="rd-note">CA = factures (hors annulées) liées aux dossiers et datées dans la période, facture groupée de fin de mois répartie par dossier. Délais calculés sur les dossiers rendus pendant la période.</p>';
+}
+
+// ── Facturation groupée des comptes pro ─────────────────────────────────
+// Dossiers pro réparés (étape « prête » ou « expédiée ») jusqu'à la fin du mois choisi,
+// sans facture : une facture par compte, une ligne par dossier.
+function repDateReparee(d) { return repDateEtape(d, 'prete') || repDateEtape(d, 'expediee'); }
+function repHtDossier(d) {
+  var devis = devisDeDemande(d, repRefDe(d));
+  if (devis) return devis.ht || 0;
+  return d.devisDraft ? (d.devisDraft.total || 0) : 0;
+}
+function repAFacturer(mois) {
+  var p = mois.split('-');
+  var fin = new Date(+p[0], +p[1], 1); // 1er du mois suivant
+  var groupes = {};
+  (_repTous || []).forEach(function(d) {
+    var r = d.reparation || {};
+    if (r.profil !== 'pro' || r.factureGroupee) return;
+    var e = repEtape(d);
+    if (e !== 'prete' && e !== 'expediee') return;
+    var dt = repDateReparee(d);
+    if (!dt || dt >= fin) return;
+    if (facturesDuDossier(repRefDe(d)).length) return;
+    var cle = r.compteId || r.siret || d.email;
+    var g = groupes[cle] || (groupes[cle] = { cle: cle, compteId: r.compteId || '', societe: r.societe || d.nom, siret: r.siret || '', tva: r.tva || '', mensuel: false, dossiers: [] });
+    if (r.factureMensuelle) g.mensuel = true;
+    g.dossiers.push(d);
+  });
+  return Object.keys(groupes).map(function(k){ return groupes[k]; })
+    .sort(function(a, b){ return (b.mensuel - a.mensuel) || String(a.societe).localeCompare(String(b.societe)); });
+}
+
+function paintRepMensuel(el) {
+  if (_repTousEtat !== 'ok') { el.innerHTML = '<div class="rep-vide">Chargement de tous les dossiers…</div>'; chargerRepTous(); return; }
+  var now = new Date();
+  if (!_repMois) _repMois = moisCle(now.getDate() <= 15 ? new Date(now.getFullYear(), now.getMonth() - 1, 1) : now);
+  var options = [];
+  for (var i = 0; i < 12; i++) { var m = moisCle(new Date(now.getFullYear(), now.getMonth() - i, 1)); options.push('<option value="' + m + '"' + (m === _repMois ? ' selected' : '') + '>' + escHtml(moisLibelle(m)) + '</option>'); }
+  var groupes = repAFacturer(_repMois);
+  el.innerHTML = '<div class="rd-tete"><label class="rep-etape">Réparations terminées jusqu\'à la fin de <select onchange="_repMois=this.value;paintReparations()">' + options.join('') + '</select></label>'
+    + '<button class="btn-s btn-sm" onclick="chargerRepTous(true)">↻ Recharger</button></div>'
+    + '<p class="rd-note">Comptes pro avec des dossiers réparés et pas encore facturés. Les comptes en « facturation groupée en fin de mois » (🗓️) sont en tête ; le réglage se fait dans la fiche du compte client.</p>'
+    + (groupes.length ? groupes.map(function(g) {
+      var total = g.dossiers.reduce(function(s, d){ return s + repHtDossier(d); }, 0);
+      var aTarifer = g.dossiers.filter(function(d){ return !repHtDossier(d); }).length;
+      return '<div class="rd-groupe' + (g.mensuel ? ' is-mensuel' : '') + '">'
+        + '<div class="rd-g-tete"><div><b>' + escHtml(g.societe || '—') + '</b>' + (g.mensuel ? ' <span class="rep-tag">🗓️ Mensuel</span>' : '')
+          + '<small>' + escHtml([g.siret && 'SIRET ' + g.siret, g.dossiers.length + ' dossier' + (g.dossiers.length > 1 ? 's' : '')].filter(Boolean).join(' · ')) + '</small></div>'
+          + '<div class="rd-g-total">' + fmt(total) + ' HT' + (aTarifer ? '<small>⚠️ ' + aTarifer + ' à tarifer</small>' : '') + '</div></div>'
+        + g.dossiers.map(function(d) {
+          var r = d.reparation || {}, dt = repDateReparee(d), ht = repHtDossier(d);
+          return '<div class="rd-g-ligne"><span>' + escHtml(d.dossier || '') + '</span><span>' + escHtml(r.boitierNom || '') + (r.ref ? ' · ' + escHtml(r.ref) : '') + '</span>'
+            + '<span>' + (dt ? dt.toLocaleDateString('fr-FR') : '') + '</span><b>' + (ht ? fmt(ht) + ' HT' : 'à tarifer') + '</b></div>';
+        }).join('')
+        + '<div class="rd-g-actions">'
+          + (g.compteId && typeof ouvrirCompte === 'function' ? '<button class="btn-s btn-sm" onclick="ouvrirCompte(\'' + escHtml(g.compteId) + '\')">👤 Compte client</button>' : '')
+          + '<button class="btn-p btn-sm" onclick="creerFactureGroupee(\'' + escHtml(g.cle) + '\')">🧾 Créer la facture groupée</button></div>'
+        + '</div>';
+    }).join('') : '<div class="rep-vide">Rien à facturer pour les comptes pro jusqu\'à fin ' + escHtml(moisLibelle(_repMois).toLowerCase()) + '. 👌</div>');
+}
+
+function creerFactureGroupee(cle) {
+  var g = repAFacturer(_repMois).filter(function(x){ return x.cle === cle; })[0];
+  if (!g || !g.dossiers.length) return;
+  if (!confirm('Créer une facture pour ' + g.societe + ' regroupant ' + g.dossiers.length + ' dossier(s) ?\nElle s\'ouvre ensuite dans le formulaire pour vérification avant envoi.')) return;
+  var d0 = g.dossiers[0], ct = (d0.reparation || {}).contact || {};
+  var nouvelles = [], paiements = [], repartition = {};
+  g.dossiers.slice().sort(function(a, b){ return (repDateReparee(a) || 0) - (repDateReparee(b) || 0); }).forEach(function(d) {
+    var ref = repRefDe(d), r = d.reparation || {};
+    var devis = devisDeDemande(d, ref);
+    var src = devis ? devis.lines : ((d.devisDraft && d.devisDraft.lignes) || []);
+    var veh = [d.marque, d.modele].filter(Boolean).join(' ');
+    src.forEach(function(l) {
+      var desc = String(l.desc || '');
+      if (desc.indexOf(d.dossier) < 0) desc = ['Dossier ' + d.dossier, desc].filter(Boolean).join(' · ');
+      if (veh && desc.indexOf(veh) < 0) desc += ' · ' + veh;
+      nouvelles.push({ id: Date.now() + Math.random(), label: l.label || '', qte: l.qte || 1, pu: l.pu || 0, desc: desc, ref: l.ref || '', remise: l.remise || 0, remiseType: l.remiseType === 'eur' ? 'eur' : 'pct' });
+    });
+    repartition[ref] = Math.round(repHtDossier(d) * 100) / 100;
+    // Acompte déjà payé sur le devis du dossier : il compte comme un règlement de la facture.
+    if (devis && devis.acompte && devis.acompte.recu) {
+      paiements.push({ id: 'p' + Date.now() + Math.floor(Math.random() * 1000), date: devis.acompte.date || today(), montant: devis.acompte.montant || 0,
+        mode: devis.acompte.mode || '', ref: devis.acompte.ref || '', note: 'Acompte devis ' + (devis.num || '') + ' (' + d.dossier + ')', pointe: !!devis.acompte.pointe });
+    }
+  });
+  resetForm(false);
+  _demandeActuelle = null;
+  $('f-type').value = 'facture';
+  onTypeChange();
+  $('f-date').value = today();
+  $('f-cnom').value = g.societe || d0.nom || '';
+  $('f-cadr').value = ct.adresse || '';
+  $('f-cville').value = [ct.cp, ct.ville].filter(Boolean).join(' ');
+  $('f-ctel').value = d0.tel || '';
+  $('f-cemail').value = d0.email || '';
+  if ($('f-csiret')) $('f-csiret').value = g.siret || '';
+  if ($('f-ctva')) $('f-ctva').value = g.tva || '';
+  if ($('f-notes')) $('f-notes').value = 'Facture groupée — réparations de boîtiers terminées jusqu\'à fin ' + moisLibelle(_repMois).toLowerCase()
+    + ' : dossiers ' + g.dossiers.map(function(d){ return d.dossier; }).join(', ') + '.';
+  lines = nouvelles;
+  currentPaiements = paiements;
+  renderLines();
+  calcTotaux();
+  var doc = buildObj();
+  doc.demandeRef = null;
+  doc.demandeRefs = g.dossiers.map(repRefDe);
+  doc.repartition = repartition;
+  doc.factureGroupee = { mois: _repMois, compteId: g.compteId || '', societe: g.societe || '', dossiers: g.dossiers.map(function(d){ return d.dossier; }) };
+  var docs = loadDocs();
+  docs.unshift(doc);
+  editId = doc.id;
+  saveDocs(docs);
+  var lien = { id: doc.id, num: doc.num || '', mois: _repMois };
+  g.dossiers.forEach(function(d) {
+    d.reparation.factureGroupee = lien;
+    var vu = trouverDemande(repRefDe(d));
+    if (vu && vu.reparation) vu.reparation.factureGroupee = lien;
+    db.collection(d.collection).doc(d.id).update({ 'reparation.factureGroupee': lien })
+      .catch(function(e){ showNotifBanner('⚠️', 'Lien facture → dossier ' + d.dossier + ' non enregistré', e.message || String(e)); });
+  });
+  renderDash();
+  loadDoc(doc.id);
+  showTab('form');
+  showNotifBanner('🧾', 'Facture groupée créée', (doc.num || '') + ' — ' + g.dossiers.length + ' dossier(s), à vérifier puis envoyer');
 }
 
 function todayOuvrirReparation(ref) {

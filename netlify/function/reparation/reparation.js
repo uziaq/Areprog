@@ -138,11 +138,16 @@ function mailClient(lead) {
       + (adr.length
         ? '<div style="background:#f4f5f7;border-left:4px solid #0d5baf;padding:12px 16px;margin:10px 0 16px;font-size:15px;line-height:1.5">' + adr.map(escape).join('<br>') + '</div>'
         : '<p>L\'adresse d\'expédition vous est communiquée par e-mail ou SMS très rapidement.</p>')
-      + '<p style="background:#eef4fb;border-radius:8px;padding:10px 14px">Vous préférez une <strong>étiquette d\'envoi prépayée</strong> ? Attendez notre devis (sous 24 h ouvrées) : dès le règlement en ligne de l\'acompte, déduit de la facture, l\'étiquette vous est envoyée par e-mail.</p>'
+      + (r.sansAcompte
+        ? '<p style="background:#eef4fb;border-radius:8px;padding:10px 14px">Compte partenaire : <strong>aucun acompte à régler</strong>. Vous préférez une <strong>étiquette d\'envoi prépayée</strong> ? Répondez simplement à cet e-mail, elle vous est envoyée sous 24 h ouvrées.</p>'
+        : '<p style="background:#eef4fb;border-radius:8px;padding:10px 14px">Vous préférez une <strong>étiquette d\'envoi prépayée</strong> ? Attendez notre devis (sous 24 h ouvrées) : dès le règlement en ligne de l\'acompte, déduit de la facture, l\'étiquette vous est envoyée par e-mail.</p>')
       + '<h3 style="font-size:16px;margin:18px 0 6px">3. Nous nous occupons du reste</h3>'
       + `<p>${escape(REP.CONFIG.DELAI)}. Si la panne dépasse le forfait, vous recevez un devis avant toute intervention. `
-      + 'Une fois la réparation faite, vous recevez la facture (virement ou carte bancaire par lien) et le boîtier repart en envoi suivi'
-      + (REP.CONFIG.RETOUR_INCLUS ? ', retour compris' : '') + '.</p>';
+      + (r.factureMensuelle
+        ? 'Une fois la réparation faite, le boîtier repart en envoi suivi'
+        : 'Une fois la réparation faite, vous recevez la facture (virement ou carte bancaire par lien) et le boîtier repart en envoi suivi')
+      + (REP.CONFIG.RETOUR_INCLUS ? ', retour compris' : '') + '.'
+      + (r.factureMensuelle ? ' La réparation figure sur votre <strong>facture groupée de fin de mois</strong>.' : '') + '</p>';
   } else {
     suite = '<p>Nous vous appelons très vite pour fixer votre rendez-vous de dépôt à l\'atelier de Biarritz.</p>';
   }
@@ -163,6 +168,7 @@ function mailAtelier(lead) {
     + tableau([
       ...recapLignes(r, lead),
       ['Profil', r.profil === 'pro' ? `Pro — ${r.societe} (SIRET ${r.siret}${r.tva ? ', TVA ' + r.tva : ''})` : 'Particulier'],
+      ['Conditions pro', [r.sansAcompte && 'garage de confiance, sans acompte', r.factureMensuelle && 'facture groupée en fin de mois'].filter(Boolean).join(' · ')],
       ['Nom', c.prenom + ' ' + c.nom], ['Téléphone', c.tel], ['E-mail', c.email],
       ['Adresse', `${c.adresse}, ${c.cp} ${c.ville}, ${c.pays}`],
       ['Retour', r.retour ? `${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ''],
@@ -326,8 +332,12 @@ function avancement(doc) {
     dossier: doc.dossier, boitier: r.boitierNom || '', slug: r.boitier || '', ref: r.ref || '', envoi: r.envoi || 'postal', etape,
     vehicule: [v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' '),
     tarif: r.tarif || null, profil: r.profil || 'part',
+    sansAcompte: !!r.sansAcompte, factureMensuelle: !!r.factureMensuelle,
     creeLe: doc.createdAt && doc.createdAt.toDate ? doc.createdAt.toDate().toISOString() : null,
-    etapes: liste.map((e) => ({ k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
+    // Facturation mensuelle : rien à régler à la fin de la réparation, le boîtier repart.
+    etapes: liste.map((e) => (e.k === 'prete' && r.factureMensuelle
+      ? { k: e.k, titre: 'Réparée, retour en préparation', desc: 'Elle figurera sur votre facture groupée de fin de mois.', at: passees[e.k] || null }
+      : { k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
     suiviColis: r.suiviColis || '',
     suiviUrl: (r.colis && /^https:\/\//.test(r.colis.suiviUrl || '')) ? r.colis.suiviUrl : '',
     etatColis: (r.colis && r.colis.statut) || '',
@@ -367,16 +377,23 @@ function avancementBoutique(doc) {
 async function factures(leadId, etape) {
   const prete = etape === 'prete' || etape === 'expediee';
   const db = admin.firestore();
-  const snap = await db.collection('docs').where('demandeRef', '==', 'leads:' + leadId).get();
+  // Une facture groupée de fin de mois (compte pro) couvre plusieurs dossiers : `demandeRefs`.
+  const [seul, groupe] = await Promise.all([
+    db.collection('docs').where('demandeRef', '==', 'leads:' + leadId).get(),
+    db.collection('docs').where('demandeRefs', 'array-contains', 'leads:' + leadId).get(),
+  ]);
+  const vus = new Set();
   const out = [];
-  for (const x of snap.docs) {
+  for (const x of [...seul.docs, ...groupe.docs]) {
+    if (vus.has(x.id)) continue;
+    vus.add(x.id);
     const d = x.data();
     // Une facture « créée » mais pas encore envoyée peut être un brouillon : on ne la
     // montre qu'une fois le boîtier réparé (étape « prête » ou « expédiée »).
     if (d.type !== 'facture' || d.statut === 'annulé' || (d.statut === 'créé' && !prete)) continue;
     const reste = PAY.resteDu(d);
     out.push({
-      num: d.num || '', date: d.date || '', ttc: PAY.round2(d.ttc), reste,
+      num: d.num || '', date: d.date || '', ttc: PAY.round2(d.ttc), reste, groupee: Array.isArray(d.demandeRefs) && d.demandeRefs.length > 1,
       lien: reste > 0 && PAY.actif() ? await PAY.assurerLien(db, d) : '',
     });
   }
@@ -472,6 +489,11 @@ async function demande(s, body, event) {
     instructions: b ? b.envoi : '',
     etape: 'enregistree',
   };
+  // Conditions accordées par l'atelier à un compte pro (fiche compte de la gestion) :
+  // garage de confiance dispensé d'acompte, facturation groupée en fin de mois.
+  const cp = (profilClient === 'pro' && compte.conditionsPro) || {};
+  if (cp.sansAcompte) r.sansAcompte = true;
+  if (cp.factureMensuelle) r.factureMensuelle = true;
   if (r.envoi === 'postal' && body.retour && typeof body.retour === 'object') {
     const rt = body.retour;
     r.retour = { nom: texte(rt.nom, 120), adresse: texte(rt.adresse, 160), cp: texte(rt.cp, 10), ville: texte(rt.ville, 80) };

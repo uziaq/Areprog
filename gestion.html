@@ -933,8 +933,10 @@
         <button class="filter-chip" id="rchip-termines" onclick="setRepFilter('termines')">✅ Terminés <span class="filter-count" id="rcount-termines"></span></button>
         <button class="filter-chip" id="rchip-tous" onclick="setRepFilter('tous')">Tous <span class="filter-count" id="rcount-tous"></span></button>
         <button class="filter-chip" id="rchip-comptes" onclick="setRepFilter('comptes')">👤 Comptes clients <span class="filter-count" id="rcount-comptes"></span></button>
+        <button class="filter-chip" id="rchip-mensuel" onclick="setRepFilter('mensuel')">🧾 Facturation pro</button>
+        <button class="filter-chip" id="rchip-stats" onclick="setRepFilter('stats')">📊 Tableau de bord</button>
       </div>
-      <div class="fr"><input id="rep-search" type="search" placeholder="Rechercher : n° de dossier ou de commande, client, boîtier, référence, VIN…" autocomplete="off" oninput="paintReparations()"/></div>
+      <div class="fr" id="rep-search-row"><input id="rep-search" type="search" placeholder="Rechercher : n° de dossier ou de commande, client, boîtier, référence, VIN…" autocomplete="off" oninput="paintReparations()"/></div>
 
       <div id="rep-body"></div>
     </div>
