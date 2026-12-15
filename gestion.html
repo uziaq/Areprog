@@ -21,10 +21,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
 <!-- Catalogue des codages/options par véhicule (onglet "Options codage") -->
 <script src="codages-data.js?v=20260824"></script>
-<script src="/boutique-data.js?v=202612132"></script>
+<script src="/boutique-data.js?v=202612141"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=202612151"/>
+<link rel="stylesheet" href="/gestion.css?v=202612152"/>
 </head>
 <body>
 
@@ -120,6 +120,7 @@
       <div class="tb-sub" data-rubric="comm" role="group" aria-label="Communication">
         <button class="nb" data-tab="mail" onclick="navGo(this)">Mail</button>
         <button class="nb" data-tab="envoyes" onclick="navGo(this)">Envoyés</button>
+        <button class="nb" data-tab="mailsauto" onclick="navGo(this)">Mails auto <span class="dem-badge dem-badge-warn" data-badge="mailsauto" hidden></span></button>
       </div>
       <div class="tb-sub" data-rubric="reglages" role="group" aria-label="Réglages">
         <button class="nb" data-tab="services" onclick="navGo(this)">Catalogue</button>
@@ -827,6 +828,36 @@
       <div class="fr"><input id="sent-mails-search" type="text" placeholder="Filtrer par destinataire ou objet…" autocomplete="off" oninput="renderSentMails()"/></div>
       <div id="sent-mails-status" style="display:none;font-size:12px;color:var(--text-muted);margin-bottom:8px"></div>
       <div class="card"><div id="sent-mails-list"></div></div>
+    </div>
+
+    <!-- ══ MAILS AUTOMATIQUES (catalogue, interrupteurs, journal en direct) ══ -->
+    <div class="tc" id="t-mailsauto">
+      <div class="sh">
+        <div class="sh-title">⚙️ Mails automatiques</div>
+        <div class="sh-actions" style="display:flex;gap:8px;align-items:center">
+          <span class="ma-live" id="ma-live" title="Le journal se met à jour tout seul toutes les 15 s tant que l'onglet est ouvert">● En direct</span>
+          <button class="btn-s" id="ma-refresh" onclick="loadMailsAuto(true)">↻ Actualiser</button>
+        </div>
+      </div>
+      <p class="ma-intro">Tous les e-mails qui partent sans que vous cliquiez sur « Envoyer » : notifications pour l'atelier, accusés de réception et confirmations pour les clients. Désactiver un mail l'arrête aussitôt (le journal note « désactivé » à chaque fois qu'il aurait dû partir) ; les envois manuels (devis, factures, mails libres) ne sont pas concernés.</p>
+      <div id="ma-status" class="ma-status" hidden></div>
+      <div class="btq-kpis" id="ma-kpis"></div>
+      <div id="ma-types"></div>
+
+      <div class="sh" style="margin-top:22px">
+        <div class="sh-title" style="font-size:18px">Journal des envois automatiques</div>
+      </div>
+      <div class="filter-bar">
+        <button class="filter-chip active" data-ma-statut="" onclick="setMaFiltre(this)">Tous <span class="filter-count" id="ma-c-"></span></button>
+        <button class="filter-chip" data-ma-statut="envoye" onclick="setMaFiltre(this)">✅ Envoyés <span class="filter-count" id="ma-c-envoye"></span></button>
+        <button class="filter-chip" data-ma-statut="echec" onclick="setMaFiltre(this)">⚠️ Échecs <span class="filter-count" id="ma-c-echec"></span></button>
+        <button class="filter-chip" data-ma-statut="desactive" onclick="setMaFiltre(this)">⏸ Bloqués (désactivés) <span class="filter-count" id="ma-c-desactive"></span></button>
+      </div>
+      <div class="ma-filtres">
+        <select id="ma-type-filtre" onchange="renderMaJournal()"><option value="">Tous les mails</option></select>
+        <input id="ma-search" type="text" placeholder="Destinataire, objet, n° de dossier…" autocomplete="off" oninput="renderMaJournal()"/>
+      </div>
+      <div class="card"><div id="ma-journal"></div></div>
     </div>
 
     <!-- ══ DEMANDES WEB ═══════════════════════════════════ -->
@@ -1581,6 +1612,7 @@ Cordialement, AREPROG"></textarea>
       <div class="more-group-title"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Communication</div>
       <button class="ms-item" data-tab="mail" onclick="closeMoreSheet();navGo(this)">Mail</button>
       <button class="ms-item" data-tab="envoyes" onclick="closeMoreSheet();navGo(this)">Envoyés</button>
+      <button class="ms-item" data-tab="mailsauto" onclick="closeMoreSheet();navGo(this)">Mails auto</button>
     </div>
     <div class="more-group">
       <div class="more-group-title"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Réglages</div>
@@ -1609,7 +1641,7 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<script src="/gestion.js?v=202612151"></script>
+<script src="/gestion.js?v=202612152"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {
