@@ -23,8 +23,8 @@ const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
   rep: '202612111',
-  css: '202612141',
-  data: '202612141',
+  css: '202612151',
+  data: '202612151',
   compte: '20261209',
   vsel: '20261211',
   nav: '20261213',
@@ -112,12 +112,14 @@ function picture(p, { taille, alt, eager }) {
 const prixMin = (p) => Math.min(p.prixVierge, p.prixEtat);
 
 function carte(p) {
-  return `        <a class="bt-card" href="${url(p)}" data-slug="${p.slug}" data-groupes="${B.groupes(p).join(' ')}">
+  const nums = B.numeros(p).map((n) => n.toLowerCase()).join(' ');
+  return `        <a class="bt-card" href="${url(p)}" data-slug="${p.slug}" data-groupes="${B.groupes(p).join(' ')}"${nums ? ` data-refs="${esc(nums)}"` : ''}>
           <span class="bt-card-img">${picture(p, { taille: 'petit', alt: `Calculateur moteur ${nomCourt(p)} d'occasion` })}</span>
           <span class="bt-card-body">
             <span class="rep-card-brand">${esc(p.marque)}</span>
             <span class="rep-card-title">${esc(p.famille)}</span>
             <span class="rep-card-desc">${esc(p.moteurs)} : ${esc(p.modeles.slice(0, 4).join(', '))}${p.modeles.length > 4 ? '…' : ''}</span>
+            <span class="bt-card-ref" hidden></span>
             <span class="bt-card-opts"><span>Vierge ${euro(p.prixVierge)}</span><span>Dans l'état ${euro(p.prixEtat)}</span></span>
             <span class="rep-card-foot"><span class="rep-card-price"><small style="margin:0 .25rem 0 0">dès</small>${euro(prixMin(p))}<small>TTC</small></span><span class="rep-card-go" data-dispo>Voir la fiche →</span></span>
           </span>
@@ -167,27 +169,59 @@ ${e.map(([t, d]) => `        <div class="rep-step"><h3>${esc(t)}</h3><p>${esc(d)
       </div>`;
 }
 
+// Validité affichée des prix (Google la recommande) : fin de l'année suivant la génération.
+const VALIDITE = `${new Date().getFullYear() + 1}-12-31`;
+
+// Numéros d'étiquette connus pour la famille (vérifiés, cf. boutique-data.js).
+function sectionRefs(p, fab) {
+  const refs = p.refs || [];
+  const oem = p.oem || [];
+  const nf = p.famille.split(' / ')[0];
+  return `      <section class="rep-section" id="references">
+        <div class="section-tag">Références</div>
+        <h2 class="section-title">N° de pièce<br><em>${esc(nf)}</em></h2>
+        <p class="rep-lead">Comparez avec l'étiquette de votre calculateur d'origine : le n° ${esc(fab)}${p.marque === 'Bosch' ? ' (10 caractères, 0 281… en diesel, 0 261… en essence)' : ''} et le n° du constructeur. ${refs.length ? 'Voici des références de cette famille relevées dans le catalogue du fabricant et chez des vendeurs professionnels.' : 'Les références de cette famille seront publiées à l\'arrivée du stock.'} La liste n'est pas complète : si votre numéro n'y est pas, indiquez-le à la commande ou <a href="/contact?service=calculateur">demandez-nous</a>, nous vérifions avant l'envoi.</p>
+${refs.length ? `        <table class="rep-table bt-refs">
+          <tr><th scope="row">N° ${esc(fab)}</th><td>${refs.map((r) => `<code>${esc(B.formatRef(r))}</code>`).join(' ')}</td></tr>
+${oem.length ? `          <tr><th scope="row">Correspondances constructeur</th><td>${oem.map((o) => `<code>${esc(B.formatRef(o[0]))}</code> = ${esc(o[1])}`).join('<br>')}</td></tr>
+` : ''}        </table>` : ''}
+      </section>
+`;
+}
+
 // ── Fiche produit ─────────────────────────────────────────────────────
 function fiche(p) {
   const u = SITE + url(p);
   const n = nomCourt(p);
   const title = `Calculateur ${p.marque} ${p.famille.split(' / ')[0]} ${p.cible} | AREPROG`;
-  const description = `Calculateur ${n} d'occasion pour ${p.modeles.slice(0, 4).join(', ')}… (${p.moteurs}) : vierge immo off ${euro(p.prixVierge)} ou dans l'état ${euro(p.prixEtat)} + clonage ${euro(CONFIG.CLONAGE_TTC)}. Atelier AREPROG, Biarritz.`;
+  const refs = p.refs || [];
+  const oem = p.oem || [];
+  const fab = p.marque;
+  const description = `Calculateur ${n}${refs.length ? ` (n° ${B.formatRef(oem.length ? oem[0][0] : refs[0])}…)` : ''} d'occasion pour ${p.modeles.slice(0, 4).join(', ')}… (${p.moteurs}) : vierge immo off ${euro(p.prixVierge)} ou dans l'état ${euro(p.prixEtat)} + clonage ${euro(CONFIG.CLONAGE_TTC)}. Atelier AREPROG, Biarritz.`;
   const faq = faqGenerale();
   const commande = (o) => `/boutique/commande?p=${encodeURIComponent(p.slug)}&o=${o}`;
   // Disponibilité « limitée » : le stock réel vit dans Firestore et change sans régénérer les pages.
   const offre = (prix, nomOffre) => ({ '@type': 'Offer', name: nomOffre, price: prix.toFixed(2), priceCurrency: 'EUR',
     itemCondition: 'https://schema.org/UsedCondition', availability: 'https://schema.org/LimitedAvailability', url: u, seller: { '@type': 'Organization', name: 'AREPROG' },
+    priceValidUntil: VALIDITE,
     shippingDetails: { '@type': 'OfferShippingDetails', shippingRate: { '@type': 'MonetaryAmount', value: CONFIG.LIVRAISON_TTC.toFixed(2), currency: 'EUR' },
-      shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'FR' } },
+      shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'FR' },
+      deliveryTime: { '@type': 'ShippingDeliveryTime',
+        handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' },
+        transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 3, unitCode: 'DAY' } } },
     hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', applicableCountry: 'FR', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
       merchantReturnDays: 14, returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
       merchantReturnLink: SITE + '/conditions-generales-de-vente' } });
   const schemas = [
-    { '@context': 'https://schema.org', '@type': 'Product', name: `Calculateur moteur ${n} d'occasion`, brand: { '@type': 'Brand', name: p.marque },
-      model: p.famille, category: 'Calculateur moteur automobile', image: [SITE + p.image + '.jpg'], description,
+    // Pas de `mpn` : la fiche couvre une famille, pas une référence unique. Pas d'avis
+    // ni de note : Google refuse les avis de l'établissement sur un produit, il faudra
+    // de vrais avis clients sur ces calculateurs (affichés sur la page) pour en mettre.
+    { '@context': 'https://schema.org', '@type': 'Product', '@id': u + '#produit', sku: p.slug, name: `Calculateur moteur ${n} d'occasion`, brand: { '@type': 'Brand', name: p.marque },
+      model: p.famille, category: 'Calculateur moteur automobile', image: [SITE + p.image + '.jpg', SITE + p.image + '.webp'], description, url: u,
       offers: [offre(p.prixEtat, OPTIONS.etat.nom), offre(p.prixVierge, OPTIONS.vierge.nom)],
-      additionalProperty: [{ '@type': 'PropertyValue', name: 'Moteurs', value: p.moteurs }, { '@type': 'PropertyValue', name: 'Véhicules', value: p.modeles.join(', ') }] },
+      additionalProperty: [{ '@type': 'PropertyValue', name: 'Moteurs', value: p.moteurs }, { '@type': 'PropertyValue', name: 'Véhicules', value: p.modeles.join(', ') },
+        ...(refs.length ? [{ '@type': 'PropertyValue', name: `Références ${fab}`, value: refs.join(', ') }] : []),
+        ...(oem.length ? [{ '@type': 'PropertyValue', name: 'Références constructeur', value: oem.map((o) => `${o[1]} (${o[0]})`).join(', ') }] : [])] },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Accueil', item: SITE + '/' },
       { '@type': 'ListItem', position: 2, name: 'Boutique calculateurs', item: SITE + '/boutique' },
@@ -257,6 +291,7 @@ function fiche(p) {
         <table class="rep-table">
           <tr><th scope="row">Famille</th><td><code>${esc(p.famille)}</code> (${esc(p.marque)})</td></tr>
           <tr><th scope="row">Moteurs</th><td>${esc(p.moteurs)}</td></tr>
+          ${refs.length ? `<tr><th scope="row">N° ${esc(fab)}</th><td>${refs.map((r) => `<code>${esc(B.formatRef(r))}</code>`).join(', ')} <a href="#references">et autres</a></td></tr>` : ''}
           <tr><th scope="row">Véhicules</th><td>${p.modeles.map(esc).join(', ')}</td></tr>
           <tr><th scope="row">Clonage</th><td>${esc(CONFIG.DELAI_CLONAGE)}</td></tr>
           <tr><th scope="row">Vierge</th><td>${esc(CONFIG.DELAI_VIERGE)}</td></tr>
@@ -264,6 +299,7 @@ function fiche(p) {
         <p class="rep-lead" style="font-size:.9rem">Une même famille couvre plusieurs références matérielles et logicielles, et les modèles marqués « à confirmer » n'ont pas encore été vérifiés sur une pièce. À la commande, indiquez les numéros de l'étiquette de votre calculateur d'origine (fabricant et constructeur) et votre VIN : nous confirmons la compatibilité avant l'expédition, ou nous vous remboursons.</p>
       </section>
 
+${sectionRefs(p, fab)}
       <section class="rep-section">
         <div class="section-tag">Avec clonage</div>
         <h2 class="section-title">Dans l'état<br><em>+ clonage</em></h2>
@@ -354,14 +390,25 @@ function hub() {
     var groupe = 'tous';
     var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
     var index = cartes.map(function (c) { return norm(c.textContent); });
+    // N° fabricant / constructeur (0281…, 0261S…, A2C…, 9814182680, 04L906021CB…) : tapés avec ou sans espaces.
+    var refs = cartes.map(function (c) { return (c.getAttribute('data-refs') || '').split(' ').filter(Boolean); });
+    var videNum = document.getElementById('bt-vide-num');
+    var fmt = function (n) { return /^0\\d{3}[0-9a-z]\\d{5}$/.test(n) ? (n.slice(0, 1) + ' ' + n.slice(1, 4) + ' ' + n.slice(4, 7) + ' ' + n.slice(7)).toUpperCase() : n.toUpperCase(); };
     function filtrer() {
       var mots = norm(q.value).split(' ').filter(Boolean), n = 0;
+      var compact = mots.join('');
+      // Un numéro de pièce : au moins 6 caractères dont 4 chiffres, sans mot de plus de 3 lettres (« golf 7 » n'en est pas un).
+      var numero = compact.length >= 6 && (compact.match(/\\d/g) || []).length >= 4 && !mots.some(function (m) { return /^[a-z]{4,}$/.test(m); });
       cartes.forEach(function (c, i) {
+        var trouve = numero ? refs[i].filter(function (r) { return r.indexOf(compact) === 0 || (compact.length >= 8 && r.indexOf(compact) >= 0); })[0] : null;
         var ok = (groupe === 'tous' || (' ' + c.getAttribute('data-groupes') + ' ').indexOf(' ' + groupe + ' ') >= 0)
-          && mots.every(function (m) { return index[i].indexOf(m) >= 0 || index[i].replace(/ /g, '').indexOf(m) >= 0; });
+          && (trouve || mots.every(function (m) { return index[i].indexOf(m) >= 0 || index[i].replace(/ /g, '').indexOf(m) >= 0; }));
+        var badge = c.querySelector('.bt-card-ref');
+        if (badge) { badge.hidden = !trouve; badge.textContent = trouve ? 'N° ' + fmt(trouve) + ' reconnu' : ''; }
         c.hidden = !ok; if (ok) n++;
       });
-      vide.hidden = n > 0;
+      vide.hidden = n > 0 || numero;
+      videNum.hidden = n > 0 || !numero;
     }
     q.addEventListener('input', filtrer);
     document.getElementById('bt-form').addEventListener('submit', function (e) { e.preventDefault(); filtrer(); });
@@ -388,8 +435,8 @@ ${scriptStock()}`;
         <p>Calculateurs contrôlés à l'atelier AREPROG de Biarritz, vendus vierges immo off, ou dans l'état avec le clonage de votre calculateur d'origine pour un remontage sans codage.</p>
         <div class="rep-search">
           <form class="rep-search-box" id="bt-form" role="search">
-            <label for="bt-q" style="position:absolute;left:-9999px">Rechercher un véhicule ou un calculateur</label>
-            <input id="bt-q" type="search" autocomplete="off" placeholder="Véhicule, moteur ou calculateur (308 BlueHDi, Golf 7, EDC17C64…)"/>
+            <label for="bt-q" style="position:absolute;left:-9999px">Rechercher un véhicule, un calculateur ou un numéro de pièce</label>
+            <input id="bt-q" type="search" autocomplete="off" placeholder="Véhicule, calculateur ou n° de pièce (308 BlueHDi, EDC17C64, 0 281 031 012…)"/>
             <button type="submit">Rechercher</button>
           </form>
         </div>
@@ -412,6 +459,7 @@ ${scriptStock()}`;
         <div class="bt-grid">
 ${PRODUITS.map(carte).join('\n')}
         </div>
+        <p class="rep-lead" id="bt-vide-num" hidden>Ce numéro n'est pas encore dans nos listes, qui ne sont pas complètes : une même famille compte souvent plus de 50 références. <a href="/contact?service=calculateur">Envoyez-nous le n° Bosch (ou Continental, Delphi) et le n° constructeur de l'étiquette</a>, nous vous disons quel calculateur convient.</p>
         <p class="rep-lead" id="bt-vide" hidden>Aucun calculateur en boutique pour cette recherche. <a href="/contact?service=calculateur">Demandez-nous</a> : nous en trouvons d'autres, ou <a href="/reparation">réparons le vôtre</a>.</p>
       </section>
 

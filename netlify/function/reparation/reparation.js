@@ -41,10 +41,10 @@ const PAY = require('../_lib/paiement');
 const REP = require('../../../reparation-data.js');
 const BQ = require('../_lib/boutique');
 const SC = require('../_lib/sendcloud');
+const MA = require('../_lib/mails-auto');
 const BTQ = BQ.BTQ;
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
-const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
 const SITE = 'https://areprog.fr';
 
@@ -95,16 +95,10 @@ async function chargerTemplate() {
   }
 }
 
-async function envoyerMail({ to, subject, html, attachments, replyTo }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) { console.warn('reparation : RESEND_API_KEY absente, e-mail ignoré'); return false; }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || NOTIF_TO_EMAIL, subject, html, attachments }),
-  });
-  if (!res.ok) throw new Error('Resend ' + res.status + ' : ' + (await res.text()).slice(0, 200));
-  return true;
+// Tous les mails de cette fonction sont automatiques : interrupteur + journal
+// dans la gestion (onglet Mails auto, cf. _lib/mails-auto.js).
+async function envoyerMail({ type, to, subject, html, attachments, replyTo, ref }) {
+  return (await MA.envoyer(type, { to, subject, html, attachments, replyTo: replyTo || NOTIF_TO_EMAIL, ref })).envoye;
 }
 
 // ── E-mails ─────────────────────────────────────────────────────────────
@@ -144,11 +138,16 @@ function mailClient(lead) {
       + (adr.length
         ? '<div style="background:#f4f5f7;border-left:4px solid #0d5baf;padding:12px 16px;margin:10px 0 16px;font-size:15px;line-height:1.5">' + adr.map(escape).join('<br>') + '</div>'
         : '<p>L\'adresse d\'expédition vous est communiquée par e-mail ou SMS très rapidement.</p>')
-      + '<p style="background:#eef4fb;border-radius:8px;padding:10px 14px">Vous préférez une <strong>étiquette d\'envoi prépayée</strong> ? Attendez notre devis (sous 24 h ouvrées) : dès le règlement en ligne de l\'acompte, déduit de la facture, l\'étiquette vous est envoyée par e-mail.</p>'
+      + (r.sansAcompte
+        ? '<p style="background:#eef4fb;border-radius:8px;padding:10px 14px">Compte partenaire : <strong>aucun acompte à régler</strong>. Vous préférez une <strong>étiquette d\'envoi prépayée</strong> ? Répondez simplement à cet e-mail, elle vous est envoyée sous 24 h ouvrées.</p>'
+        : '<p style="background:#eef4fb;border-radius:8px;padding:10px 14px">Vous préférez une <strong>étiquette d\'envoi prépayée</strong> ? Attendez notre devis (sous 24 h ouvrées) : dès le règlement en ligne de l\'acompte, déduit de la facture, l\'étiquette vous est envoyée par e-mail.</p>')
       + '<h3 style="font-size:16px;margin:18px 0 6px">3. Nous nous occupons du reste</h3>'
       + `<p>${escape(REP.CONFIG.DELAI)}. Si la panne dépasse le forfait, vous recevez un devis avant toute intervention. `
-      + 'Une fois la réparation faite, vous recevez la facture (virement ou carte bancaire par lien) et le boîtier repart en envoi suivi'
-      + (REP.CONFIG.RETOUR_INCLUS ? ', retour compris' : '') + '.</p>';
+      + (r.factureMensuelle
+        ? 'Une fois la réparation faite, le boîtier repart en envoi suivi'
+        : 'Une fois la réparation faite, vous recevez la facture (virement ou carte bancaire par lien) et le boîtier repart en envoi suivi')
+      + (REP.CONFIG.RETOUR_INCLUS ? ', retour compris' : '') + '.'
+      + (r.factureMensuelle ? ' La réparation figure sur votre <strong>facture groupée de fin de mois</strong>.' : '') + '</p>';
   } else {
     suite = '<p>Nous vous appelons très vite pour fixer votre rendez-vous de dépôt à l\'atelier de Biarritz.</p>';
   }
@@ -169,6 +168,7 @@ function mailAtelier(lead) {
     + tableau([
       ...recapLignes(r, lead),
       ['Profil', r.profil === 'pro' ? `Pro — ${r.societe} (SIRET ${r.siret}${r.tva ? ', TVA ' + r.tva : ''})` : 'Particulier'],
+      ['Conditions pro', [r.sansAcompte && 'garage de confiance, sans acompte', r.factureMensuelle && 'facture groupée en fin de mois'].filter(Boolean).join(' · ')],
       ['Nom', c.prenom + ' ' + c.nom], ['Téléphone', c.tel], ['E-mail', c.email],
       ['Adresse', `${c.adresse}, ${c.cp} ${c.ville}, ${c.pays}`],
       ['Retour', r.retour ? `${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ''],
@@ -203,6 +203,7 @@ async function session(event) {
   if (!snap.exists) return null;
   const c = snap.data();
   if (C.empreinte(c.mdp) !== p.v) return null; // mot de passe changé depuis
+  if (c.bloque) return null; // compte suspendu depuis la gestion
   return { id: p.c, c };
 }
 
@@ -243,7 +244,7 @@ async function inscription(body, event) {
     throw e;
   }
 
-  try { await envoyerMail({ to: email, subject: 'Votre espace client AREPROG est ouvert', html: mailBienvenue(compte) }); } catch (e) { console.error('reparation : mail de bienvenue échoué —', e.message); }
+  try { await envoyerMail({ type: 'compte-bienvenue', ref: email, to: email, subject: 'Votre espace client AREPROG est ouvert', html: mailBienvenue(compte) }); } catch (e) { console.error('reparation : mail de bienvenue échoué —', e.message); }
   if (type === 'pro') {
     // Ouvert sans attendre ; l'atelier est simplement prévenu (fiche dans les Demandes de gestion).
     try {
@@ -256,7 +257,7 @@ async function inscription(body, event) {
         page: texte(body.page, 200), userAgent: texte(event.headers['user-agent'], 200),
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
-      await envoyerMail({ to: NOTIF_TO_EMAIL, replyTo: email, subject: `Nouveau compte pro — ${co.societe}`,
+      await envoyerMail({ type: 'compte-pro-atelier', ref: co.societe, to: NOTIF_TO_EMAIL, replyTo: email, subject: `Nouveau compte pro — ${co.societe}`,
         html: '<div style="font-family:Arial,sans-serif;font-size:14px"><p>Compte professionnel ouvert automatiquement :</p>' + tableau([
           ['Société', co.societe], ['SIRET', siret], ['TVA', co.tva], ['Contact', `${co.prenom} ${co.nom}`], ['Téléphone', co.tel], ['E-mail', email],
           ['Adresse', `${co.adresse}, ${co.cp} ${co.ville}`],
@@ -276,6 +277,7 @@ async function connexion(body) {
   if (!snap.exists) { await C.hacher(mdp); return refus; } // même durée qu'un vrai essai
   const c = snap.data();
   if (!(await C.verifier(mdp, c.mdp))) return refus;
+  if (c.bloque) return { status: 403, body: { error: 'Cet espace client est suspendu. Contactez-nous au 06 67 92 46 30.' } };
   return { status: 200, body: { ok: true, jeton: C.jetonSession(id, c.mdp), compte: C.publicCompte(id, c) } };
 }
 
@@ -287,9 +289,10 @@ async function oubli(body) {
   const snap = await comptes().doc(id).get();
   if (!snap.exists) return ok;
   const c = snap.data();
+  if (c.bloque) return ok;
   const lien = `${SITE}/reparation/compte?reinit=${encodeURIComponent(C.jetonReset(id, c.mdp))}`;
   try {
-    await envoyerMail({ to: email, subject: 'Nouveau mot de passe — espace client AREPROG',
+    await envoyerMail({ type: 'compte-reinit', ref: email, to: email, subject: 'Nouveau mot de passe — espace client AREPROG',
       html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
         + `<p>Bonjour ${escape(c.prenom)},</p><p>Pour choisir un nouveau mot de passe, suivez ce lien (valable 1 heure, une seule fois) :</p>`
         + `<p><a href="${lien}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Choisir un nouveau mot de passe</a></p>`
@@ -307,7 +310,7 @@ async function reinit(body) {
   if (mdp.length < C.MDP_MIN || mdp.length > 200) return { status: 400, body: { error: `Mot de passe : ${C.MDP_MIN} caractères minimum` } };
   const ref = comptes().doc(p.c);
   const snap = await ref.get();
-  if (!snap.exists || C.empreinte(snap.data().mdp) !== p.v) return perime; // déjà utilisé
+  if (!snap.exists || C.empreinte(snap.data().mdp) !== p.v || snap.data().bloque) return perime; // déjà utilisé (ou compte suspendu)
   const hash = await C.hacher(mdp);
   await ref.update({ mdp: hash, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
   const c = { ...snap.data(), mdp: hash };
@@ -329,8 +332,12 @@ function avancement(doc) {
     dossier: doc.dossier, boitier: r.boitierNom || '', slug: r.boitier || '', ref: r.ref || '', envoi: r.envoi || 'postal', etape,
     vehicule: [v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' '),
     tarif: r.tarif || null, profil: r.profil || 'part',
+    sansAcompte: !!r.sansAcompte, factureMensuelle: !!r.factureMensuelle,
     creeLe: doc.createdAt && doc.createdAt.toDate ? doc.createdAt.toDate().toISOString() : null,
-    etapes: liste.map((e) => ({ k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
+    // Facturation mensuelle : rien à régler à la fin de la réparation, le boîtier repart.
+    etapes: liste.map((e) => (e.k === 'prete' && r.factureMensuelle
+      ? { k: e.k, titre: 'Réparée, retour en préparation', desc: 'Elle figurera sur votre facture groupée de fin de mois.', at: passees[e.k] || null }
+      : { k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
     suiviColis: r.suiviColis || '',
     suiviUrl: (r.colis && /^https:\/\//.test(r.colis.suiviUrl || '')) ? r.colis.suiviUrl : '',
     etatColis: (r.colis && r.colis.statut) || '',
@@ -374,16 +381,23 @@ function avancementBoutique(doc) {
 async function factures(leadId, etape) {
   const prete = etape === 'prete' || etape === 'expediee';
   const db = admin.firestore();
-  const snap = await db.collection('docs').where('demandeRef', '==', 'leads:' + leadId).get();
+  // Une facture groupée de fin de mois (compte pro) couvre plusieurs dossiers : `demandeRefs`.
+  const [seul, groupe] = await Promise.all([
+    db.collection('docs').where('demandeRef', '==', 'leads:' + leadId).get(),
+    db.collection('docs').where('demandeRefs', 'array-contains', 'leads:' + leadId).get(),
+  ]);
+  const vus = new Set();
   const out = [];
-  for (const x of snap.docs) {
+  for (const x of [...seul.docs, ...groupe.docs]) {
+    if (vus.has(x.id)) continue;
+    vus.add(x.id);
     const d = x.data();
     // Une facture « créée » mais pas encore envoyée peut être un brouillon : on ne la
     // montre qu'une fois le boîtier réparé (étape « prête » ou « expédiée »).
     if (d.type !== 'facture' || d.statut === 'annulé' || (d.statut === 'créé' && !prete)) continue;
     const reste = PAY.resteDu(d);
     out.push({
-      num: d.num || '', date: d.date || '', ttc: PAY.round2(d.ttc), reste,
+      num: d.num || '', date: d.date || '', ttc: PAY.round2(d.ttc), reste, groupee: Array.isArray(d.demandeRefs) && d.demandeRefs.length > 1,
       lien: reste > 0 && PAY.actif() ? await PAY.assurerLien(db, d) : '',
     });
   }
@@ -479,6 +493,11 @@ async function demande(s, body, event) {
     instructions: b ? b.envoi : '',
     etape: 'enregistree',
   };
+  // Conditions accordées par l'atelier à un compte pro (fiche compte de la gestion) :
+  // garage de confiance dispensé d'acompte, facturation groupée en fin de mois.
+  const cp = (profilClient === 'pro' && compte.conditionsPro) || {};
+  if (cp.sansAcompte) r.sansAcompte = true;
+  if (cp.factureMensuelle) r.factureMensuelle = true;
   if (r.envoi === 'postal' && body.retour && typeof body.retour === 'object') {
     const rt = body.retour;
     r.retour = { nom: texte(rt.nom, 120), adresse: texte(rt.adresse, 160), cp: texte(rt.cp, 10), ville: texte(rt.ville, 80) };
@@ -486,7 +505,7 @@ async function demande(s, body, event) {
   }
   const ct = r.contact;
   if (!texte(v.marque, 60) || !texte(v.modele, 80)) return { status: 400, body: { error: 'Marque et modèle du véhicule requis' } };
-  if (!b && !r.ref) return { status: 400, body: { error: 'Indiquez la référence ou le nom du boîtier' } };
+  if (!r.ref) return { status: 400, body: { error: 'Indiquez la référence lue sur l\'étiquette du boîtier' } };
   if (body.cgv !== true) return { status: 400, body: { error: 'Merci d\'accepter les conditions de prise en charge' } };
 
   const dossier = numeroDossier();
@@ -527,11 +546,11 @@ async function demande(s, body, event) {
 
   let clientNotified = false;
   try {
-    clientNotified = await envoyerMail({ to: ct.email, subject: `Votre demande de prise en charge ${dossier}`, html: mailClient(lead), attachments: pj });
+    clientNotified = await envoyerMail({ type: 'reparation-client', ref: dossier, to: ct.email, subject: `Votre demande de prise en charge ${dossier}`, html: mailClient(lead), attachments: pj });
   } catch (e) { console.error('reparation : mail client échoué —', e.message); }
   lead.clientNotified = clientNotified;
   try {
-    await envoyerMail({ to: NOTIF_TO_EMAIL, replyTo: ct.email, subject: `Réparation ${dossier} — ${r.boitierNom} — ${lead.name}`, html: mailAtelier(lead), attachments: pj });
+    await envoyerMail({ type: 'reparation-atelier', ref: dossier, to: NOTIF_TO_EMAIL, replyTo: ct.email, subject: `Réparation ${dossier} — ${r.boitierNom} — ${lead.name}`, html: mailAtelier(lead), attachments: pj });
   } catch (e) { console.error('reparation : notification atelier échouée —', e.message); }
   try { await ref.update({ clientNotified }); } catch (e) { console.warn('reparation : clientNotified non enregistré —', e.message); }
 
@@ -633,7 +652,7 @@ async function mailsCommande30j(lead, facture) {
     + suite
     + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma commande</a></p>`
     + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
-  await envoyerMail({ to: ct.email, subject: `Commande ${lead.dossier} confirmée (paiement à ${BTQ.CONFIG.ECHEANCE_JOURS} jours)`, html }).catch((e) => console.warn('boutique : mail client 30 j —', e.message));
+  await envoyerMail({ type: 'commande-30j-client', ref: lead.dossier, to: ct.email, subject: `Commande ${lead.dossier} confirmée (paiement à ${BTQ.CONFIG.ECHEANCE_JOURS} jours)`, html }).catch((e) => console.warn('boutique : mail client 30 j —', e.message));
   const v = lead.vehicle || {};
   const atelier = `<div style="${style}"><p>🏢 Nouvelle commande pro <strong>à ${BTQ.CONFIG.ECHEANCE_JOURS} jours</strong> : <strong>${escape(lead.dossier)}</strong></p>`
     + tableau([['Article', r.boitierNom], ['Société', `${r.societe} (SIRET ${r.siret})`],
@@ -643,7 +662,7 @@ async function mailsCommande30j(lead, facture) {
       ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],
       ['VIN', r.vin], ['Réf. d\'origine', r.ref]].filter((l) => l[1]))
     + '<p>Rien n\'a été encaissé : le stock est réservé. À suivre dans la gestion, onglet Boutique.</p></div>';
-  await envoyerMail({ to: NOTIF_TO_EMAIL, replyTo: ct.email, subject: `🏢 Commande pro 30 j ${lead.dossier} — ${r.boitierNom}`, html: atelier });
+  await envoyerMail({ type: 'commande-30j-atelier', ref: lead.dossier, to: NOTIF_TO_EMAIL, replyTo: ct.email, subject: `🏢 Commande pro 30 j ${lead.dossier} — ${r.boitierNom}`, html: atelier });
 }
 
 // Conditions du compte pro connecté : remise, paiement à 30 jours (activé dans la gestion), encours.
@@ -730,6 +749,8 @@ async function commande(s, body, event) {
 }
 
 exports.ETAPES = ETAPES;
+// Réutilisés par la fonction `comptes-clients` (fiche compte de la gestion).
+exports._admin = { oubli, lireCoordonnees, erreurCoordonnees, emailValide };
 
 // Débit par famille d'actions (par IP, fenêtre de 10 min).
 const LIMITES = {
