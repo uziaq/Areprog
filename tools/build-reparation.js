@@ -21,7 +21,8 @@ const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
-  css: '20261215146',
+  css: '20261215147',
+  avis: '20261214',
   data: '20261213',
   nav: '20261213',
   wa: '20261207',
@@ -183,6 +184,21 @@ ${r.photos.map((ph, i) => `            <figure class="rep-real-fig ${ph.avant ? 
 `;
 }
 
+// Avis clients : section vide, remplie par /reparation-avis.js avec les avis
+// validés dans la gestion (cachée tant qu'il n'y en a aucun).
+function avisHTML(slug, titre) {
+  return `      <section class="rep-section av-section" id="avis" data-avis="${slug}" hidden>
+        <div class="section-tag">Avis clients</div>
+        <h2 class="section-title">${titre}</h2>
+        <div class="av-resume"></div>
+        <div class="av-liste"></div>
+        <p class="av-charte-court">Avis vérifiés : seuls les clients dont le boîtier a été réparé peuvent en laisser un, avec un lien personnel reçu après le renvoi. Ils sont publiés après relecture, positifs comme négatifs, sans contrepartie, du plus récent au plus ancien. <a href="/reparation/avis#av-charte-t" rel="nofollow">Comment les avis sont gérés</a></p>
+      </section>
+
+`;
+}
+const AVIS_SCRIPT = `  <script src="/reparation-avis.js?v=${V.avis}" defer></script>\n`;
+
 // ── Fiche boîtier ─────────────────────────────────────────────────────
 function fiche(b) {
   const cat = CATEGORIES[b.categorie];
@@ -315,7 +331,7 @@ ${b.codes.map((c) => `            <tr><td>${c.c ? `<code>${esc(c.c)}</code>` : '
         </table>
       </section>
 
-` : ''}${realisationsHTML(b)}      <section class="rep-section">
+` : ''}${realisationsHTML(b)}${avisHTML(b.slug, `Ils nous ont confié<br><em>leur ${esc(b.court)}</em>`)}      <section class="rep-section">
         <div class="section-tag">Références</div>
         <h2 class="section-title">Références et<br><em>véhicules compatibles</em></h2>
         <table class="rep-table">
@@ -350,7 +366,7 @@ ${related.map((x) => `          <a href="${urlBoitier(x)}">${esc(x.court)}<small
       </section>
     </div>
   </div>
-${foot('', sticky)}`;
+${foot(AVIS_SCRIPT, sticky)}`;
 }
 
 // ── Hub ───────────────────────────────────────────────────────────────
@@ -479,7 +495,7 @@ ${etapesHTML(false)}
         </div>
       </section>
 
-      <section class="rep-section">
+${avisHTML('tous', 'Ce que disent<br><em>nos clients</em>')}      <section class="rep-section">
         <div class="rep-pro-band">
           <div>
             <h2>Garages, carrossiers,<br><em>électriciens auto</em></h2>
@@ -502,7 +518,7 @@ ${faqHTML(faq)}
       </section>
     </div>
   </div>
-${foot(script)}`;
+${foot(script + AVIS_SCRIPT)}`;
 }
 
 // ── Blocs sitemap / _redirects ────────────────────────────────────────
@@ -524,7 +540,7 @@ function main() {
   remplacerBloc('sitemap.xml', '<!-- REPARATION:START (tools/build-reparation.js) -->', '  <!-- REPARATION:END -->',
     urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n') + '\n');
 
-  const pages = ['index', ...BOITIERS.map((b) => b.slug), 'demande', 'compte', 'pro'];
+  const pages = ['index', ...BOITIERS.map((b) => b.slug), 'demande', 'compte', 'pro', 'avis'];
   const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));
   remplacerBloc('_redirects', '# REPARATION:START (tools/build-reparation.js)', '# REPARATION:END',
     pages.map((s) => s === 'index'

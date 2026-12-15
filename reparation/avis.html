@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Donner mon avis — Réparation de calculateurs | AREPROG</title>
+  <meta name="description" content="Donnez votre avis sur la réparation de votre boîtier électronique par AREPROG."/>
+  <link rel="canonical" href="https://areprog.fr/reparation/avis"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta name="referrer" content="no-referrer"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=20261211"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261215147"/>
+</head>
+<body data-page="reparation" data-universe="reparation">
+  <div id="nav-container"></div>
+  <main class="page-wrap" id="contenu">
+    <div class="rc-page av-page">
+      <nav class="rep-crumbs" aria-label="Fil d'Ariane"><a href="/">Accueil</a> / <a href="/reparation">Réparations</a> / <span aria-current="page">Votre avis</span></nav>
+
+      <div class="section-tag">Avis client</div>
+      <h1 id="av-titre">Votre avis sur<br><em>la réparation</em></h1>
+      <p class="rep-lead" id="av-intro">Chargement…</p>
+
+      <form id="av-form" class="av-form" hidden novalidate>
+        <fieldset class="av-notes">
+          <legend>Votre note <i aria-hidden="true">*</i></legend>
+          <div class="av-etoiles" id="av-etoiles">
+            <input type="radio" name="note" id="n5" value="5"/><label for="n5" title="5 sur 5 : excellent">★<span class="u-sr-only">5 sur 5</span></label>
+            <input type="radio" name="note" id="n4" value="4"/><label for="n4" title="4 sur 5 : très bien">★<span class="u-sr-only">4 sur 5</span></label>
+            <input type="radio" name="note" id="n3" value="3"/><label for="n3" title="3 sur 5 : correct">★<span class="u-sr-only">3 sur 5</span></label>
+            <input type="radio" name="note" id="n2" value="2"/><label for="n2" title="2 sur 5 : décevant">★<span class="u-sr-only">2 sur 5</span></label>
+            <input type="radio" name="note" id="n1" value="1"/><label for="n1" title="1 sur 5 : mauvais">★<span class="u-sr-only">1 sur 5</span></label>
+          </div>
+          <span class="av-note-txt" id="av-note-txt" aria-live="polite"></span>
+        </fieldset>
+
+        <div class="rc-fg">
+          <label for="av-texte">Votre commentaire</label>
+          <textarea id="av-texte" class="rc-input" rows="6" maxlength="1500" placeholder="La panne, le délai, la communication, le résultat sur la voiture…"></textarea>
+          <small class="av-compteur"><span id="av-nb">0</span> / 1500</small>
+        </div>
+
+        <label class="av-accord"><input type="checkbox" id="av-accord"/> <span>J'accepte que mon avis soit publié sur areprog.fr avec mon prénom, l'initiale de mon nom, le modèle de mon véhicule et la date de la réparation.</span></label>
+
+        <p class="rc-err" id="av-err" role="alert"></p>
+        <button type="submit" class="btn btn-primary" id="av-envoyer">Publier mon avis</button>
+      </form>
+
+      <div id="av-merci" class="av-merci" hidden></div>
+
+      <section class="av-charte" aria-labelledby="av-charte-t">
+        <h2 id="av-charte-t">Comment les avis sont gérés</h2>
+        <ul>
+          <li><b>Avis vérifiés.</b> Seul le client d'un dossier de réparation peut donner son avis, avec le lien personnel reçu par e-mail ou depuis son espace client, une fois le boîtier renvoyé. Un avis par dossier.</li>
+          <li><b>Positifs comme négatifs.</b> Chaque avis est relu avant publication, puis publié tel quel, quelle que soit la note. Il n'est refusé que s'il contient des propos injurieux ou diffamatoires, des données personnelles, de la publicité, ou s'il ne concerne pas la réparation ; son auteur est alors prévenu du motif.</li>
+          <li><b>Sans contrepartie.</b> Aucune remise ni cadeau n'est proposé en échange d'un avis.</li>
+          <li><b>Affichage.</b> Les avis sont classés du plus récent au plus ancien, avec leur date et celle de la réparation. L'atelier peut y répondre publiquement.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+  <script src="/reparation-compte.js?v=20261209"></script>
+  <script>
+  (function () {
+    var R = window.RepCompte;
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var params = new URLSearchParams(location.search);
+    var lien = { d: params.get('d') || '', t: params.get('t') || '' };
+    var LIBELLES = { 1: 'Mauvais', 2: 'Décevant', 3: 'Correct', 4: 'Très bien', 5: 'Excellent' };
+
+    function etoiles(n) { return '<span class="av-stars" role="img" aria-label="' + n + ' sur 5"><span class="av-stars-on" style="width:' + (n * 20) + '%">★★★★★</span>★★★★★</span>'; }
+
+    function merci(html) {
+      $('av-form').hidden = true;
+      $('av-merci').innerHTML = html;
+      $('av-merci').hidden = false;
+    }
+
+    function note() { var c = document.querySelector('input[name="note"]:checked'); return c ? Number(c.value) : 0; }
+    document.querySelectorAll('input[name="note"]').forEach(function (i) {
+      i.addEventListener('change', function () { $('av-note-txt').textContent = LIBELLES[note()] || ''; });
+    });
+    $('av-texte').addEventListener('input', function () { $('av-nb').textContent = $('av-texte').value.length; });
+
+    if (!lien.d || !lien.t) {
+      $('av-intro').textContent = 'Ce lien est incomplet. Utilisez le lien reçu par e-mail, ou le bouton « Donner mon avis » de votre espace client.';
+      return;
+    }
+    // Le jeton n'a plus rien à faire dans la barre d'adresse (historique, partage d'écran).
+    var n0 = Number(params.get('note'));
+    history.replaceState(null, '', location.pathname);
+
+    R.api('avis-lien', lien).then(function (j) {
+      $('av-intro').innerHTML = 'Bonjour ' + esc(j.prenom) + ', votre <b>' + esc(j.boitier) + '</b>' + (j.vehicule ? ' (' + esc(j.vehicule) + ')' : '')
+        + ' vous a été renvoyé. Comment s\'est passée la réparation ? <span class="av-dossier">Dossier ' + esc(j.dossier) + '</span>';
+      if (j.avis) {
+        merci('<p>' + etoiles(j.avis.note) + '</p><p><b>Vous avez déjà donné votre avis, merci !</b> '
+          + (j.avis.statut === 'publie' ? 'Il est en ligne' + (j.slug && j.slug !== 'autre' ? ' sur <a href="/reparation/' + esc(j.slug) + '#avis">la fiche du boîtier</a>' : '') + '.' : j.avis.statut === 'refuse' ? '' : 'Il sera publié après relecture.') + '</p>');
+        return;
+      }
+      $('av-form').hidden = false;
+      if (n0 >= 1 && n0 <= 5) { $('n' + n0).checked = true; $('av-note-txt').textContent = LIBELLES[n0]; }
+      $('av-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        $('av-err').textContent = '';
+        if (!note()) { $('av-err').textContent = 'Choisissez une note de 1 à 5 étoiles.'; return; }
+        if (!$('av-accord').checked) { $('av-err').textContent = 'Cochez la case d\'accord pour publier votre avis.'; return; }
+        $('av-envoyer').disabled = true;
+        R.api('avis', { d: lien.d, t: lien.t, note: note(), texte: $('av-texte').value, accord: true }).then(function () {
+          merci('<p>' + etoiles(note()) + '</p><p><b>Merci pour votre avis !</b> Il sera publié après une relecture rapide' + (j.slug && j.slug !== 'autre' ? ' sur <a href="/reparation/' + esc(j.slug) + '">la fiche du boîtier</a>' : '') + '.</p>'
+            + (note() <= 3 ? '<p>Quelque chose ne va pas avec votre boîtier ? Appelez-nous au <a href="tel:+33667924630">06 67 92 46 30</a> : la réparation est garantie et nous voulons trouver une solution.</p>' : ''));
+        }, function (e) { $('av-envoyer').disabled = false; $('av-err').textContent = e.message; });
+      });
+    }, function (e) { $('av-intro').textContent = e.message; });
+  })();
+  </script>
+  <script src="/nav.js?v=20261213"></script>
+  <script src="/whatsapp-widget.js?v=20261207"></script>
+</body>
+</html>

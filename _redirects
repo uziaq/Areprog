@@ -93,6 +93,7 @@
 /reparation/demande                          /reparation/demande.html                         200
 /reparation/compte                           /reparation/compte.html                          200
 /reparation/pro                              /reparation/pro.html                             200
+/reparation/avis                             /reparation/avis.html                            200
 # REPARATION:END
 # BOUTIQUE:START (tools/build-boutique.js)
 /boutique                                    /boutique/index.html                             200

@@ -17,7 +17,7 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
-  <link rel="stylesheet" href="/reparation.css?v=20261215146"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261215147"/>
 </head>
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
@@ -163,6 +163,7 @@
         + (btq ? retour(d) : '')
         + (d.factureMensuelle && !(d.factures && d.factures.length) && (d.etape === 'prete' || fini)
           ? '<ul class="rc-facts"><li class="rc-fact rc-fact--ok"><span>Réparation reportée sur votre <b>facture groupée de fin de mois</b></span></li></ul>' : '')
+        + avis(d)
         + '<details' + (ouvert === d.dossier ? ' open' : '') + '><summary>Historique et documents</summary>'
         + '<ul class="rc-histo">' + histo + '</ul>'
         + '<div class="rc-d-liens">'
@@ -241,6 +242,16 @@
       }
       return '<ul class="rc-facts"><li class="rc-fact rc-fact--due"><span>Acompte de <b>' + esc(eur(a.montant)) + '</b> à régler, déduit de la facture : l\'étiquette d\'envoi prépayée vous est envoyée dès le paiement</span>'
         + (a.lien ? '<a class="btn btn-primary" href="' + esc(a.lien) + '" rel="noopener">Payer l\'acompte par carte</a>' : '<small>Lien de paiement dans l\'e-mail du devis</small>') + '</li></ul>';
+    }
+
+    // Boîtier rendu : invitation à donner son avis (lien personnel), ou l'avis déjà donné.
+    function avis(d) {
+      var a = d.avis;
+      if (!a) return '';
+      if (a.lien) return '<ul class="rc-facts"><li class="rc-fact"><span>Tout fonctionne ? <b>Votre avis</b> aide d\'autres automobilistes et nous fait progresser.</span>'
+        + '<a class="btn btn-blue-outline" href="' + esc(a.lien) + '">★ Donner mon avis</a></li></ul>';
+      return '<ul class="rc-facts"><li class="rc-fact"><span>Votre avis : <span class="av-stars" role="img" aria-label="' + a.note + ' sur 5"><span class="av-stars-on" style="width:' + (a.note * 20) + '%">★★★★★</span>★★★★★</span></span>'
+        + '<b>' + (a.statut === 'publie' ? 'publié, merci !' : a.statut === 'refuse' ? 'non publié' : 'en relecture') + '</b></li></ul>';
     }
 
     // Factures du dossier : bouton de paiement par carte tant qu'il reste un montant dû.

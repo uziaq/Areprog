@@ -81,6 +81,9 @@ function lireJeton(jeton, usage) {
 
 const jetonSession = (id, mdpHash) => signer({ c: id, v: empreinte(mdpHash), exp: Date.now() + SESSION_MS, p: 'session' });
 const jetonReset = (id, mdpHash) => signer({ c: id, v: empreinte(mdpHash), exp: Date.now() + RESET_MS, p: 'reset' });
+// Lien personnel de dépôt d'avis (cf. avis.js) : lié au dossier, pas au compte.
+const AVIS_MS = 120 * 24 * 3600 * 1000;
+const jetonAvis = (leadId) => signer({ l: String(leadId), exp: Date.now() + AVIS_MS, p: 'avis' });
 
 // SIRET : 14 chiffres, clé de Luhn (exception connue : La Poste, SIREN
 // 356000000, dont les établissements vérifient « somme des chiffres % 5 »).
@@ -106,5 +109,5 @@ function publicCompte(id, c) {
 }
 
 module.exports = {
-  COLLECTION, MDP_MIN, idCompte, hacher, verifier, empreinte, jetonSession, jetonReset, lireJeton, siretValide, publicCompte, cle,
+  COLLECTION, MDP_MIN, idCompte, hacher, verifier, empreinte, jetonSession, jetonReset, jetonAvis, lireJeton, siretValide, publicCompte, cle,
 };

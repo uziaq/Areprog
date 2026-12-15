@@ -28,6 +28,10 @@
 //     {action:'commande'}     client connecté : commande BTQ-… (leads, source
 //                             'boutique') + session Stripe Checkout, renvoie son URL ;
 //                             le webhook de `paiement` crée la facture une fois payé
+//   Avis clients (avis.js) — un par dossier expédié, publiés après validation dans la gestion :
+//     {action:'avis-lien'}    public, lien personnel ?d=&t= : boîtier, avis déjà donné
+//     {action:'avis'}         public, même lien : dépôt de l'avis (statut 'attente')
+//     GET ?avis=<slug|tous>   public, avis publiés + moyenne (fiches boîtiers, hub)
 //     {action:'retour'}       client connecté : demande de retour / garantie sur une de
 //                             ses commandes expédiées (reparation.sav), e-mails client + atelier
 //     {action:'etiquetteRetour'} PDF de l'étiquette retour Sendcloud, une fois le retour accepté
@@ -47,6 +51,7 @@ const REP = require('../../../reparation-data.js');
 const BQ = require('../_lib/boutique');
 const MB = require('../_lib/mails-boutique');
 const SC = require('../_lib/sendcloud');
+const AV = require('./avis');
 const S = require('../_lib/suivi');
 const MA = require('../_lib/mails-auto');
 const BTQ = BQ.BTQ;
@@ -415,6 +420,11 @@ async function moi(s) {
   const docs = snap.docs.filter((x) => !(x.data().source === 'boutique' && (x.data().reparation || {}).etape === 'attente_paiement'));
   const dossiers = (await Promise.all(docs.map(async (x) => {
     const a = avancement(x.data());
+    // Dossier de réparation rendu : lien vers le dépôt d'avis (ou l'avis déjà donné).
+    if (x.data().source === 'reparation' && a.etape === 'expediee') {
+      const av = x.data().avis;
+      a.avis = av ? { statut: av.statut, note: av.note } : { lien: AV.lien(x.id) };
+    }
     try { a.factures = await factures(x.id, a.etape); } catch (e) { console.warn('reparation : factures —', e.message); a.factures = []; }
     if (a.complement) {
       try {
@@ -876,11 +886,23 @@ exports.ETAPES = ETAPES;
 // Réutilisés par la fonction `comptes-clients` (fiche compte de la gestion).
 exports._admin = { oubli, lireCoordonnees, erreurCoordonnees, emailValide };
 
+function mailAvisAtelier(lead, avis) {
+  return envoyerMail({
+    type: 'avis-atelier', ref: lead.dossier,
+    to: NOTIF_TO_EMAIL,
+    subject: `Nouvel avis ${'★'.repeat(avis.note)}${'☆'.repeat(5 - avis.note)} — ${lead.dossier} — ${avis.auteur}`,
+    html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'
+      + tableau([['Dossier', lead.dossier], ['Boîtier', avis.boitierNom], ['Client', lead.name], ['Note', avis.note + ' / 5'], ['Avis', avis.texte || '(sans commentaire)']])
+      + `<p>À publier ou refuser dans la gestion : Réparations → ⭐ Avis.<br><a href="${SITE}/gestion">${SITE}/gestion</a></p></div>`,
+  });
+}
+
 // Débit par famille d'actions (par IP, fenêtre de 10 min).
 const LIMITES = {
   connexion: ['reparation-auth', 10], inscription: ['reparation-auth', 10], oubli: ['reparation-auth', 10], reinit: ['reparation-auth', 10],
   demande: ['reparation', 8], commande: ['reparation', 8], conditionsPro: ['reparation-lecture', 60], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60], etiquette: ['reparation-lecture', 60], retour: ['reparation', 8], etiquetteRetour: ['reparation-lecture', 60],
   complement: ['reparation', 8],
+  'avis-lien': ['reparation-lecture', 60], avis: ['reparation', 8],
 };
 
 exports.handler = async (event) => {
@@ -889,12 +911,28 @@ exports.handler = async (event) => {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Cache-Control': 'no-store',
   };
   const out = (status, body) => ({ statusCode: status, headers, body: JSON.stringify(body) });
 
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' };
+
+  // Avis publiés : GET public et cacheable (lu par les fiches boîtiers, y compris
+  // au rendu par les moteurs de recherche).
+  const qs = event.queryStringParameters || {};
+  if (event.httpMethod === 'GET' && qs.avis) {
+    const slug = String(qs.avis).slice(0, 80);
+    if (slug !== 'tous' && !REP.BOITIERS.some((b) => b.slug === slug)) return out(404, { error: 'Boîtier inconnu' });
+    try {
+      initFirebase();
+      const res = await AV.publics(admin.firestore(), slug);
+      return { statusCode: 200, headers: { ...headers, 'Cache-Control': 'public, max-age=300' }, body: JSON.stringify(res) };
+    } catch (e) {
+      console.error('reparation : avis publics —', e.message);
+      return out(500, { error: 'Avis indisponibles' });
+    }
+  }
   if (event.httpMethod !== 'POST') return out(405, { error: 'Method Not Allowed' });
   if (origin && !ALLOWED_ORIGINS.includes(origin) && !/^https:\/\/deploy-preview-\d+--areprog\.netlify\.app$/.test(origin)) return out(403, { error: 'Origine non autorisée' });
 
@@ -921,6 +959,8 @@ exports.handler = async (event) => {
     else if (a === 'oubli') res = await oubli(body);
     else if (a === 'reinit') res = await reinit(body);
     else if (a === 'stock') res = await stock();
+    else if (a === 'avis-lien') res = await AV.infos(db, body);
+    else if (a === 'avis') res = await AV.deposer(db, body, mailAvisAtelier);
     else {
       const s = await session(event);
       if (!s) res = NON_CONNECTE;
