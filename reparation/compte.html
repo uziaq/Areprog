@@ -17,7 +17,7 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
-  <link rel="stylesheet" href="/reparation.css?v=202612111"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261215"/>
 </head>
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
@@ -159,6 +159,7 @@
           + (d.etatColis ? ' · ' + esc(d.etatColis) : '')
           + (d.suiviUrl ? ' · <a href="' + esc(d.suiviUrl) + '" target="_blank" rel="noopener">Suivre le colis</a>' : '') + '</p>' : '')
         + factures(d.factures)
+        + (btq ? retour(d) : '')
         + '<details' + (ouvert === d.dossier ? ' open' : '') + '><summary>Historique et documents</summary>'
         + '<ul class="rc-histo">' + histo + '</ul>'
         + '<div class="rc-d-liens">'
@@ -167,6 +168,61 @@
           : d.slug && d.slug !== 'autre' ? '<a href="/reparation/' + esc(d.slug) + '">Fiche du boîtier</a>' : '')
         + '<a href="tel:+33667924630">Une question ? 06 67 92 46 30</a></div>'
         + '</details></article>';
+    }
+
+    // Retour / garantie d'une commande de la boutique : suivi de la demande en cours,
+    // sinon formulaire (motifs autorisés et date limite calculés par le serveur).
+    function retour(d) {
+      var s = d.sav, h = '';
+      if (s) {
+        h += '<div class="rc-sav rc-sav--' + esc(s.statut) + '"><b>Retour : ' + esc(s.titre) + '</b>'
+          + '<span>' + esc(s.motif) + (s.demandeLe ? ' · demandé le ' + esc(date(s.demandeLe)) : '') + '</span>'
+          + (s.note ? '<p>' + esc(s.note) + '</p>' : '')
+          + (s.statut === 'demandee' ? '<p>Nous examinons votre demande sous 48 h ouvrées. N\'envoyez rien avant d\'avoir reçu l\'étiquette de retour.</p>' : '')
+          + (s.etiquette && s.statut === 'acceptee' ? '<p>Collez l\'étiquette sur le carton (calculateur en sachet antistatique, bien calé) et déposez le colis au point indiqué.</p>'
+            + '<button type="button" class="btn btn-primary rc-retour-pdf" data-dossier="' + esc(d.dossier) + '">Télécharger l\'étiquette retour (PDF)</button>' : '')
+          + (s.suivi ? '<p class="rc-colis">Suivi du retour : <b>' + esc(s.suivi) + '</b>' + (s.etatColis ? ' · ' + esc(s.etatColis) : '')
+            + (s.suiviUrl ? ' · <a href="' + esc(s.suiviUrl) + '" target="_blank" rel="noopener">Suivre</a>' : '') + '</p>' : '')
+          + '</div>';
+      }
+      if (!d.retour) return h;
+      return h + '<details class="rc-retour"><summary>' + (s ? 'Faire une nouvelle demande de retour' : 'Un problème ? Demander un retour ou la garantie') + '</summary>'
+        + '<form class="rc-retour-form" data-dossier="' + esc(d.dossier) + '" novalidate>'
+        + '<div class="rc-fg"><label>Motif <i aria-hidden="true">*</i></label><select class="rc-input" name="motif" required><option value="">Choisir…</option>'
+        + d.retour.motifs.map(function (m) { return '<option value="' + esc(m.k) + '">' + esc(m.t) + '</option>'; }).join('') + '</select></div>'
+        + '<div class="rc-fg"><label>Décrivez le problème</label><textarea class="rc-input" name="message" rows="3" maxlength="1500" placeholder="Symptômes, codes défaut, ce qui a été fait au montage…"></textarea></div>'
+        + '<p class="rc-note">Garantie jusqu\'au ' + esc(date(d.retour.jusquau)) + '. Nous vous répondons sous 48 h ouvrées ; si le retour est accepté, vous recevez une étiquette prépayée. '
+        + '<a href="/conditions-generales-de-vente" target="_blank" rel="noopener">Conditions de retour</a></p>'
+        + '<p class="rc-err" role="alert"></p>'
+        + '<button type="submit" class="btn btn-primary">Envoyer la demande</button></form></details>';
+    }
+
+    function envoyerRetour(f) {
+      var err = f.querySelector('.rc-err'), b = f.querySelector('button[type=submit]');
+      var motif = f.motif.value, message = f.message.value.trim();
+      err.textContent = '';
+      if (!motif) { err.textContent = 'Choisissez un motif.'; return; }
+      if (motif !== 'retractation' && message.length < 10) { err.textContent = 'Décrivez le problème en quelques mots.'; return; }
+      b.disabled = true; b.textContent = 'Envoi…';
+      R.api('retour', { dossier: f.getAttribute('data-dossier'), motif: motif, message: message }).then(function () {
+        ouvert = f.getAttribute('data-dossier'); espace();
+      }, function (e) { b.disabled = false; b.textContent = 'Envoyer la demande'; if (e.session === false) accueil(); else err.textContent = e.message; });
+    }
+
+    function pdfBase64(b64, nom) {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      var a = document.createElement('a'); a.href = url; a.download = nom;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }
+
+    function etiquetteRetour(b) {
+      var n = b.getAttribute('data-dossier');
+      b.disabled = true;
+      R.api('etiquetteRetour', { dossier: n }).then(function (j) { b.disabled = false; pdfBase64(j.pdf, 'etiquette-retour-' + n + '.pdf'); },
+        function (e) { b.disabled = false; alerteSession(e); });
     }
 
     // Factures du dossier : bouton de paiement par carte tant qu'il reste un montant dû.
@@ -192,6 +248,8 @@
       el.innerHTML = (enCours.length ? '<div class="rc-grille">' + enCours.map(carte).join('') + '</div>' : '')
         + (finis.length ? '<h3 class="rc-h3">Terminées</h3><div class="rc-grille">' + finis.map(carte).join('') + '</div>' : '');
       el.querySelectorAll('.rc-pdf').forEach(function (b) { b.addEventListener('click', function () { telecharger(b); }); });
+      el.querySelectorAll('.rc-retour-pdf').forEach(function (b) { b.addEventListener('click', function () { etiquetteRetour(b); }); });
+      el.querySelectorAll('.rc-retour-form').forEach(function (f) { f.addEventListener('submit', function (ev) { ev.preventDefault(); envoyerRetour(f); }); });
       if (ouvert && $('d-' + ouvert)) $('d-' + ouvert).scrollIntoView({ block: 'center' });
     }
 

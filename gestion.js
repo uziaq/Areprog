@@ -7361,6 +7361,8 @@ function majEtapeReparation(ref, etape) {
       if (maj.status) d.statut = maj.status;
       if (maj['reparation.suiviColis'] !== undefined) d.reparation.suiviColis = maj['reparation.suiviColis'];
       paintDemandes();
+      // Commande de la boutique : e-mail automatique de l'étape au client (une fois par étape).
+      if (estBoutique(d)) btqNotifier(ref, false);
     })
     .catch(function(e){ alert('Impossible de mettre à jour : ' + e.message); });
 }
@@ -7627,6 +7629,7 @@ function ligneReparation(d) {
         + repInfo('Tarif', prix)
         + (d.clientNotified === false ? repInfo('Mail client', '⚠️ non envoyé — fiche et adresse d\'envoi à transmettre') : '')
       + '</div></div>'
+      + (btq ? btqBlocMails(d, ref) + btqBlocSav(d, ref) : '')
       + '<div class="rep-actions">'
         + '<label class="rep-etape">Étape <select onchange="majEtapeReparation(\'' + ref + '\', this.value)">'
           + repEtapesDe(d).map(function(e){ return '<option value="' + e[0] + '"' + (etape === e[0] ? ' selected' : '') + '>' + escHtml(e[1]) + '</option>'; }).join('')
@@ -7646,6 +7649,7 @@ function ligneReparation(d) {
       + '<div class="rep-id"><span class="rep-num">' + escHtml(d.dossier || '—') + '</span>'
         + (d.statut === 'nouveau' ? '<span class="rep-tag new">Nouveau</span>' : '')
         + (r.profil === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '')
+        + (btq && btqSavOuvert(d) ? '<span class="rep-tag new">↩️ Retour</span>' : '')
         + (btq ? '<span class="rep-tag">🛒 ' + (btq.option === 'clonage' ? 'Clonage' : btq.option === 'etat' ? 'Dans l\'état' : 'Vierge') + '</span>'
           : '<span class="rep-tag">' + (r.envoi === 'atelier' ? 'Dépôt' : 'Colis') + '</span>')
         + '<span class="rep-date">' + (d.quand ? escHtml(d.quand.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })) : '') + '</span></div>'
@@ -7694,6 +7698,7 @@ function scModal() {
     + '<div class="sc-poids"><input id="sc-poids" type="number" min="0.1" max="30" step="0.1" inputmode="decimal" value="1.5"/>'
     + '<button type="button" class="btn-s" onclick="scChargerOptions()">Voir les tarifs</button></div></div>'
     + '<div id="sc-options" class="sc-options"></div>'
+    + '<div class="fr" id="sc-note-row" hidden><label for="sc-note">Message au client avec l\'étiquette (facultatif)</label><textarea id="sc-note" rows="2" maxlength="600" placeholder="Ex. : joignez le câble, échange sous 48 h dès réception…"></textarea></div>'
     + '<div class="sc-err" id="sc-err" role="alert"></div>'
     + '<div class="sc-actions"><button type="button" class="btn-s" onclick="$(\'sc-modal\').classList.remove(\'open\')">Annuler</button>'
     + '<button type="button" class="btn-p" id="sc-go" onclick="scCreer()" disabled>Créer l\'étiquette</button></div>'
@@ -7702,15 +7707,21 @@ function scModal() {
   document.body.appendChild(m);
   return m;
 }
-function etiquetteSendcloud(ref) {
+var _scMode = 'aller';
+function etiquetteSendcloud(ref, mode) {
   var d = trouverDemande(ref);
   if (!d || d.collection !== 'leads') return;
-  _scRef = ref; _scOptions = [];
+  _scRef = ref; _scOptions = []; _scMode = mode === 'retour' ? 'retour' : 'aller';
   var m = scModal();
   var r = d.reparation || {}, ct = r.contact || {};
   var dest = r.retour && r.retour.adresse ? r.retour : { nom: [ct.prenom, ct.nom].filter(Boolean).join(' '), adresse: ct.adresse, cp: ct.cp, ville: ct.ville };
-  $('sc-dest').innerHTML = '<span>' + escHtml(d.dossier || '') + ' · ' + escHtml(r.boitierNom || '') + '</span><b>' + escHtml(dest.nom || d.nom || '') + '</b>'
+  var retour = _scMode === 'retour';
+  $('sc-titre').textContent = retour ? '↩️ Accepter le retour : étiquette retour Sendcloud' : '📦 Étiquette Sendcloud';
+  $('sc-dest').innerHTML = '<span>' + escHtml(d.dossier || '') + ' · ' + escHtml(r.boitierNom || '') + (retour ? ' · du client vers l\'atelier (adresse d\'expédition Sendcloud)' : '') + '</span><b>' + escHtml(dest.nom || d.nom || '') + '</b>'
     + escHtml([dest.adresse, [dest.cp, dest.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Adresse manquante') + (d.tel ? ' · ' + escHtml(d.tel) : '');
+  $('sc-note-row').hidden = !retour;
+  $('sc-note').value = '';
+  $('sc-go').textContent = retour ? 'Créer et envoyer au client' : 'Créer l\'étiquette';
   $('sc-options').innerHTML = '';
   $('sc-err').textContent = '';
   $('sc-go').disabled = true;
@@ -7724,7 +7735,7 @@ async function scChargerOptions() {
   if (!(poids > 0 && poids <= 30)) { $('sc-err').textContent = 'Poids invalide (entre 0,1 et 30 kg).'; return; }
   $('sc-options').innerHTML = '<div class="rep-vide" style="padding:14px">Chargement des tarifs…</div>';
   try {
-    var o = await livraisonApi({ action: 'options', poids: poids });
+    var o = await livraisonApi({ action: _scMode === 'retour' ? 'optionsRetour' : 'options', poids: poids });
     _scOptions = (o.options || []).slice(0, 20);
     if (!_scOptions.length) { $('sc-options').innerHTML = ''; $('sc-err').textContent = 'Aucune option d\'expédition active dans Sendcloud pour ce poids : activez un transporteur dans Sendcloud.'; return; }
     $('sc-options').innerHTML = _scOptions.map(function(x, i) {
@@ -7744,6 +7755,7 @@ async function scCreer() {
   $('sc-go').disabled = true;
   $('sc-go').textContent = 'Création…';
   $('sc-err').textContent = '';
+  if (_scMode === 'retour') return scCreerRetour(opt, poids, d);
   try {
     var e = await livraisonApi({ action: 'etiquette', ref: _scRef, code: opt.code, contrat: opt.contrat, poids: poids });
     d.reparation.colis = e.colis; d.reparation.suiviColis = e.suivi;
@@ -7760,12 +7772,128 @@ async function etiquetteSendcloudPdf(ref) {
   catch (err) { alert('Sendcloud : ' + err.message); }
 }
 
+// ── Boutique : e-mails automatiques au client et retours / garantie ──
+// Le serveur (fonction `livraison`, _lib/mails-boutique.js) choisit l'e-mail selon
+// l'étape : original reçu, prêt à retirer, clone prêt à payer, expédiée + suivi.
+var BTQ_SAV_STATUTS = { demandee: 'Demandée, à examiner', acceptee: 'Acceptée, retour en route', recu: 'Reçu à l\'atelier', refusee: 'Refusée', close: 'Close' };
+var BTQ_SAV_MOTIFS = { retractation: 'Rétractation (14 jours)', defaut: 'Défectueux (garantie)', erreur: 'Ne correspond pas à la commande', autre: 'Autre' };
+var BTQ_MAILS = { recue: 'Original reçu', preparation: 'Prêt à retirer', prete: 'Clone prêt, à payer', expediee: 'Expédiée + suivi' };
+function btqToast(msg) {
+  var t = $('btq-toast');
+  if (!t) { t = document.createElement('div'); t.id = 'btq-toast'; t.className = 'btq-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(btqToast._t); btqToast._t = setTimeout(function(){ t.classList.remove('on'); }, 4200);
+}
+async function btqNotifier(ref, force) {
+  var d = trouverDemande(ref);
+  if (!d || !estBoutique(d)) return;
+  try {
+    var j = await livraisonApi({ action: 'notifier', ref: ref, force: !!force });
+    if (j.envoye) {
+      d.reparation.mails = d.reparation.mails || {};
+      d.reparation.mails[j.etape] = new Date().toISOString();
+      btqToast('✉️ E-mail « ' + (BTQ_MAILS[j.etape] || repLibelle(j.etape, d)) + ' » envoyé à ' + (d.email || 'au client'));
+      paintDemandes();
+    } else if (j.raison === 'facture-clonage') {
+      alert('E-mail « clone prêt » non envoyé. ' + j.message);
+    } else if (force) {
+      btqToast(j.raison === 'sans-email' ? 'Cette étape n\'envoie pas d\'e-mail au client.' : j.raison === 'sans-adresse' ? 'Pas d\'adresse e-mail sur la commande.' : 'E-mail non envoyé (' + j.raison + ').');
+    }
+  } catch (err) { btqToast('⚠️ E-mail client non envoyé : ' + err.message); }
+}
+function btqBlocMails(d, ref) {
+  var m = (d.reparation || {}).mails || {};
+  var faits = Object.keys(m).sort(function(a, b){ return String(m[a]).localeCompare(String(m[b])); }).map(function(k) {
+    return (BTQ_MAILS[k] || k) + ' (' + new Date(m[k]).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ')';
+  });
+  return '<div class="btq-mails"><span>✉️ E-mails auto : ' + (faits.length ? escHtml(faits.join(' · ')) : 'confirmation de paiement seulement') + '</span>'
+    + '<button class="btn-s btn-sm" onclick="btqNotifier(\'' + ref + '\', true)" title="Renvoie au client l\'e-mail de l\'étape en cours">Renvoyer l\'e-mail de l\'étape</button></div>';
+}
+function btqBlocSav(d, ref) {
+  var r = d.reparation || {}, s = r.sav;
+  if (!s) return '';
+  var c = s.colis || {};
+  var dateFr = function(iso){ return iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''; };
+  var actions = '';
+  if (s.statut === 'demandee') {
+    actions = '<button class="btn-p btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\', \'retour\')">📦 Accepter + étiquette retour</button>'
+      + '<button class="btn-s btn-sm" onclick="btqSav(\'' + ref + '\', \'acceptee\')">✅ Accepter (dépôt atelier)</button>'
+      + '<button class="btn-s btn-sm" onclick="btqSav(\'' + ref + '\', \'refusee\')">✖ Refuser</button>';
+  } else if (s.statut === 'acceptee') {
+    actions = (c.parcelId ? '<button class="btn-s btn-sm" onclick="btqPdfRetour(\'' + ref + '\')">🖨️ Étiquette retour</button>' : '<button class="btn-s btn-sm" onclick="etiquetteSendcloud(\'' + ref + '\', \'retour\')">📦 Étiquette retour</button>')
+      + (c.suiviUrl ? '<a class="btn-s btn-sm" href="' + escHtml(c.suiviUrl) + '" target="_blank" rel="noopener">📍 Suivi retour</a>' : '')
+      + '<button class="btn-p btn-sm" onclick="btqSav(\'' + ref + '\', \'recu\')">📥 Retour reçu</button>';
+  } else if (s.statut === 'recu') {
+    actions = '<button class="btn-p btn-sm" onclick="btqSav(\'' + ref + '\', \'close\')">✔ Clore le retour</button>';
+  }
+  return '<div class="btq-sav btq-sav--' + escHtml(s.statut) + '"><div class="rep-h">↩️ Retour / garantie — ' + escHtml(BTQ_SAV_STATUTS[s.statut] || s.statut) + '</div>'
+    + repInfo('Motif', BTQ_SAV_MOTIFS[s.motif] || s.motif) + repInfo('Demandé le', dateFr(s.demandeLe)) + repInfo('Message du client', s.message)
+    + repInfo('Profil', r.profil === 'pro' ? 'Pro : pas de rétractation, garantie commerciale seulement' : '')
+    + repInfo('Note au client', s.note) + repInfo('Résolution', s.resolution)
+    + (c.returnId ? repInfo('Colis retour', [c.transporteur, c.suivi, c.statut].filter(Boolean).join(' · ') + (c.statutLe ? ' (' + dateFr(c.statutLe) + ')' : '')) : '')
+    + (actions ? '<div class="rep-actions">' + actions + '</div>' : '')
+    + '</div>';
+}
+async function btqSav(ref, statut) {
+  var d = trouverDemande(ref);
+  if (!d) return;
+  var corps = { action: 'sav', ref: ref, statut: statut };
+  if (statut === 'refusee') {
+    var motif = prompt('Motif du refus (envoyé au client) :', '');
+    if (motif === null) return;
+    corps.note = motif;
+  } else if (statut === 'acceptee') {
+    var n = prompt('Retour accepté sans étiquette (le client dépose le calculateur à l\'atelier ou l\'envoie lui-même).\nMessage au client :', 'Vous pouvez déposer le calculateur à l\'atelier de Biarritz ou nous l\'envoyer en envoi suivi, avec le n° de commande dans le colis.');
+    if (n === null) return;
+    corps.note = n;
+  } else if (statut === 'recu') {
+    if (!confirm('Marquer le retour comme reçu à l\'atelier ? Le client est prévenu par e-mail.')) return;
+  } else if (statut === 'close') {
+    var res = prompt('Résolution (remboursé, échangé, réparé, renvoyé…) :', '');
+    if (res === null) return;
+    var note = prompt('Message au client (facultatif) :', res ? 'Résolution : ' + res + '.' : '');
+    if (note === null) return;
+    corps.resolution = res; corps.note = note;
+  }
+  try {
+    var j = await livraisonApi(corps);
+    d.reparation.sav.statut = statut;
+    if (corps.note !== undefined) d.reparation.sav.note = corps.note;
+    if (corps.resolution) d.reparation.sav.resolution = corps.resolution;
+    paintDemandes();
+    btqToast(j.mail ? '✉️ Retour « ' + BTQ_SAV_STATUTS[statut] + ' » : client prévenu par e-mail' : 'Retour mis à jour (e-mail non envoyé)');
+  } catch (err) { alert('Retour : ' + err.message); }
+}
+async function btqPdfRetour(ref) {
+  var d = trouverDemande(ref);
+  try { var j = await livraisonApi({ action: 'pdfRetour', ref: ref }); ouvrirPdfBase64(j.pdf, 'retour-' + ((d && d.dossier) || 'etiquette') + '.pdf'); }
+  catch (err) { alert('Sendcloud : ' + err.message); }
+}
+async function scCreerRetour(opt, poids, d) {
+  $('sc-go').disabled = true;
+  $('sc-go').textContent = 'Création…';
+  $('sc-err').textContent = '';
+  try {
+    var e = await livraisonApi({ action: 'etiquetteRetour', ref: _scRef, code: opt.code, contrat: opt.contrat, poids: poids, note: $('sc-note').value.trim() });
+    d.reparation.sav.statut = 'acceptee';
+    d.reparation.sav.colis = e.colis;
+    d.reparation.sav.note = $('sc-note').value.trim();
+    $('sc-modal').classList.remove('open');
+    paintDemandes();
+    btqToast(e.mail ? '✉️ Étiquette retour envoyée au client' : '⚠️ Étiquette créée, mais pas envoyée par e-mail : le client peut la télécharger depuis son espace');
+    if (e.pdf) ouvrirPdfBase64(e.pdf, 'retour-' + (d.dossier || 'etiquette') + '.pdf');
+  } catch (err) { $('sc-err').textContent = 'Sendcloud : ' + err.message; $('sc-go').disabled = false; }
+  $('sc-go').textContent = 'Créer et envoyer au client';
+}
+
 // ── Onglet Boutique : commandes /boutique (leads source 'boutique'), stock, expéditions ──
 var _btqFilter = 'actifs';
 var _btqStockCharge = false;
 function setBtqFilter(f) { _btqFilter = f; paintBoutique(); }
+function btqSavOuvert(d) { var s = (d.reparation || {}).sav; return !!s && ['demandee', 'acceptee', 'recu'].indexOf(s.statut) >= 0; }
 function btqDansFiltre(d, f) {
   if (f === 'tous') return true;
+  if (f === 'retours') return btqSavOuvert(d);
   var g = repGroupe(d);
   if (f === 'abandon') return g === 'abandon';
   if (g === 'abandon') return false;
@@ -7776,11 +7904,11 @@ function paintBoutique() {
   var el = $('btq-body');
   if (!el) return;
   var cmds = (_demandes || []).filter(estBoutique);
-  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon'].forEach(function(f) {
+  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'retours'].forEach(function(f) {
     var c = $('bcount-' + f);
     if (c) c.textContent = cmds.filter(function(d){ return btqDansFiltre(d, f); }).length;
   });
-  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'stock'].forEach(function(f) {
+  ['actifs', 'atelier', 'recevoir', 'expedier', 'termines', 'abandon', 'retours', 'stock'].forEach(function(f) {
     var b = $('bchip-' + f);
     if (b) b.classList.toggle('active', f === _btqFilter);
   });
@@ -7797,11 +7925,13 @@ function paintBoutique() {
   var caMois = payeesMois.reduce(function(t, d){ return t + (Number(btqInfo(d).paiement.montant) || 0); }, 0);
   var enCours = cmds.filter(function(d){ return btqDansFiltre(d, 'actifs'); }).length;
   var aFacturer = cmds.filter(function(d){ return btqInfo(d).option === 'clonage' && repEtape(d) === 'prete'; }).length;
+  var retoursATraiter = cmds.filter(function(d){ return ((d.reparation || {}).sav || {}).statut === 'demandee'; }).length;
   if ($('btq-kpis')) $('btq-kpis').innerHTML =
       '<div class="btq-kpi"><b>' + fmt(caMois) + '</b><span>encaissé ce mois (' + payeesMois.length + ' commande' + (payeesMois.length > 1 ? 's' : '') + ')</span></div>'
     + '<div class="btq-kpi"><b>' + enCours + '</b><span>commande' + (enCours > 1 ? 's' : '') + ' en cours</span></div>'
     + '<div class="btq-kpi' + (aFacturer ? ' warn' : '') + '"><b>' + aFacturer + '</b><span>clonage' + (aFacturer > 1 ? 's' : '') + ' prêt' + (aFacturer > 1 ? 's' : '') + ' à facturer</span></div>'
-    + '<div class="btq-kpi' + (epuises ? ' warn' : '') + '"><b>' + (_btqStock ? epuises : '…') + '</b><span>référence' + (epuises > 1 ? 's' : '') + ' épuisée' + (epuises > 1 ? 's' : '') + '</span></div>';
+    + '<div class="btq-kpi' + (epuises ? ' warn' : '') + '"><b>' + (_btqStock ? epuises : '…') + '</b><span>référence' + (epuises > 1 ? 's' : '') + ' épuisée' + (epuises > 1 ? 's' : '') + '</span></div>'
+    + '<div class="btq-kpi' + (retoursATraiter ? ' warn' : '') + '"><b>' + retoursATraiter + '</b><span>retour' + (retoursATraiter > 1 ? 's' : '') + ' à examiner</span></div>';
 
   var stock = _btqFilter === 'stock';
   if ($('btq-search-row')) $('btq-search-row').hidden = stock;
@@ -7818,7 +7948,7 @@ function paintBoutique() {
   });
   if (!liste.length) {
     el.innerHTML = '<div class="rep-vide">' + (q ? 'Aucune commande ne correspond à « ' + escHtml(q) + ' ».'
-      : _btqFilter === 'abandon' ? 'Aucun paiement abandonné.' : cmds.length ? 'Aucune commande ici. 👌' : 'Pas encore de commande sur la boutique.') + '</div>';
+      : _btqFilter === 'abandon' ? 'Aucun paiement abandonné.' : _btqFilter === 'retours' ? 'Aucun retour en cours.' : cmds.length ? 'Aucune commande ici. 👌' : 'Pas encore de commande sur la boutique.') + '</div>';
     return;
   }
   el.innerHTML = (_btqFilter === 'abandon' ? '<p class="btq-note" style="margin:0 0 10px">Commandes dont le paiement n\'a pas abouti : rien n\'a été encaissé ni facturé, le stock n\'a pas bougé. Vous pouvez relancer le client ou passer la commande en « Annulée ».</p>' : '')
