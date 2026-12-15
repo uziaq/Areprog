@@ -23,14 +23,16 @@ const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
   rep: '20261215',
-  css: '202612141',
-  data: '202612141',
+  css: '202612152',
+  data: '202612152',
   compte: '20261209',
   vsel: '20261211',
   nav: '20261213',
   wa: '20261207',
 };
 const TODAY = new Date().toISOString().slice(0, 10);
+// Encart offre pro (fiches et hub) : comptes pro de l'espace client, cf. /reparation/pro.
+const PRO_HTML = `<p class="bt-pro"><strong>Garage, revendeur ?</strong> Avec un <a href="/reparation/pro">compte pro</a> : −${CONFIG.REMISE_PRO} % sur le HT, factures au nom de votre société et paiement à ${CONFIG.ECHEANCE_JOURS} jours sur accord.</p>`;
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -277,6 +279,7 @@ function fiche(p) {
             </a>
           </div>
           <p class="bt-port">${CONFIG.LIVRAISON_TTC ? `Envoi suivi ${euro(CONFIG.LIVRAISON_TTC)} TTC` : '<strong>Envoi suivi offert</strong> en France métropolitaine'}, ou retrait gratuit à l'atelier de Biarritz. Paiement par carte sécurisé (Stripe). Rétractation 14 jours pour les particuliers (calculateur non cloné). Garantie légale de conformité 2 ans${CONFIG.GARANTIE_MOIS ? ` + garantie commerciale ${CONFIG.GARANTIE_MOIS} mois` : ''}, voir les <a href="/conditions-generales-de-vente">CGV</a>.</p>
+          ${PRO_HTML}
         </div>
       </div>
     </div>
@@ -446,6 +449,7 @@ ${scriptStock()}`;
       <div class="rep-key"><b>+ ${euro(CONFIG.CLONAGE_TTC)}</b><span>le clonage, payé avant le renvoi</span></div>
       <div class="rep-key"><b>Suivi</b><span>de la commande en ligne</span></div>
     </div>
+    ${PRO_HTML}
 
     <div class="rep-wrap">
       <section class="rep-section">
@@ -563,12 +567,18 @@ function commande() {
             <table class="bt-t-lignes" id="t-lignes"></table>
             <div class="rd-t-prix" id="t-maintenant"></div>
             <div class="rd-t-note" id="t-plustard"></div>
+            <p class="rd-t-note" id="t-pro">Garage ? <a href="/reparation/pro">Compte pro</a> : −${CONFIG.REMISE_PRO} % sur le HT.</p>
             <div class="rd-t-compte" id="t-compte"></div>
+            <fieldset class="bt-paiement" id="t-paiement" hidden>
+              <legend>Règlement</legend>
+              <label><input type="radio" name="paiement" value="carte" checked/><span>Carte bancaire, maintenant</span></label>
+              <label><input type="radio" name="paiement" value="30j"/><span>À ${CONFIG.ECHEANCE_JOURS} jours, sur facture <small id="t-encours"></small></span></label>
+            </fieldset>
             <label class="rd-check rd-cond"><input type="checkbox" id="f-cgv"/><span>J'accepte les <a href="/conditions-generales-de-vente" target="_blank" rel="noopener">conditions générales de vente</a> et je confirme avoir vérifié la famille de mon calculateur.</span></label>
             <input type="text" id="f-website" class="rd-leurre" tabindex="-1" autocomplete="off" aria-hidden="true"/>
             <button type="button" class="btn btn-primary rd-go" id="b-payer">Payer par carte</button>
             <p class="rc-err" id="t-err" role="alert"></p>
-            <p class="rd-t-note">Paiement sécurisé par Stripe. Vous êtes redirigé vers sa page de paiement.</p>
+            <p class="rd-t-note" id="t-secu">Paiement sécurisé par Stripe. Vous êtes redirigé vers sa page de paiement.</p>
           </div>
         </aside>
       </div>

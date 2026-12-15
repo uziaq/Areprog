@@ -454,7 +454,7 @@ async function mailsCommande(lead, facture, montant) {
     ? '<p><strong>Prochaine étape : envoyez-nous votre calculateur d\'origine</strong>, sans l\'ouvrir, dans un sachet antistatique et un carton calé, en envoi suivi'
       + (adr.length ? ', à l\'adresse :</p><p style="padding:10px 14px;background:#f4f5f7;border-radius:6px">' + adr.map(escape).join('<br>') + '</p>' : '. Nous vous envoyons l\'adresse par retour.</p>')
       + `<p>Notez le n° <strong>${escape(lead.dossier)}</strong> sur le colis. Près de Biarritz, vous pouvez aussi le déposer à l\'atelier.</p>`
-      + `<p>Une fois le clonage terminé, la facture du clonage (${escape(eur(BQ.BTQ.CONFIG.CLONAGE_TTC))} TTC) apparaît dans votre espace client, avec un bouton de paiement par carte. Vos deux calculateurs repartent dès son règlement.</p>`
+      + `<p>Une fois le clonage terminé, la facture du clonage (${escape(eur(b.prix.plusTard != null ? b.prix.plusTard : BQ.BTQ.CONFIG.CLONAGE_TTC))} TTC) apparaît dans votre espace client, avec un bouton de paiement par carte. Vos deux calculateurs repartent dès son règlement.</p>`
     : `<p>Nous vérifions la compatibilité avec vos références puis ${b.livraison === 'retrait' ? 'vous appelons pour fixer le retrait à l\'atelier' : 'expédions le calculateur en envoi suivi'}.</p>`;
   const html = `<div style="${style}"><p>Bonjour ${escape(ct.prenom || '')},</p>`
     + `<p>Merci pour votre commande <strong>${escape(lead.dossier)}</strong> : ${escape(r.boitierNom)}. Nous avons bien reçu votre paiement de <strong>${escape(eur(montant))}</strong>${facture ? ` (facture ${escape(facture.num)})` : ''}.</p>`
@@ -466,7 +466,7 @@ async function mailsCommande(lead, facture, montant) {
   const atelier = `<div style="${style}"><p>🛒 Nouvelle commande payée : <strong>${escape(lead.dossier)}</strong></p>`
     + '<table style="font-size:14px;border-collapse:collapse">'
     + [['Article', r.boitierNom], ['Payé', eur(montant) + (facture ? ' — facture ' + facture.num : ' — ⚠️ facture à créer')],
-      ['Clonage', clonage ? eur(BQ.BTQ.CONFIG.CLONAGE_TTC) + ' TTC à facturer avant renvoi' : ''],
+      ['Clonage', clonage ? eur(b.prix.plusTard != null ? b.prix.plusTard : BQ.BTQ.CONFIG.CLONAGE_TTC) + ' TTC à facturer avant renvoi' : ''],
       ['Livraison', b.livraison === 'retrait' ? 'Retrait atelier' : 'Envoi suivi' + (r.retour ? ` à ${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ` à ${ct.adresse || ''}, ${ct.cp || ''} ${ct.ville || ''}`)],
       ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],
       ['VIN', r.vin], ['Réf. d\'origine', r.ref]]

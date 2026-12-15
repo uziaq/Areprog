@@ -216,7 +216,7 @@ const NON_CONNECTE = { status: 401, body: { error: 'Session expirée : reconnect
 function mailBienvenue(c) {
   return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
     + `<p>Bonjour ${escape(c.prenom)},</p>`
-    + `<p>Votre espace client AREPROG est ouvert${c.type === 'pro' ? ` pour <strong>${escape(c.societe)}</strong>, avec le tarif professionnel (−${REP.CONFIG.REMISE_PRO} % sur le HT) appliqué automatiquement` : ''}.</p>`
+    + `<p>Votre espace client AREPROG est ouvert${c.type === 'pro' ? ` pour <strong>${escape(c.societe)}</strong>, avec le tarif professionnel appliqué automatiquement (−${REP.CONFIG.REMISE_PRO} % sur le HT des réparations, −${BTQ.CONFIG.REMISE_PRO} % sur les calculateurs de la boutique)` : ''}.</p>`
     + '<p>Depuis votre espace, vous confiez un boîtier en quelques clics et suivez chaque réparation étape par étape.</p>'
     + `<p><a href="${SITE}/reparation/compte" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Accéder à mon espace</a></p>`
     + `<p style="color:#666;font-size:13px">Identifiant : ${escape(c.email)}. Vous n'êtes pas à l'origine de cette inscription ? Répondez à cet e-mail.</p>`
@@ -253,10 +253,10 @@ async function inscription(body, event) {
     // Ouvert sans attendre ; l'atelier est simplement prévenu (fiche dans les Demandes de gestion).
     try {
       await admin.firestore().collection('leads').add({
-        source: 'compte-pro', status: 'nouveau',
+        source: 'compte-pro', status: 'nouveau', compteId: id,
         name: `${co.prenom} ${co.nom} (${co.societe})`, phone: co.tel, email, city: `${co.cp} ${co.ville}`,
         message: 'Compte professionnel ouvert automatiquement (SIRET au format valide).', vehicle: {},
-        prestations: ['Compte professionnel — réparation de calculateurs'],
+        prestations: ['Compte professionnel — réparation et boutique de calculateurs'],
         pro: { societe: co.societe, siret, tva: co.tva, prenom: co.prenom, nom: co.nom, email, tel: co.tel, adresse: co.adresse, cp: co.cp, ville: co.ville },
         page: texte(body.page, 200), userAgent: texte(event.headers['user-agent'], 200),
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -360,14 +360,18 @@ function avancementBoutique(doc) {
   const etape = r.etape || 'attente_paiement';
   const passees = {};
   (doc.etapes || []).forEach((e) => { passees[e.etape] = e.at; });
-  const prevues = BQ.ETAPES[b.option === 'clonage' ? 'clonage' : 'vierge'];
+  let prevues = BQ.ETAPES[b.option === 'clonage' ? 'clonage' : 'vierge'];
+  if (b.paiementMode === '30j') prevues = prevues.filter((e) => e.k !== 'attente_paiement').map((e) => {
+    const m = BQ.ETAPES_30J[e.k];
+    return m ? { k: e.k, t: m.t, d: m.d || (m.avant || '') + e.d } : e;
+  });
   const liste = etape === 'annulee' ? [...prevues.filter((e) => passees[e.k]), BQ.ANNULEE] : prevues;
   const v = doc.vehicle || {};
   return {
     dossier: doc.dossier, boitier: r.boitierNom || '', slug: b.produit || '', ref: r.ref || '', envoi: 'boutique', etape,
     vehicule: [v.brand, v.model, v.year && `(${v.year})`].filter(Boolean).join(' '),
     tarif: null, profil: r.profil || 'part',
-    boutique: { option: b.option, livraison: b.livraison, prix: b.prix },
+    boutique: { option: b.option, livraison: b.livraison, prix: b.prix, paiementMode: b.paiementMode || 'carte' },
     sav: savPublic(r.sav),
     retour: (() => { const p = MB.savPossible(doc); return p.ok ? { motifs: p.motifs.map((k) => ({ k, t: MB.SAV_MOTIFS[k] })), jusquau: p.jusquau } : null; })(),
     creeLe: doc.createdAt && doc.createdAt.toDate ? doc.createdAt.toDate().toISOString() : null,
@@ -564,6 +568,123 @@ async function stock() {
   return { status: 200, body: { ok: true, stock: await BQ.lireStock(admin.firestore()) } };
 }
 
+// Document `leads` d'une commande boutique (carte : en attente de paiement ; 30 j : confirmée).
+function nouvelleCommande(s, body, event, { p, option, livraison, prix, ref, adresse, v, terme }) {
+  const compte = s.c;
+  const profilClient = compte.type === 'pro' ? 'pro' : 'part';
+  const dossier = BQ.numeroDossier();
+  const nomProduit = BTQ.nom(p);
+  const r = {
+    compteId: s.id, profil: profilClient,
+    societe: compte.societe || '', siret: compte.siret || '', tva: compte.tva || '',
+    boitier: 'boutique-' + p.slug,
+    boitierNom: `${nomProduit} — ${BTQ.OPTIONS[option].nom}`,
+    ref, vin: texte(v.vin, 17).toUpperCase(),
+    envoi: livraison === 'retrait' ? 'atelier' : 'postal',
+    contact: { prenom: compte.prenom, nom: compte.nom, email: compte.email, tel: compte.tel, adresse: compte.adresse, cp: compte.cp, ville: compte.ville, pays: compte.pays || 'France' },
+    retour: adresse,
+    tarif: null,
+    etape: terme ? 'payee' : 'attente_paiement',
+    // Livraison : transporteur, étiquette et n° de suivi à remplir par l'outil d'expédition choisi plus tard.
+    boutique: { produit: p.slug, produitNom: nomProduit, option, livraison, prix, paiementMode: terme ? '30j' : 'carte', transporteur: '', etiquette: '', payeLe: null, factureId: null },
+  };
+  const ct = r.contact;
+  const htClonage = prix.clonageHT;
+  const lead = {
+    source: 'boutique',
+    name: `${ct.prenom} ${ct.nom}`.trim() + (r.societe ? ` (${r.societe})` : ''),
+    phone: ct.tel, email: ct.email, city: `${ct.cp} ${ct.ville}`,
+    message: `Commande boutique : ${r.boitierNom}${ref ? ` — réf. d'origine ${ref}` : ''}`,
+    vehicle: { brand: texte(v.marque, 60), model: texte(v.modele, 80), year: texte(v.annee, 10), engine: texte(v.moteur, 60), km: '', plate: '' },
+    prestations: [r.boitierNom],
+    status: terme ? 'nouveau' : 'traite', // carte : repasse en « nouveau » au paiement
+    dossier,
+    reparation: r,
+    etapes: [{ etape: terme ? 'payee' : 'attente_paiement', at: new Date().toISOString() }],
+    // Devis brouillon du clonage (facturé avant le renvoi, ou au renvoi à 30 jours) : « → Créer le devis » dans la gestion.
+    devisDraft: option === 'clonage' ? {
+      lignes: [{ label: `CLONAGE CALCULATEUR — ${p.marque} ${p.famille}`, qte: 1, pu: htClonage, ref: '', remise: 0, remiseType: 'pct', desc: [`Commande ${dossier}`, ref && `réf. d'origine ${ref}`, prix.pro && BTQ.CONFIG.REMISE_PRO_CLONAGE && `tarif pro −${BTQ.CONFIG.REMISE_PRO_CLONAGE} %`, terme && `paiement à ${BTQ.CONFIG.ECHEANCE_JOURS} jours`].filter(Boolean).join(' · ') }],
+      total: htClonage, aTarifer: 0,
+    } : null,
+    page: texte(body.page, 200),
+    userAgent: texte(event.headers['user-agent'], 200),
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  };
+  return lead;
+}
+
+// Commande pro à 30 jours : pas de Stripe. Stock réservé et commande confirmée
+// dans une transaction, puis facture émise (échéance J+30) et e-mails.
+async function commandeA30j(s, body, event, ctx) {
+  const db = admin.firestore();
+  const lead = nouvelleCommande(s, body, event, { ...ctx, terme: true });
+  const leadRef = db.collection('leads').doc();
+  const stockRef = db.collection('config').doc('boutique');
+  const slug = ctx.p.slug;
+  const ok = await db.runTransaction(async (tx) => {
+    const st = await tx.get(stockRef);
+    const stock = (st.exists && st.data().stock) || {};
+    const q = Number(stock[slug]);
+    if (Number.isFinite(q) && stock[slug] != null && q <= 0) return false;
+    if (Number.isFinite(q) && stock[slug] != null) tx.set(stockRef, { stock: { [slug]: q - 1 } }, { merge: true });
+    tx.set(leadRef, lead);
+    return true;
+  });
+  if (!ok) return { status: 409, body: { error: 'Ce calculateur vient d\'être épuisé. Appelez-nous au 06 67 92 46 30 : nous en recevons régulièrement.' } };
+
+  let facture = null;
+  try {
+    facture = await BQ.creerFacture(db, leadRef.id, lead, null);
+    await leadRef.update({ 'reparation.boutique.factureId': facture.id });
+  } catch (e) { console.error('boutique : facture 30 j non créée —', e.message); }
+  await mailsCommande30j(lead, facture).catch((e) => console.warn('boutique : e-mails 30 j —', e.message));
+  return { status: 200, body: { ok: true, dossier: lead.dossier, url: `${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}&commande=ok` } };
+}
+
+async function mailsCommande30j(lead, facture) {
+  const r = lead.reparation, b = r.boutique, ct = r.contact || {};
+  const clonage = b.option === 'clonage';
+  const adr = adresseEnvoi();
+  const ech = facture ? facture.ech.split('-').reverse().join('/') : '';
+  const style = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55';
+  const suite = clonage
+    ? '<p><strong>Prochaine étape : envoyez-nous le calculateur d\'origine</strong>, sans l\'ouvrir, dans un sachet antistatique et un carton calé, en envoi suivi'
+      + (adr.length ? ', à l\'adresse :</p><p style="padding:10px 14px;background:#f4f5f7;border-radius:6px">' + adr.map(escape).join('<br>') + '</p>' : '. Nous vous envoyons l\'adresse par retour.</p>')
+      + `<p>Notez le n° <strong>${escape(lead.dossier)}</strong> sur le colis. Le clonage (${escape(eur(b.prix.plusTard))} TTC) sera facturé au renvoi, lui aussi à ${BTQ.CONFIG.ECHEANCE_JOURS} jours.</p>`
+    : `<p>Nous vérifions la compatibilité avec vos références puis ${b.livraison === 'retrait' ? 'vous appelons pour fixer le retrait à l\'atelier' : 'expédions le calculateur en envoi suivi'}.</p>`;
+  const html = `<div style="${style}"><p>Bonjour ${escape(ct.prenom || '')},</p>`
+    + `<p>Votre commande <strong>${escape(lead.dossier)}</strong> est confirmée : ${escape(r.boitierNom)}, au tarif pro.</p>`
+    + (facture ? `<p>Facture <strong>${escape(facture.num)}</strong> de <strong>${escape(eur(facture.ttc))} TTC</strong>, payable à ${BTQ.CONFIG.ECHEANCE_JOURS} jours, <strong>avant le ${escape(ech)}</strong>, par virement ou par carte depuis votre espace client.</p>` : `<p>Votre facture, payable à ${BTQ.CONFIG.ECHEANCE_JOURS} jours, sera disponible dans votre espace client.</p>`)
+    + suite
+    + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma commande</a></p>`
+    + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
+  await envoyerMail({ type: 'commande-30j-client', ref: lead.dossier, to: ct.email, subject: `Commande ${lead.dossier} confirmée (paiement à ${BTQ.CONFIG.ECHEANCE_JOURS} jours)`, html }).catch((e) => console.warn('boutique : mail client 30 j —', e.message));
+  const v = lead.vehicle || {};
+  const atelier = `<div style="${style}"><p>🏢 Nouvelle commande pro <strong>à ${BTQ.CONFIG.ECHEANCE_JOURS} jours</strong> : <strong>${escape(lead.dossier)}</strong></p>`
+    + tableau([['Article', r.boitierNom], ['Société', `${r.societe} (SIRET ${r.siret})`],
+      ['Facture', facture ? `${facture.num} — ${eur(facture.ttc)} TTC, échéance ${ech}` : '⚠️ facture à créer'],
+      ['Clonage', clonage ? eur(b.prix.plusTard) + ' TTC à facturer au renvoi' : ''],
+      ['Livraison', b.livraison === 'retrait' ? 'Retrait atelier' : 'Envoi suivi' + (r.retour ? ` à ${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ` à ${ct.adresse || ''}, ${ct.cp || ''} ${ct.ville || ''}`)],
+      ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],
+      ['VIN', r.vin], ['Réf. d\'origine', r.ref]].filter((l) => l[1]))
+    + '<p>Rien n\'a été encaissé : le stock est réservé. À suivre dans la gestion, onglet Boutique.</p></div>';
+  await envoyerMail({ type: 'commande-30j-atelier', ref: lead.dossier, to: NOTIF_TO_EMAIL, replyTo: ct.email, subject: `🏢 Commande pro 30 j ${lead.dossier} — ${r.boitierNom}`, html: atelier });
+}
+
+// Conditions du compte pro connecté : remise, paiement à 30 jours (activé dans la gestion), encours.
+async function conditionsPro(s) {
+  if (s.c.type !== 'pro') return { status: 200, body: { ok: true, pro: false } };
+  const db = admin.firestore();
+  const reglage = (await BQ.lireComptes30j(db))[s.id];
+  const out = { ok: true, pro: true, remise: BTQ.CONFIG.REMISE_PRO, remiseClonage: BTQ.CONFIG.REMISE_PRO_CLONAGE, paiement30j: !!reglage, echeanceJours: BTQ.CONFIG.ECHEANCE_JOURS };
+  if (reglage) {
+    out.plafondHT = BQ.plafondDe(reglage);
+    out.encoursHT = await BQ.encoursHT(db, s.id);
+    out.disponibleHT = Math.max(0, BQ.round2(out.plafondHT - out.encoursHT));
+  }
+  return { status: 200, body: out };
+}
+
 async function commande(s, body, event) {
   const v = body.vehicule || {};
   const compte = s.c;
@@ -584,53 +705,31 @@ async function commande(s, body, event) {
   const db = admin.firestore();
   const st = await BQ.lireStock(db);
   if (st[p.slug] === 0) return { status: 409, body: { error: 'Ce calculateur vient d\'être épuisé. Appelez-nous au 06 67 92 46 30 : nous en recevons régulièrement.' } };
+  const profilClient = compte.type === 'pro' ? 'pro' : 'part';
+  // Montants recalculés ici depuis le catalogue (tarif pro selon le compte), jamais repris du navigateur.
+  const prix = BTQ.prix(p, option, livraison, profilClient);
+
+  // Paiement à 30 jours : seulement pour un compte pro activé dans la gestion, sous son plafond d'encours.
+  const terme = body.paiement === '30j';
+  if (terme) {
+    const reglage = profilClient === 'pro' ? (await BQ.lireComptes30j(db))[s.id] : null;
+    if (!reglage) return { status: 403, body: { error: 'Le paiement à 30 jours n\'est pas ouvert sur votre compte. Payez par carte, ou appelez-nous au 06 67 92 46 30 pour en faire la demande.' } };
+    const plafond = BQ.plafondDe(reglage);
+    const encours = await BQ.encoursHT(db, s.id);
+    const ajout = BQ.round2(prix.calculateurHT + BTQ.ht(prix.livraison));
+    if (encours + ajout > plafond + 0.005) {
+      return { status: 409, body: { error: `Cette commande dépasserait votre plafond de paiement à 30 jours (${eur(plafond)} HT, dont ${eur(encours)} HT déjà en cours). Réglez une facture en attente ou payez cette commande par carte.` } };
+    }
+    return commandeA30j(s, body, event, { p, option, livraison, prix, ref, adresse, v });
+  }
   if (!PAY.actif()) return { status: 503, body: { error: 'Le paiement en ligne est momentanément indisponible. Appelez-nous au 06 67 92 46 30 pour commander.' } };
 
-  // Montants recalculés ici depuis le catalogue, jamais repris du navigateur.
-  const prix = BTQ.prix(p, option, livraison);
-  const profilClient = compte.type === 'pro' ? 'pro' : 'part';
-  const dossier = BQ.numeroDossier();
-  const nomProduit = BTQ.nom(p);
-  const r = {
-    compteId: s.id, profil: profilClient,
-    societe: compte.societe || '', siret: compte.siret || '', tva: compte.tva || '',
-    boitier: 'boutique-' + p.slug,
-    boitierNom: `${nomProduit} — ${BTQ.OPTIONS[option].nom}`,
-    ref, vin: texte(v.vin, 17).toUpperCase(),
-    envoi: livraison === 'retrait' ? 'atelier' : 'postal',
-    contact: { prenom: compte.prenom, nom: compte.nom, email: compte.email, tel: compte.tel, adresse: compte.adresse, cp: compte.cp, ville: compte.ville, pays: compte.pays || 'France' },
-    retour: adresse,
-    tarif: null,
-    etape: 'attente_paiement',
-    // Livraison : transporteur, étiquette et n° de suivi à remplir par l'outil d'expédition choisi plus tard.
-    boutique: { produit: p.slug, produitNom: nomProduit, option, livraison, prix, transporteur: '', etiquette: '', payeLe: null, factureId: null },
-  };
-  const ct = r.contact;
-  const htClonage = BTQ.ht(BTQ.CONFIG.CLONAGE_TTC);
-  const lead = {
-    source: 'boutique',
-    name: `${ct.prenom} ${ct.nom}`.trim() + (r.societe ? ` (${r.societe})` : ''),
-    phone: ct.tel, email: ct.email, city: `${ct.cp} ${ct.ville}`,
-    message: `Commande boutique : ${r.boitierNom}${ref ? ` — réf. d'origine ${ref}` : ''}`,
-    vehicle: { brand: texte(v.marque, 60), model: texte(v.modele, 80), year: texte(v.annee, 10), engine: texte(v.moteur, 60), km: '', plate: '' },
-    prestations: [r.boitierNom],
-    status: 'traite', // repasse en « nouveau » au paiement
-    dossier,
-    reparation: r,
-    etapes: [{ etape: 'attente_paiement', at: new Date().toISOString() }],
-    // Devis brouillon du clonage (facturé avant le renvoi) : « → Créer le devis » dans la gestion.
-    devisDraft: option === 'clonage' ? {
-      lignes: [{ label: `CLONAGE CALCULATEUR — ${p.marque} ${p.famille}`, qte: 1, pu: htClonage, ref: '', remise: 0, remiseType: 'pct', desc: `Commande ${dossier}${ref ? ` · réf. d'origine ${ref}` : ''}` }],
-      total: htClonage, aTarifer: 0,
-    } : null,
-    page: texte(body.page, 200),
-    userAgent: texte(event.headers['user-agent'], 200),
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-  };
+  const lead = nouvelleCommande(s, body, event, { p, option, livraison, prix, ref, adresse, v, terme: false });
+  const dossier = lead.dossier, nomProduit = lead.reparation.boutique.produitNom, ct = lead.reparation.contact;
   const leadRef = await db.collection('leads').add(lead);
 
   const lignes = [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(prix.calculateur * 100), product_data: {
-    name: `${nomProduit} d'occasion`, description: BTQ.OPTIONS[option].nom + (option === 'clonage' ? ` (clonage ${BTQ.CONFIG.CLONAGE_TTC} € TTC payé avant le renvoi)` : ''),
+    name: `${nomProduit} d'occasion`, description: BTQ.OPTIONS[option].nom + (option === 'clonage' ? ` (clonage ${eur(prix.plusTard)} TTC payé avant le renvoi)` : ''),
   } } }];
   if (prix.livraison > 0) lignes.push({ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(prix.livraison * 100), product_data: { name: 'Envoi suivi' } } });
   const meta = { commande: leadRef.id, dossier };
@@ -713,7 +812,7 @@ exports._admin = { oubli, lireCoordonnees, erreurCoordonnees, emailValide };
 // Débit par famille d'actions (par IP, fenêtre de 10 min).
 const LIMITES = {
   connexion: ['reparation-auth', 10], inscription: ['reparation-auth', 10], oubli: ['reparation-auth', 10], reinit: ['reparation-auth', 10],
-  demande: ['reparation', 8], commande: ['reparation', 8], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60], etiquette: ['reparation-lecture', 60], retour: ['reparation', 8], etiquetteRetour: ['reparation-lecture', 60],
+  demande: ['reparation', 8], commande: ['reparation', 8], conditionsPro: ['reparation-lecture', 60], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60], etiquette: ['reparation-lecture', 60], retour: ['reparation', 8], etiquetteRetour: ['reparation-lecture', 60],
 };
 
 exports.handler = async (event) => {
@@ -762,6 +861,7 @@ exports.handler = async (event) => {
       else if (a === 'fiche') res = await fiche(s, body);
       else if (a === 'etiquette') res = await etiquette(s, body);
       else if (a === 'commande') res = await commande(s, body, event);
+      else if (a === 'conditionsPro') res = await conditionsPro(s);
       else if (a === 'retour') res = await retour(s, body);
       else if (a === 'etiquetteRetour') res = await etiquetteRetour(s, body);
       else res = await demande(s, body, event);
