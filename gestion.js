@@ -4095,11 +4095,15 @@ function setRappels(arr) {
 }
 
 // ── Envoi email via la fonction Netlify send-email (Resend, authentifiée) ──
-function envoyerEmail(to, subject, html, replyTo, attachments) {
+// auto : { type, ref } pour un mail automatique (rappel RDV, alerte impayé) —
+// soumis à son interrupteur de l'onglet « Mails auto » ; la réponse dit
+// { desactive: true } s'il n'est pas parti.
+function envoyerEmail(to, subject, html, replyTo, attachments, auto) {
   return authedFetch('/.netlify/functions/send-email', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ to: to, subject: subject, html: html, replyTo: replyTo || undefined, attachments: attachments || undefined }),
+    body: JSON.stringify({ to: to, subject: subject, html: html, replyTo: replyTo || undefined, attachments: attachments || undefined,
+      auto: auto ? auto.type : undefined, autoRef: auto && auto.ref ? String(auto.ref) : undefined }),
   }).then(function(res) {
     if (!res.ok) return res.json().catch(function(){ return {}; }).then(function(j) {
       throw { status: res.status, text: j.error || ('HTTP ' + res.status) };
@@ -4108,6 +4112,7 @@ function envoyerEmail(to, subject, html, replyTo, attachments) {
     // de l'onglet Mail, ou tout de suite s'il est affiché.
     _sentMails = null;
     if ($('t-envoyes').classList.contains('on')) loadSentMails(true);
+    return res.json().catch(function(){ return {}; });
   });
 }
 
@@ -4132,9 +4137,9 @@ function sendReminderEmail(rdv, minutes) {
     + row('Client', cl ? cl.nom : 'Non précisé') + row('Véhicule', vehLabel||'Non précisé')
     + row('Notes', rdv.notes) + row('Rappel', label) + '</table>';
 
-  return envoyerEmail(NOTIF_EMAIL, subject, html).then(function(){
+  return envoyerEmail(NOTIF_EMAIL, subject, html, null, null, { type: 'rdv-rappel', ref: rdv.title || '' }).then(function(r){
     markRappelSent(rdv.id, minutes);
-    showNotifBanner('📧', 'Rappel envoyé', rdv.title||'');
+    if (!(r && r.desactive)) showNotifBanner('📧', 'Rappel envoyé', rdv.title||'');
     delete _rappelInFlight[key];
   }).catch(function(e){
     console.error('Rappel email:', e);
@@ -4252,7 +4257,7 @@ function checkTodayNotifs() {
         var subject = 'Facture impayée — '+(d.cn||'')+' — depuis '+days+' jours';
         var html = '<p>Montant : <strong>'+fmt(d.ttc||0)+'</strong> · Ref : '+escHtml(d.num||'')+'</p>'
           + '<p>Véhicule : '+escHtml([d.vm,d.vmo].filter(Boolean).join(' '))+'</p>';
-        envoyerEmail(NOTIF_EMAIL, subject, html).catch(function(){});
+        envoyerEmail(NOTIF_EMAIL, subject, html, null, null, { type: 'impaye-alerte', ref: d.num || '' }).catch(function(){});
       }, 5000);
     }
   });
@@ -5587,7 +5592,7 @@ function exportCSV() {
 // quel que soit le chemin (clic, showTab() appelé par le code, newDoc, lien
 // /gestion?envoi=, raccourcis). Ajouter un onglet : son id ici + un bouton
 // data-tab dans la bonne rubrique de gestion.html.
-var TABS = ['today','envois','dash','demandes','reparations','boutique','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes'];
+var TABS = ['today','envois','dash','demandes','reparations','boutique','form','liste','carnet','template','services','agenda','parc','stats','search','codage','mail','envoyes','mailsauto'];
 
 function showTab(t) {
   TABS.forEach(function(x){ var el=$('t-'+x); if(el) el.classList.toggle('on',x===t); });
@@ -5607,6 +5612,7 @@ function showTab(t) {
   if(t==='codage')   initCodageTab();
   if(t==='mail')     initMailTab();
   if(t==='envoyes')  loadSentMails(false);
+  if(t==='mailsauto') loadMailsAuto(false); else if (typeof maArreterDirect === 'function') maArreterDirect();
 }
 
 // ── Navigation par rubriques ──────────────────────────────────
@@ -5900,6 +5906,7 @@ var QS_NAV = [
   { t:'Encaissements', s:'Ventes', tab:'liste', view:'encaissements' },
   { t:'Mail', s:'Communication', tab:'mail' },
   { t:'Envoyés', s:'Communication', tab:'envoyes' },
+  { t:'Mails automatiques', s:'Communication', tab:'mailsauto' },
   { t:'Catalogue', s:'Réglages', tab:'services' },
   { t:'Template', s:'Réglages', tab:'template' },
   { t:'Options codage', s:'Réglages', tab:'codage' },
@@ -6610,6 +6617,216 @@ function openSentMail(id) {
     .catch(function(err) {
       frame.srcdoc = '<p style="font-family:sans-serif;color:#dc2626">' + escHtml(err.message || 'Chargement impossible.') + '</p>';
     });
+}
+
+// ── Onglet « Mails auto » : mails automatiques (catalogue, interrupteurs, journal en direct) ──
+// Données servies par emails-envoyes (?auto=1, POST mailsAuto) depuis le
+// catalogue de netlify/function/_lib/mails-auto.js et la collection Firestore
+// `mailsAuto` (journal écrit par chaque fonction à chaque envoi, échec ou
+// blocage). Rafraîchi toutes les MA_POLL_MS tant que l'onglet est affiché,
+// en ne demandant que les lignes plus récentes que la dernière reçue.
+var _ma = null;            // { types, off, journal }
+var _maLoading = false;
+var _maTimer = null;
+var _maFiltre = '';
+var _maNouveaux = {};      // id de ligne → arrivée pendant le direct (surlignée)
+var MA_POLL_MS = 15000;
+var MA_STATUT = {
+  envoye:    ['Envoyé',    'ma-ok'],
+  echec:     ['Échec',     'ma-ko'],
+  desactive: ['Bloqué',    'ma-off'],
+};
+
+function maFetch(after) {
+  return authedFetch('/.netlify/functions/emails-envoyes?auto=1' + (after ? '&after=' + encodeURIComponent(after) : ''))
+    .then(function(res) {
+      return res.json().catch(function(){ return {}; }).then(function(j) {
+        if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+        return j;
+      });
+    });
+}
+
+function loadMailsAuto(force) {
+  if (_maLoading) return;
+  if (_ma && !force) { renderMailsAuto(); maDemarrerDirect(); return; }
+  _maLoading = true;
+  var st = $('ma-status');
+  if (!_ma) { st.hidden = false; st.textContent = 'Chargement…'; }
+  $('ma-refresh').disabled = true;
+  maFetch('').then(function(j) {
+    _ma = { types: j.types || [], off: j.off || {}, journal: j.journal || [] };
+    _maNouveaux = {};
+    st.hidden = true;
+    remplirMaTypes();
+    renderMailsAuto();
+    maDemarrerDirect();
+  }).catch(function(e) {
+    st.hidden = false;
+    st.textContent = '⚠️ ' + (e.message || 'Chargement impossible.');
+  }).then(function() { _maLoading = false; $('ma-refresh').disabled = false; });
+}
+
+function maDemarrerDirect() {
+  maArreterDirect();
+  _maTimer = setInterval(maTick, MA_POLL_MS);
+  $('ma-live').classList.add('on');
+}
+
+function maArreterDirect() {
+  if (_maTimer) clearInterval(_maTimer);
+  _maTimer = null;
+  if ($('ma-live')) $('ma-live').classList.remove('on');
+}
+
+function maTick() {
+  if (!$('t-mailsauto').classList.contains('on')) { maArreterDirect(); return; }
+  if (document.hidden || _maLoading || !_ma) return;
+  var dernier = _ma.journal.length ? _ma.journal[0].at : '';
+  maFetch(dernier).then(function(j) {
+    _ma.types = j.types || _ma.types;
+    _ma.off = j.off || {};
+    var connus = {};
+    _ma.journal.forEach(function(e){ connus[e.id] = 1; });
+    var neufs = (j.journal || []).filter(function(e){ return !connus[e.id]; });
+    neufs.forEach(function(e){ _maNouveaux[e.id] = 1; });
+    _ma.journal = neufs.concat(_ma.journal);
+    renderMailsAuto();
+  }).catch(function(e) { console.warn('Mails auto (direct) :', e.message); });
+}
+
+function maType(id) {
+  return ((_ma && _ma.types) || []).find(function(t){ return t.id === id; }) || { id: id, titre: id, groupe: '' };
+}
+
+function remplirMaTypes() {
+  var sel = $('ma-type-filtre'), v = sel.value;
+  sel.innerHTML = '<option value="">Tous les mails</option>' + _ma.types.map(function(t) {
+    return '<option value="' + escHtml(t.id) + '">' + escHtml(t.groupe + ' — ' + t.titre) + '</option>';
+  }).join('');
+  sel.value = v;
+}
+
+function renderMailsAuto() {
+  if (!_ma) return;
+  var now = Date.now(), J = 86400000;
+  var stats = {};
+  _ma.journal.forEach(function(e) {
+    var s = stats[e.type] = stats[e.type] || { n30: 0, n7: 0, echecs: 0, bloques: 0, dernier: null };
+    var age = now - new Date(e.at).getTime();
+    if (e.statut === 'envoye') {
+      if (age <= 30 * J) s.n30++;
+      if (age <= 7 * J) s.n7++;
+      if (!s.dernier) s.dernier = e;
+    } else if (e.statut === 'echec' && age <= 30 * J) s.echecs++;
+    else if (e.statut === 'desactive' && age <= 30 * J) s.bloques++;
+  });
+  var j24 = _ma.journal.filter(function(e){ return e.statut === 'envoye' && now - new Date(e.at).getTime() <= J; }).length;
+  var j30 = _ma.journal.filter(function(e){ return e.statut === 'envoye' && now - new Date(e.at).getTime() <= 30 * J; }).length;
+  var ech7 = _ma.journal.filter(function(e){ return e.statut === 'echec' && now - new Date(e.at).getTime() <= 7 * J; }).length;
+  var nbOff = _ma.types.filter(function(t){ return _ma.off[t.id]; }).length;
+  $('ma-kpis').innerHTML =
+      '<div class="btq-kpi"><b>' + j24 + '</b><span>envoyé' + (j24 > 1 ? 's' : '') + ' ces dernières 24 h</span></div>'
+    + '<div class="btq-kpi"><b>' + j30 + '</b><span>envoyé' + (j30 > 1 ? 's' : '') + ' sur 30 jours</span></div>'
+    + '<div class="btq-kpi' + (ech7 ? ' warn' : '') + '"><b>' + ech7 + '</b><span>échec' + (ech7 > 1 ? 's' : '') + ' sur 7 jours</span></div>'
+    + '<div class="btq-kpi' + (nbOff ? ' warn' : '') + '"><b>' + nbOff + ' / ' + _ma.types.length + '</b><span>mail' + (nbOff > 1 ? 's' : '') + ' désactivé' + (nbOff > 1 ? 's' : '') + '</span></div>';
+  document.querySelectorAll('[data-badge="mailsauto"]').forEach(function(b) { b.textContent = ech7; b.hidden = !ech7; });
+
+  var groupes = [];
+  _ma.types.forEach(function(t) { if (groupes.indexOf(t.groupe) < 0) groupes.push(t.groupe); });
+  $('ma-types').innerHTML = groupes.map(function(g) {
+    return '<div class="ma-groupe"><div class="ma-groupe-titre">' + escHtml(g) + '</div><div class="ma-grid">'
+      + _ma.types.filter(function(t){ return t.groupe === g; }).map(function(t) {
+        var actif = !_ma.off[t.id];
+        var s = stats[t.id] || { n30: 0, n7: 0, echecs: 0, bloques: 0, dernier: null };
+        var dernier = s.dernier
+          ? 'Dernier : ' + escHtml(fmtSentMailDate(s.dernier.at)) + (s.dernier.resendId ? ' · <button class="ma-lien" onclick="openSentMail(\'' + escHtml(s.dernier.resendId) + '\')">voir le mail</button>' : '')
+          : 'Aucun envoi sur 60 jours';
+        return '<div class="ma-carte' + (actif ? '' : ' off') + '">'
+          + '<div class="ma-carte-tete">'
+          +   '<div style="min-width:0"><div class="ma-titre">' + escHtml(t.titre) + '</div>'
+          +   '<span class="ma-dest ' + (t.dest === 'client' ? 'cl' : 'at') + '">' + (t.dest === 'client' ? 'Au client' : 'À vous (atelier)') + '</span>'
+          +   (t.essentiel ? '<span class="ma-dest ess" title="Le désactiver bloque une étape du parcours client">Essentiel</span>' : '') + '</div>'
+          +   '<label class="ma-switch" title="' + (actif ? 'Actif — cliquer pour désactiver' : 'Désactivé — cliquer pour réactiver') + '">'
+          +     '<input type="checkbox"' + (actif ? ' checked' : '') + ' onchange="basculerMailAuto(\'' + escHtml(t.id) + '\', this)"/><span></span></label>'
+          + '</div>'
+          + '<div class="ma-quand">' + escHtml(t.quand) + '</div>'
+          + '<div class="ma-chiffres"><span><b>' + s.n7 + '</b> sur 7 j</span><span><b>' + s.n30 + '</b> sur 30 j</span>'
+          +   (s.echecs ? '<span class="ko"><b>' + s.echecs + '</b> échec' + (s.echecs > 1 ? 's' : '') + '</span>' : '')
+          +   (s.bloques ? '<span class="off"><b>' + s.bloques + '</b> bloqué' + (s.bloques > 1 ? 's' : '') + '</span>' : '')
+          + '</div>'
+          + '<div class="ma-dernier">' + dernier + ' <button class="ma-lien" onclick="voirJournalType(\'' + escHtml(t.id) + '\')">historique</button></div>'
+          + '</div>';
+      }).join('') + '</div></div>';
+  }).join('');
+  renderMaJournal();
+}
+
+function basculerMailAuto(id, el) {
+  var t = maType(id), actif = el.checked;
+  if (!actif && t.essentiel && !confirm('« ' + t.titre + ' » est essentiel :\n' + t.quand + '\n\nLe désactiver quand même ?')) { el.checked = true; return; }
+  el.disabled = true;
+  authedFetch('/.netlify/functions/emails-envoyes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'mailsAuto', type: id, actif: actif }),
+  }).then(function(res) {
+    return res.json().catch(function(){ return {}; }).then(function(j) {
+      if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+      _ma.off = j.off || {};
+      renderMailsAuto();
+      showNotifBanner(actif ? '✅' : '⏸', actif ? 'Mail réactivé' : 'Mail désactivé', t.titre);
+    });
+  }).catch(function(e) {
+    el.checked = !actif; el.disabled = false;
+    alert('Modification impossible : ' + (e.message || 'erreur'));
+  });
+}
+
+function setMaFiltre(btn) {
+  _maFiltre = btn.dataset.maStatut || '';
+  document.querySelectorAll('[data-ma-statut]').forEach(function(b){ b.classList.toggle('active', b === btn); });
+  renderMaJournal();
+}
+
+function voirJournalType(id) {
+  $('ma-type-filtre').value = id;
+  renderMaJournal();
+  $('ma-journal').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderMaJournal() {
+  if (!_ma) return;
+  var type = $('ma-type-filtre').value;
+  var q = normCodageStr($('ma-search').value);
+  var base = _ma.journal.filter(function(e) {
+    return (!type || e.type === type)
+      && (!q || normCodageStr([e.subject, (e.to || []).join(' '), e.ref, maType(e.type).titre].join(' ')).indexOf(q) >= 0);
+  });
+  ['', 'envoye', 'echec', 'desactive'].forEach(function(s) {
+    var n = s ? base.filter(function(e){ return e.statut === s; }).length : base.length;
+    if ($('ma-c-' + s)) $('ma-c-' + s).textContent = n;
+  });
+  var list = base.filter(function(e){ return !_maFiltre || e.statut === _maFiltre; }).slice(0, 300);
+  if (!list.length) {
+    $('ma-journal').innerHTML = '<div style="font-size:12.5px;color:var(--text-muted);padding:10px 0">'
+      + (_ma.journal.length ? 'Aucun envoi ne correspond.' : 'Aucun mail automatique sur les 60 derniers jours (le journal démarre avec cette mise à jour).') + '</div>';
+    return;
+  }
+  $('ma-journal').innerHTML = list.map(function(e) {
+    var st = MA_STATUT[e.statut] || [e.statut || '—', ''];
+    var t = maType(e.type);
+    var clic = e.resendId ? ' onclick="openSentMail(\'' + escHtml(e.resendId) + '\')" style="cursor:pointer"' : '';
+    return '<div class="ma-ligne' + (_maNouveaux[e.id] ? ' neuf' : '') + '"' + clic + '>'
+      + '<div class="ma-l-date">' + escHtml(fmtSentMailDate(e.at)) + '</div>'
+      + '<div class="ma-l-corps">'
+      +   '<div class="ma-l-type">' + escHtml(t.titre) + (e.ref ? ' · <span>' + escHtml(e.ref) + '</span>' : '') + '</div>'
+      +   '<div class="ma-l-sujet">' + escHtml(e.subject || '(sans objet)') + '</div>'
+      +   '<div class="ma-l-to">À ' + escHtml((e.to || []).join(', ')) + (e.erreur ? ' · <span class="ko">' + escHtml(e.erreur) + '</span>' : '') + '</div>'
+      + '</div>'
+      + '<span class="ma-badge ' + st[1] + '">' + escHtml(st[0]) + '</span>'
+      + '</div>';
+  }).join('');
 }
 
 function renderMailClientResults() {
