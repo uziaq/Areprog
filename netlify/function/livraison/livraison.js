@@ -5,6 +5,12 @@
 //     { action: 'pdf', ref, sens }                       → retélécharge l'étiquette déjà créée
 //   sens : 'retour' (défaut, atelier → client) ou 'aller' (étiquette prépayée du client
 //   vers l'atelier, d'ordinaire créée toute seule au paiement de l'acompte, cf. paiement.js).
+//   Commandes de la boutique (e-mails et retours, cf. _lib/mails-boutique.js) :
+//     { action: 'notifier', ref, force?, etape? }        → e-mail au client de l'étape en cours
+//     { action: 'etiquetteRetour', ref, code, contrat, poids, note } → accepte la demande de retour
+//                     (`reparation.sav`) : étiquette prépayée client → atelier (sens 'sav', n° « …-R »),
+//                     envoyée au client en PDF ; `pdf` avec sens 'sav' la retélécharge
+//     { action: 'sav', ref, statut, note, resolution? }  → acceptee (sans étiquette) | refusee | recu | close
 //   POST /livraison/webhook   événements Sendcloud (parcel_status_changed), signés en
 //                             HMAC-SHA256 du corps brut (en-tête Sendcloud-Signature).
 //
@@ -41,6 +47,7 @@ function cheminDemande(event) {
 }
 
 const SC = require('../_lib/sendcloud');
+const MB = require('../_lib/mails-boutique');
 const { buildFiche } = require('../reparation/fiche');
 const REP = require('../../../reparation-data.js');
 
@@ -70,6 +77,7 @@ function lireRef(ref) {
 }
 
 async function actionEtiquette(body, auteur) {
+  if (body.sens === 'sav') return actionEtiquetteRetour(body, auteur);
   const id = lireRef(body.ref);
   if (!id) return { status: 400, body: { error: 'Dossier requis' } };
   const res = await SC.creerEtiquette(admin.firestore(), id, {
@@ -132,12 +140,72 @@ async function actionPdf(body) {
   if (!id) return { status: 400, body: { error: 'Dossier requis' } };
   const snap = await admin.firestore().collection('leads').doc(id).get();
   const r = snap.exists ? (snap.data().reparation || {}) : {};
-  const c = r[SC.champs(body.sens).colis];
+  const c = SC.lire(r, SC.champs(body.sens).colis);
   if (!c || !c.parcelId) return { status: 404, body: { error: 'Pas d\'étiquette Sendcloud sur ce dossier' } };
   const pdf = await SC.telechargerEtiquette(c.parcelId);
   if (!pdf) return { status: 502, body: { error: 'Étiquette indisponible chez Sendcloud' } };
   return { status: 200, body: { pdf } };
 }
+
+// ── E-mail de l'étape au client (commande de la boutique) ──
+async function actionNotifier(body) {
+  const id = lireRef(body.ref);
+  if (!id) return { status: 400, body: { error: 'Dossier requis' } };
+  const etape = body.etape ? String(body.etape).slice(0, 30) : undefined;
+  const r = await MB.notifierEtape(admin.firestore(), id, { force: body.force === true, etape });
+  return { status: 200, body: r };
+}
+
+// ── Retours / garantie des commandes de la boutique (reparation.sav) ──
+async function chargerSav(body) {
+  const id = lireRef(body.ref);
+  if (!id) return { err: { status: 400, body: { error: 'Dossier requis' } } };
+  const ref = admin.firestore().collection('leads').doc(id);
+  const snap = await ref.get();
+  if (!snap.exists || snap.data().source !== 'boutique') return { err: { status: 404, body: { error: 'Commande introuvable' } } };
+  const lead = snap.data();
+  const sav = lead.reparation && lead.reparation.sav;
+  if (!sav) return { err: { status: 400, body: { error: 'Aucune demande de retour sur cette commande' } } };
+  return { id, ref, lead, sav };
+}
+
+function histo(statut, auteur, note) {
+  return admin.firestore.FieldValue.arrayUnion({ statut, at: new Date().toISOString(), par: auteur || '', note: note || '' });
+}
+
+// Accepte le retour : étiquette prépayée du client vers l'atelier, envoyée au client par e-mail.
+async function actionEtiquetteRetour(body, auteur) {
+  const c = await chargerSav(body);
+  if (c.err) return c.err;
+  if (['refusee', 'close'].indexOf(c.sav.statut) >= 0) return { status: 409, body: { error: 'Ce retour est ' + (c.sav.statut === 'close' ? 'clos' : 'refusé') } };
+  const res = await SC.creerEtiquette(admin.firestore(), c.id, { sens: 'sav', code: body.code, contrat: body.contrat, poids: body.poids, auteur });
+  if (res.status !== 200) return res;
+  const note = String(body.note || '').trim().slice(0, 600);
+  await c.ref.update({ 'reparation.sav.statut': 'acceptee', 'reparation.sav.note': note, 'reparation.sav.historique': histo('acceptee', auteur, note) });
+  const e = res.body;
+  let mail = false;
+  try {
+    mail = await MB.mailSav({ ...c.lead, reparation: { ...c.lead.reparation, sav: { ...c.sav, statut: 'acceptee', colis: e.colis, suivi: e.suivi } } }, 'acceptee', { pdf: e.pdf, suivi: e.suivi, note });
+  } catch (err) { console.warn('livraison : mail retour —', err.message); }
+  return { status: 200, body: { ...e, mail: mail && !!e.pdf } };
+}
+
+// Statut du retour sans étiquette : accepté (dépôt à l'atelier), refusé, reçu, clos — e-mail au client.
+async function actionSav(body, auteur) {
+  const c = await chargerSav(body);
+  if (c.err) return c.err;
+  const statut = String(body.statut || '');
+  if (['acceptee', 'refusee', 'recu', 'close'].indexOf(statut) < 0) return { status: 400, body: { error: 'Statut de retour inconnu' } };
+  const note = String(body.note || '').trim().slice(0, 600);
+  const maj = { 'reparation.sav.statut': statut, 'reparation.sav.note': note, 'reparation.sav.historique': histo(statut, auteur, note) };
+  if (statut === 'close' && body.resolution) maj['reparation.sav.resolution'] = String(body.resolution).slice(0, 40);
+  await c.ref.update(maj);
+  let mail = false;
+  try { mail = await MB.mailSav({ ...c.lead, reparation: { ...c.lead.reparation, sav: { ...c.sav, statut } } }, statut, { note }); }
+  catch (err) { console.warn('livraison : mail retour —', err.message); }
+  return { status: 200, body: { ok: true, statut, mail } };
+}
+
 
 // Colis du client livré à l'atelier (étiquette « aller ») : le dossier passe tout seul
 // de « Demande enregistrée » à « Pièce reçue », comme le bouton « → Colis reçu » de la gestion.
@@ -170,17 +238,18 @@ async function webhook(event) {
   const db = admin.firestore();
   // Étiquette d'envoi du client (« aller », n° de commande …-ALLER) ou de retour.
   const numero = String(p.order_number || '');
-  let sens = /-ALLER$/.test(numero) ? 'aller' : 'retour';
+  // Retour client d'une commande de la boutique : « …-R ».
+  let sens = /-ALLER$/.test(numero) ? 'aller' : /-R$/.test(numero) ? 'sav' : 'retour';
   let snap = null;
   if (p.id) {
     snap = (await db.collection('leads').where('reparation.' + SC.champs(sens).colis + '.parcelId', '==', p.id).limit(1).get()).docs[0];
-    if (!snap) {
-      const autre = sens === 'aller' ? 'retour' : 'aller';
+    for (const autre of ['retour', 'aller', 'sav']) {
+      if (snap || autre === sens) continue;
       snap = (await db.collection('leads').where('reparation.' + SC.champs(autre).colis + '.parcelId', '==', p.id).limit(1).get()).docs[0];
       if (snap) sens = autre;
     }
   }
-  if (!snap && numero) snap = (await db.collection('leads').where('dossier', '==', numero.replace(/-ALLER$/, '')).limit(1).get()).docs[0];
+  if (!snap && numero) snap = (await db.collection('leads').where('dossier', '==', numero.replace(/-(ALLER|R)$/, '')).limit(1).get()).docs[0];
   if (!snap) return json(200, { recu: true, dossier: null });
   const f = SC.champs(sens);
   const quand = ev.timestamp ? new Date(ev.timestamp > 1e12 ? ev.timestamp : ev.timestamp * 1000).toISOString() : new Date().toISOString();
@@ -225,6 +294,9 @@ exports.handler = async (event) => {
     if (body.action === 'options') out = await actionOptions(body);
     else if (body.action === 'etiquette') out = await actionEtiquette(body, user.email || user.uid);
     else if (body.action === 'pdf') out = await actionPdf(body);
+    else if (body.action === 'notifier') out = await actionNotifier(body);
+    else if (body.action === 'etiquetteRetour') out = await actionEtiquetteRetour(body, user.email || user.uid);
+    else if (body.action === 'sav') out = await actionSav(body, user.email || user.uid);
     else out = { status: 400, body: { error: 'Action inconnue' } };
     return { statusCode: out.status, headers: cors, body: JSON.stringify(out.body) };
   } catch (e) {

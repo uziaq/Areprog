@@ -390,3 +390,17 @@ textarea.rc-input { resize: vertical; min-height: 5.5rem; }
   .rep-real { padding: 1rem; }
   .rep-real-info div { grid-template-columns: 1fr; gap: .2rem; }
 }
+
+/* Espace client : retour / garantie d'une commande de la boutique */
+.rc-sav { margin-top: .9rem; padding: .75rem .9rem; border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: var(--radius-lg); background: #eef4fb; font-size: .88rem; display: grid; gap: .3rem; }
+.rc-sav > span { color: var(--text-muted, #5a606b); }
+.rc-sav p { margin: 0; }
+.rc-sav .btn { justify-self: start; margin-top: .3rem; padding: .55rem 1rem; font-size: .9rem; }
+.rc-sav--refusee { border-left-color: #b3261e; background: #fbeeed; }
+.rc-sav--close, .rc-sav--recu { border-left-color: var(--green); background: #edf7f2; }
+.rc-retour { margin-top: .8rem; font-size: .88rem; }
+.rc-retour summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+.rc-retour-form { display: grid; gap: .6rem; margin-top: .7rem; }
+.rc-retour-form textarea { resize: vertical; min-height: 4.5rem; font: inherit; }
+.rc-retour-form .btn { justify-self: start; }
+.rc-retour-form .rc-note { margin: 0; font-size: .8rem; color: var(--text-muted, #5a606b); }

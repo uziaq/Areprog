@@ -40,6 +40,7 @@ const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const { buildDocPdf } = require('./pdf');
 const PAY = require('../_lib/paiement');
+const MB = require('../_lib/mails-boutique');
 
 const BASE = 'https://areprog.fr';
 const RESOURCE = BASE + '/mcp';
@@ -1513,7 +1514,7 @@ const TOOLS = [
   // ── Demandes du site ──────────────────────────────────────
   {
     name: 'modifier_statut_demande',
-    description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation") ou une commande de la boutique (source "boutique"), "etapeReparation" fait avancer l\'avancement vu par le client dans son espace client (/reparation/compte) (et "suiviColis" note le n° de suivi du retour).',
+    description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation") ou une commande de la boutique (source "boutique"), "etapeReparation" fait avancer l\'avancement vu par le client dans son espace client (/reparation/compte) (et "suiviColis" note le n° de suivi du retour). Pour une commande de la boutique, le client reçoit automatiquement l\'e-mail de l\'étape (original reçu, clone prêt à payer, expédiée avec suivi) : poser suiviColis avant ou en même temps que "expediee".',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, statut: { type: 'string', enum: ['traite', 'nouveau'] },
       etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'prete', 'expediee', 'annulee', 'payee', 'preparation', 'clonage'], description: 'Réparation : enregistree → recue → diagnostic → [attente_accord] → reparation → prete → expediee. Commande boutique (source "boutique", dossier BTQ-…) : vierge payee → preparation → expediee ; clonage payee → recue → clonage → prete → expediee.' },
@@ -1535,7 +1536,12 @@ const TOOLS = [
       }
       if (!Object.keys(maj).length) throw new Error('rien à modifier : statut ou etapeReparation attendu');
       await ref.update(maj);
-      return { ok: true, id: a.id, statut: a.statut, etapeReparation: a.etapeReparation };
+      // Commande de la boutique : e-mail automatique de l'étape au client (une seule fois par étape).
+      let emailClient;
+      if (a.etapeReparation && snap.data().source === 'boutique') {
+        try { emailClient = await MB.notifierEtape(db(), a.id); } catch (e) { emailClient = { envoye: false, raison: e.message }; }
+      }
+      return { ok: true, id: a.id, statut: a.statut, etapeReparation: a.etapeReparation, emailClient };
     },
   },
   {
