@@ -30,13 +30,13 @@ const { checkRateLimit } = require('../_lib/rate-limit');
 const P = require('../_lib/paiement');
 const BQ = require('../_lib/boutique');
 const SC = require('../_lib/sendcloud');
+const MA = require('../_lib/mails-auto');
 const { buildFiche } = require('../reparation/fiche');
 const REP = require('../../../reparation-data.js');
 
 const SITE = P.SITE;
 const MODE = 'Carte bancaire (en ligne)';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
-const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 
 function initFirebase() {
   if (admin.apps.length) return;
@@ -118,7 +118,7 @@ async function payer(event) {
     && crypto.timingSafeEqual(Buffer.from(d.payToken), Buffer.from(jeton));
   if (!ok) return page('invalide');
   if (d.statut === 'annulé') return page('annulee');
-  if (d.type === 'devis') return payerAcompte(d, jeton);
+  if (d.type === 'devis') return payerAcompte(db, d, jeton, q);
   const reste = P.resteDu(d);
   if (d.type !== 'facture' || reste <= 0) return page('deja', '&f=' + encodeURIComponent(d.num || ''));
   if (reste < 0.5) return page('erreur', '&code=montant-trop-faible'); // minimum Stripe
@@ -142,14 +142,52 @@ async function payer(event) {
 }
 
 // Acompte demandé sur un devis (dossier de réparation).
-async function payerAcompte(d, jeton) {
+// Modes d'envoi proposés au client (cochés dans la gestion) : `reparation.acompte.options`,
+// à défaut l'option unique `reparation.acompte.etiquette` des premières demandes.
+function optionsEnvoi(lead) {
+  const ac = (lead && lead.reparation && lead.reparation.acompte) || {};
+  const liste = Array.isArray(ac.options) && ac.options.length ? ac.options : ac.etiquette && ac.etiquette.code ? [ac.etiquette] : [];
+  return liste.filter((o) => o && o.code);
+}
+
+const jsonRep = (status, body) => ({ statusCode: status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
+
+// Acompte : si plusieurs modes d'envoi sont proposés, le client choisit le sien
+// (page /paiement?statut=choix, qui lit ?info=1) avant d'être envoyé chez Stripe ;
+// le code choisi voyage dans les métadonnées Stripe (`envoi`) jusqu'au webhook.
+async function payerAcompte(db, d, jeton, q) {
   const a = d.acompteDemande;
   const retour = `&f=${encodeURIComponent(d.num || '')}&a=1`;
-  if (!a || !(Number(a.montant) > 0)) return page('invalide');
-  if (d.acompte && d.acompte.recu) return page('deja', retour);
+  if (!a || !(Number(a.montant) > 0)) return q.info ? jsonRep(404, { error: 'invalide' }) : page('invalide');
+  if (d.acompte && d.acompte.recu) return q.info ? jsonRep(409, { error: 'deja', num: d.num || '' }) : page('deja', retour);
+  // Dossier clos faute d'acompte (relance automatique, 7 jours) : le lien ne vaut plus.
+  if (a.leadId) {
+    const ls = await db.collection('leads').doc(String(a.leadId)).get();
+    const r = ls.exists ? (ls.data().reparation || {}) : {};
+    if ((r.acompte && r.acompte.statut === 'abandonne') || r.etape === 'annulee') return q.info ? jsonRep(410, { error: 'annulee' }) : page('annulee', retour);
+  }
   const montant = P.round2(a.montant);
   if (montant < 0.5) return page('erreur', '&code=montant-trop-faible');
-  const meta = { docId: String(d.id), num: d.num || '', acompte: '1', lead: String(a.leadId || '') };
+  const leadSnap = a.leadId ? await db.collection('leads').doc(String(a.leadId)).get() : null;
+  const lead = leadSnap && leadSnap.exists ? leadSnap.data() : null;
+  const options = lead && (lead.reparation || {}).envoi === 'postal' ? optionsEnvoi(lead) : [];
+  if (q.info) {
+    return jsonRep(200, {
+      num: d.num || '', dossier: a.dossier || '', montant, ttc: P.round2(d.ttc),
+      boitier: (lead && lead.reparation && lead.reparation.boitierNom) || '',
+      options: options.map((o) => ({ code: o.code, nom: o.nom || o.code, transporteur: o.transporteur || '' })),
+    });
+  }
+  let envoi = '';
+  if (options.length === 1) envoi = options[0].code;
+  else if (options.length > 1) {
+    const voulu = String(q.o || '').slice(0, 200);
+    if (!options.some((o) => o.code === voulu)) {
+      return redirection(`${SITE}/paiement?statut=choix&d=${encodeURIComponent(d.id)}&t=${encodeURIComponent(jeton)}`);
+    }
+    envoi = voulu;
+  }
+  const meta = { docId: String(d.id), num: d.num || '', acompte: '1', lead: String(a.leadId || ''), envoi };
   const session = await stripe('checkout/sessions', {
     mode: 'payment',
     locale: 'fr',
@@ -213,18 +251,11 @@ async function enregistrer(s) {
 }
 
 async function notifier({ d, p, reste }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return;
   const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;line-height:1.55">'
     + `<p>Paiement en ligne reçu : <strong>${escape(eur(p.montant))}</strong> sur la facture <strong>${escape(d.num || d.id)}</strong> (${escape(d.cn || '')}).</p>`
     + `<p>${reste > 0 ? 'Reste dû : ' + escape(eur(reste)) + '.' : 'La facture est entièrement réglée et passée en « payé ».'}<br>Référence Stripe : ${escape(p.ref)}</p>`
     + '<p>Le règlement est déjà enregistré dans la gestion (Liste › Encaissements).</p></div>';
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [NOTIF_TO_EMAIL], subject: `💳 Paiement en ligne ${eur(p.montant)} — ${d.num || ''} — ${d.cn || ''}`, html }),
-  });
-  if (!r.ok) throw new Error('Resend ' + r.status);
+  await MA.envoyer('paiement-atelier', { to: NOTIF_TO_EMAIL, subject: `💳 Paiement en ligne ${eur(p.montant)} — ${d.num || ''} — ${d.cn || ''}`, html, ref: d.num || d.id });
 }
 
 // ── Commande de la boutique payée ───────────────────────────────────────
@@ -306,10 +337,18 @@ async function enregistrerAcompte(s) {
     let lead = null;
     if (leadSnap && leadSnap.exists) {
       lead = leadSnap.data();
-      tx.update(leadRef, {
+      const majLead = {
         'reparation.acompte.statut': 'paye', 'reparation.acompte.payeLe': maintenant,
         'reparation.acompte.ref': ref, 'reparation.acompte.montant': montant,
-      });
+      };
+      // Mode d'envoi choisi par le client sur la page de paiement.
+      const choisi = optionsEnvoi(lead).find((o) => o.code === String(s.metadata.envoi || ''));
+      if (choisi) {
+        majLead['reparation.acompte.etiquette'] = choisi;
+        majLead['reparation.acompte.choixClient'] = true;
+        lead = { ...lead, reparation: { ...lead.reparation, acompte: { ...lead.reparation.acompte, etiquette: choisi } } };
+      }
+      tx.update(leadRef, majLead);
     }
     tx.set(archive, { ...base, enregistre: true, lead: leadId || '' });
     return { d: { ...d, ...upd }, leadId, lead };
@@ -378,26 +417,18 @@ async function mailsAcompte(lead, d, montant, etiquette, erreurEtiquette) {
     + envoi
     + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma réparation</a></p>`
     + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
-  await mailPj(ct.email, `Acompte reçu — ${etiquette && etiquette.pdf ? 'votre étiquette d\'envoi, ' : ''}dossier ${lead.dossier}`, html, pj)
+  await mailPj('acompte-client', ct.email, `Acompte reçu — ${etiquette && etiquette.pdf ? 'votre étiquette d\'envoi, ' : ''}dossier ${lead.dossier}`, html, pj, lead.dossier)
     .catch((e) => console.warn('acompte : mail client —', e.message));
   const atelier = `<div style="${style}"><p>💶 Acompte payé en ligne : <strong>${escape(eur(montant))}</strong> — dossier <strong>${escape(lead.dossier)}</strong>, devis ${escape(d.num || '')} (${escape(lead.name || '')}).</p>`
     + (r.envoi !== 'postal' ? '<p>Dépôt à l\'atelier : appeler le client pour fixer le rendez-vous.</p>'
       : etiquette ? `<p>Étiquette d'envoi créée et envoyée au client${etiquette.transporteur ? ' (' + escape(etiquette.transporteur) + ')' : ''}${etiquette.suivi ? ', suivi ' + escape(etiquette.suivi) : ''}.</p>`
       : `<p><strong>⚠️ Étiquette d'envoi non créée</strong>${erreurEtiquette ? ' : ' + escape(erreurEtiquette) : ''}. Créez-la depuis la gestion (onglet Réparations, « 📦 Étiquette d'envoi client »).</p>`)
     + '<p>L\'acompte est enregistré sur le devis et sera déduit de la facture créée depuis ce devis.</p></div>';
-  await mail(NOTIF_TO_EMAIL, `💶 Acompte ${eur(montant)} — ${lead.dossier} — ${lead.name || ''}`, atelier, ct.email);
+  await mail('acompte-atelier', NOTIF_TO_EMAIL, `💶 Acompte ${eur(montant)} — ${lead.dossier} — ${lead.name || ''}`, atelier, ct.email, lead.dossier);
 }
 
-async function mailPj(to, subject, html, attachments) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !to) return false;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: NOTIF_TO_EMAIL, subject, html, attachments: attachments && attachments.length ? attachments : undefined }),
-  });
-  if (!r.ok) throw new Error('Resend ' + r.status);
-  return true;
+async function mailPj(type, to, subject, html, attachments, ref) {
+  return (await MA.envoyer(type, { to, subject, html, attachments, replyTo: NOTIF_TO_EMAIL, ref })).envoye;
 }
 
 function adresseEnvoi() {
@@ -405,16 +436,9 @@ function adresseEnvoi() {
   return brut ? brut.split(/\\n|\n|\|/).map((l) => l.trim()).filter(Boolean) : [];
 }
 
-async function mail(to, subject, html, replyTo) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !to) return false;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || RESEND_FROM, to: [to], reply_to: replyTo || NOTIF_TO_EMAIL, subject, html }),
-  });
-  if (!r.ok) throw new Error('Resend ' + r.status);
-  return true;
+// Mails automatiques (interrupteur + journal de la gestion, cf. _lib/mails-auto.js).
+async function mail(type, to, subject, html, replyTo, ref) {
+  return (await MA.envoyer(type, { to, subject, html, replyTo: replyTo || NOTIF_TO_EMAIL, ref })).envoye;
 }
 
 async function mailsCommande(lead, facture, montant) {
@@ -433,7 +457,7 @@ async function mailsCommande(lead, facture, montant) {
     + suite
     + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma commande</a></p>`
     + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
-  await mail(ct.email, `Commande ${lead.dossier} confirmée`, html).catch((e) => console.warn('boutique : mail client —', e.message));
+  await mail('commande-client', ct.email, `Commande ${lead.dossier} confirmée`, html, null, lead.dossier).catch((e) => console.warn('boutique : mail client —', e.message));
   const v = lead.vehicle || {};
   const atelier = `<div style="${style}"><p>🛒 Nouvelle commande payée : <strong>${escape(lead.dossier)}</strong></p>`
     + '<table style="font-size:14px;border-collapse:collapse">'
@@ -444,7 +468,7 @@ async function mailsCommande(lead, facture, montant) {
       ['VIN', r.vin], ['Réf. d\'origine', r.ref]]
       .filter((l) => l[1]).map(([k, x]) => `<tr><td style="padding:3px 14px 3px 0;color:#666">${escape(k)}</td><td><strong>${escape(x)}</strong></td></tr>`).join('')
     + '</table><p>À suivre dans la gestion, onglet Réparations.</p></div>';
-  await mail(NOTIF_TO_EMAIL, `🛒 Commande ${lead.dossier} — ${r.boitierNom} — ${eur(montant)}`, atelier, ct.email);
+  await mail('commande-atelier', NOTIF_TO_EMAIL, `🛒 Commande ${lead.dossier} — ${r.boitierNom} — ${eur(montant)}`, atelier, ct.email, lead.dossier);
 }
 
 async function webhook(event) {
