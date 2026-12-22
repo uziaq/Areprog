@@ -8959,7 +8959,8 @@ function ccLeadsPro(email) {
 
 function paintComptes(el, q) {
   var bar = '<div class="cc-bar"><span>' + (_comptes ? _comptes.length + ' compte' + (_comptes.length > 1 ? 's' : '') + ' ouverts sur l\'espace client' : '') + '</span>'
-    + '<button class="btn-s btn-sm" onclick="chargerComptes()"' + (_comptesCharge ? ' disabled' : '') + '>↻ Actualiser</button></div>';
+    + '<span class="cc-bar-act">' + (_comptes ? '<button class="btn-p btn-sm" onclick="ccNouveau()">＋ Créer un compte</button>' : '')
+    + '<button class="btn-s btn-sm" onclick="chargerComptes()"' + (_comptesCharge ? ' disabled' : '') + '>↻ Actualiser</button></span></div>';
   if (_comptesErreur) { el.innerHTML = bar + '<div class="rep-vide" style="color:var(--red)">Comptes clients : ' + escHtml(_comptesErreur) + '</div>'; return; }
   if (!_comptes) { el.innerHTML = '<div class="rep-vide">Chargement des comptes…</div>'; return; }
   var liste = _comptes.filter(function(c) {
@@ -8971,7 +8972,7 @@ function paintComptes(el, q) {
     return '<div class="rep-ligne cc-ligne' + (nouveau ? ' is-new' : '') + (c.bloque ? ' is-annulee' : '') + '" onclick="ouvrirCompte(\'' + escHtml(c.id) + '\')">'
       + '<div class="rep-top">'
         + '<div class="rep-id">' + (c.type === 'pro' ? '<span class="rep-tag pro">Pro</span>' : '<span class="rep-tag">Particulier</span>')
-          + (nouveau ? '<span class="rep-tag new">Nouveau</span>' : '') + (c.bloque ? '<span class="rep-tag wait">Suspendu</span>' : '')
+          + (nouveau ? '<span class="rep-tag new">Nouveau</span>' : '') + (c.bloque ? '<span class="rep-tag wait">Suspendu</span>' : ccTagInvite(c))
           + '<span class="rep-date">depuis le ' + escHtml(ccDate(c.creeLe)) + '</span></div>'
         + '<div class="rep-main"><div class="rep-boitier">' + escHtml(c.type === 'pro' && c.societe ? c.societe : ccNom(c)) + '</div>'
           + '<div class="rep-sub">' + escHtml([c.type === 'pro' && c.societe ? ccNom(c) : '', c.email, c.tel, [c.cp, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · ')) + '</div></div>'
@@ -8979,6 +8980,120 @@ function paintComptes(el, q) {
         + '<div class="rep-go"><button class="btn-s btn-sm">Ouvrir la fiche</button></div>'
       + '</div></div>';
   }).join('');
+}
+
+// ── Créer un compte pour un client du carnet ────────────────────────────
+// 1. choix du client dans le carnet, 2. coordonnées préremplies à compléter,
+// 3. le client reçoit une invitation et choisit lui-même son mot de passe.
+function ccTagInvite(c) {
+  if (!c.mdpAChoisir) return '';
+  return '<span class="rep-tag wait">' + (c.inviteLe ? 'Invité le ' + escHtml(ccDate(c.inviteLe)) : 'Invitation à envoyer') + '</span>';
+}
+function ccCompteDuClient(cl) {
+  var email = String(cl.email || '').trim().toLowerCase();
+  return (_comptes || []).filter(function(c){ return (c.carnetId && c.carnetId === String(cl.id)) || (email && c.email === email); })[0];
+}
+function ccClientDuCompte(c) {
+  var clients = loadClients();
+  return clients.filter(function(x){ return c.carnetId && String(x.id) === c.carnetId; })[0]
+    || clients.filter(function(x){ return x.email && String(x.email).trim().toLowerCase() === String(c.email).toLowerCase(); })[0];
+}
+
+function ccNouveau() {
+  _ccId = null; _ccData = null;
+  ccModal().classList.add('open');
+  $('cc-contenu').innerHTML = '<div class="cc-tete"><div class="rdv-box-title" id="cc-titre" style="margin:0">Créer un compte client</div>'
+    + '<p class="btq-note">Choisissez un client de votre carnet.</p></div>'
+    + '<div class="fr"><input id="cc-cherche" type="search" aria-label="Rechercher un client" placeholder="Nom, téléphone, e-mail, ville, immatriculation…" autocomplete="off" oninput="ccNouveauListe()"/></div>'
+    + '<div class="cc-liste cc-choix" id="cc-choix"></div>';
+  ccNouveauListe();
+  $('cc-cherche').focus();
+}
+
+function ccNouveauListe() {
+  var el = $('cc-choix'); if (!el) return;
+  var q = normCodageStr($('cc-cherche').value);
+  var clients = loadClients().filter(function(cl) {
+    var vehs = (cl.vehs || []).map(function(v){ return [v.vm, v.vmo, v.vim].join(' '); }).join(' ');
+    return !q || normCodageStr([cl.nom, cl.tel, cl.email, cl.ville, cl.siret, cl.vm, cl.vmo, cl.vim, vehs].join(' ')).indexOf(q) >= 0;
+  }).sort(function(a, b){ return String(a.nom || '').localeCompare(String(b.nom || ''), 'fr'); });
+  if (!clients.length) { el.innerHTML = '<div class="cc-vide">' + (q ? 'Aucun client ne correspond.' : 'Le carnet clients est vide.') + '</div>'; return; }
+  el.innerHTML = clients.map(function(cl) {
+    var compte = ccCompteDuClient(cl);
+    return '<button type="button" class="cc-client" onclick="' + (compte ? 'ouvrirCompte(\'' + escHtml(compte.id) + '\')' : 'ccNouveauForm(\'' + escHtml(String(cl.id)) + '\')') + '">'
+      + '<span><b>' + escHtml(cl.nom || '—') + '</b>' + (cl.type === 'pro' ? ' <span class="rep-tag pro">Pro</span>' : '')
+      + '<small>' + escHtml([cl.email || 'pas d\'e-mail', cl.tel, cl.ville].filter(Boolean).join(' · ')) + '</small></span>'
+      + (compte ? '<span class="rep-tag ok">A déjà un compte</span>' : '<span class="cc-fleche" aria-hidden="true">→</span>') + '</button>';
+  }).join('');
+}
+
+// Carnet (nom, adresse et ville en texte libre) → champs séparés du compte.
+function ccDepuisCarnet(cl) {
+  var o = { type: cl.type === 'pro' ? 'pro' : 'part', email: String(cl.email || '').trim(), tel: cl.tel || '', pays: 'France', prenom: '', nom: '',
+    adresse: String(cl.adr || '').trim(), cp: '', ville: String(cl.ville || '').trim(), societe: '', siret: cl.siret || '', tva: cl.tvaIntra || '' };
+  var m = /^(\d{5})\s*(.*)$/.exec(o.ville) || /^(.*?)[\s,(]*(\d{5})\)?$/.exec(o.ville);
+  if (m) { var cpDevant = /^\d{5}$/.test(m[1]); o.cp = cpDevant ? m[1] : m[2]; o.ville = (cpDevant ? m[2] : m[1]).trim(); }
+  var a = /^(.*?)[\s,\-–]+(\d{5})\s+([^\d,]+?)(?:[\s,]+France)?$/i.exec(o.adresse.replace(/\s*\n\s*/g, ', '));
+  if (a && (!o.cp || o.cp === a[2])) { o.adresse = a[1].trim(); o.cp = a[2]; o.ville = o.ville || a[3].trim(); }
+  if (o.type === 'pro') { o.societe = cl.nom || ''; return o; }
+  // « Prénom NOM » ou « NOM Prénom » : les mots en capitales sont le nom de famille.
+  var mots = String(cl.nom || '').trim().replace(/^(M\.|Mr|Mme|Mlle|Monsieur|Madame)\s+/i, '').split(/\s+/).filter(Boolean);
+  var cap = function(w){ return w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase(); };
+  var hauts = mots.filter(cap), bas = mots.filter(function(w){ return !cap(w); });
+  if (hauts.length && bas.length) { o.prenom = bas.join(' '); o.nom = hauts.join(' '); }
+  else if (mots.length > 1) { o.prenom = mots[0]; o.nom = mots.slice(1).join(' '); }
+  else o.nom = mots[0] || '';
+  return o;
+}
+
+function ccNouveauForm(carnetId) {
+  var cl = loadClients().filter(function(x){ return String(x.id) === carnetId; })[0]; if (!cl) return;
+  var c = ccDepuisCarnet(cl), pro = c.type === 'pro';
+  $('cc-contenu').innerHTML = '<div class="cc-tete"><div class="rdv-box-title" id="cc-titre" style="margin:0">Compte de ' + escHtml(cl.nom || 'ce client') + '</div>'
+      + '<p class="btq-note">Vérifiez les coordonnées reprises du carnet. L\'adresse sert au retour des boîtiers.</p></div>'
+    + '<div class="cc-grille">'
+      + '<div class="fr"><label for="cc-type">Type de compte</label><select id="cc-type" onchange="ccTypeChange()"><option value="part"' + (pro ? '' : ' selected') + '>Particulier</option><option value="pro"' + (pro ? ' selected' : '') + '>Professionnel (tarif pro)</option></select></div>'
+      + ccChamp('email', 'E-mail (identifiant de connexion) *', c.email, ' type="email" autocomplete="off"')
+      + ccChamp('prenom', 'Prénom *', c.prenom) + ccChamp('nom', 'Nom *', c.nom)
+      + ccChamp('tel', 'Téléphone *', c.tel, ' type="tel"') + ccChamp('adresse', 'Adresse *', c.adresse)
+      + ccChamp('cp', 'Code postal *', c.cp) + ccChamp('ville', 'Ville *', c.ville) + ccChamp('pays', 'Pays', c.pays)
+      + '<div class="cc-pro"' + (pro ? '' : ' hidden') + '>' + ccChamp('societe', 'Raison sociale *', c.societe || (pro ? '' : cl.nom)) + ccChamp('siret', 'SIRET *', c.siret, ' inputmode="numeric"') + ccChamp('tva', 'N° TVA', c.tva) + '</div>'
+    + '</div>'
+    + '<div class="cc-cond"><label><input type="checkbox" id="cc-inviter" checked/> <span>Envoyer l\'invitation par e-mail maintenant</span></label></div>'
+    + '<p class="btq-note">Le client choisit lui-même son mot de passe avec le lien reçu, valable 7 jours.</p>'
+    + '<div class="sc-err" id="cc-err" role="alert"></div>'
+    + '<div class="sc-actions"><button type="button" class="btn-s" onclick="ccNouveau()">← Autre client</button>'
+      + '<button type="button" class="btn-p" id="cc-save" onclick="ccCreer(\'' + escHtml(carnetId) + '\')">Créer le compte</button></div>';
+  var vide = ['email', 'prenom', 'nom', 'tel', 'adresse', 'cp', 'ville'].concat(pro ? ['societe', 'siret'] : []).filter(function(k){ return !$('cc-' + k).value.trim(); })[0];
+  if (vide) $('cc-' + vide).focus();
+}
+
+async function ccCreer(carnetId) {
+  var corps = { action: 'creer', carnetId: carnetId, type: $('cc-type').value, inviter: $('cc-inviter').checked };
+  ['email', 'prenom', 'nom', 'tel', 'adresse', 'cp', 'ville', 'pays', 'societe', 'siret', 'tva'].forEach(function(k){ corps[k] = $('cc-' + k).value; });
+  $('cc-err').textContent = '';
+  $('cc-save').disabled = true;
+  try {
+    var j = await comptesApi(corps);
+    if (_comptes) _comptes.unshift(Object.assign({ dossiers: 0, enCours: 0, dernier: null }, j.compte));
+    ccCompleterEmail(carnetId, j.compte.email);
+    if (j.compte.type === 'pro') renderDemandes(); else paintReparations();
+    await ouvrirCompte(j.compte.id);
+    if (j.invite === false) alert('Le compte est créé, mais l\'invitation n\'est pas partie (voir l\'onglet Mails auto). Vous pouvez la renvoyer depuis la fiche.');
+  } catch (e) {
+    if ($('cc-err')) $('cc-err').textContent = e.message;
+    if ($('cc-save')) $('cc-save').disabled = false;
+  }
+}
+
+// Client du carnet sans e-mail : on y reporte celui du compte (les factures le retrouvent par e-mail).
+function ccCompleterEmail(carnetId, email) {
+  var clients = loadClients();
+  var cl = clients.filter(function(x){ return String(x.id) === carnetId; })[0];
+  if (!cl || String(cl.email || '').trim()) return;
+  cl.email = email;
+  localStorage.setItem('ar_clients', JSON.stringify(clients));
+  if (db && syncOk) db.collection('clients').doc(carnetId).update({ email: email }).catch(function(e){ console.warn('Firebase save client:', e); });
 }
 
 function ccModal() {
@@ -9035,7 +9150,7 @@ function paintCompte() {
   var factures = docs.filter(function(x){ return x.type === 'facture' && x.statut !== 'annulé'; });
   var totalFact = factures.reduce(function(s, x){ return s + (+x.ttc || 0); }, 0);
   var reste = factures.reduce(function(s, x){ return s + (docResteDu(x) || 0); }, 0);
-  var carnet = loadClients().filter(function(x){ return x.email && String(x.email).toLowerCase() === String(c.email).toLowerCase(); })[0];
+  var carnet = ccClientDuCompte(c);
 
   var lignesDossiers = dossiers.length ? dossiers.map(function(d) {
     var r = d.reparation || {}, ref = 'leads:' + d.id, btq = estBoutique(d);
@@ -9061,13 +9176,13 @@ function paintCompte() {
     + '<div class="cc-tete">'
       + '<div class="rdv-box-title" id="cc-titre" style="margin:0">👤 ' + escHtml(pro && c.societe ? c.societe : ccNom(c)) + '</div>'
       + '<div class="cc-tags">' + (pro ? '<span class="rep-tag pro">Pro</span>' : '<span class="rep-tag">Particulier</span>')
-        + (c.bloque ? '<span class="rep-tag wait">Suspendu</span>' : '<span class="rep-tag ok">Actif</span>')
+        + (c.bloque ? '<span class="rep-tag wait">Suspendu</span>' : ccTagInvite(c) || '<span class="rep-tag ok">Actif</span>')
         + '<span class="rep-date">Compte ouvert le ' + escHtml(c.creeLe ? new Date(c.creeLe).toLocaleDateString('fr-FR') : '—') + (c.majLe ? ' · modifié le ' + escHtml(new Date(c.majLe).toLocaleDateString('fr-FR')) : '') + '</span></div>'
       + '<div class="cc-contacts">'
         + (c.tel ? '<a href="tel:' + escHtml(c.tel) + '" class="btn-s btn-sm">📞 ' + escHtml(c.tel) + '</a>' : '')
         + '<a href="mailto:' + escHtml(c.email) + '" class="btn-s btn-sm">✉️ ' + escHtml(c.email) + '</a>'
         + (pro && c.siret ? '<a class="btn-s btn-sm" target="_blank" rel="noopener" href="https://annuaire-entreprises.data.gouv.fr/etablissement/' + encodeURIComponent(c.siret) + '">🏢 SIRET ' + escHtml(c.siret) + '</a>' : '')
-        + (carnet ? '<button class="btn-s btn-sm" onclick="fermerCompte();showClientHistory(\'' + escHtml(carnet.id) + '\')">📋 Fiche carnet clients</button>' : '')
+        + (carnet ? '<button class="btn-s btn-sm" onclick="fermerCompte();showClientHistory(' + escHtml(JSON.stringify(carnet.id)) + ')">📋 Fiche carnet clients</button>' : '')
       + '</div>'
     + '</div>'
     + '<div class="cc-kpis">'
@@ -9098,7 +9213,7 @@ function paintCompte() {
     + '</details>'
     + '<div class="rep-h">Gérer le compte</div>'
     + '<div class="rep-actions cc-actions">'
-      + (c.bloque ? '' : '<button class="btn-s btn-sm" onclick="ccReinit()">🔑 Envoyer un lien de nouveau mot de passe</button>')
+      + (c.bloque ? '' : '<button class="btn-s btn-sm" onclick="ccReinit()">' + (c.mdpAChoisir ? '📨 ' + (c.inviteLe ? 'Renvoyer' : 'Envoyer') + ' l\'invitation' : '🔑 Envoyer un lien de nouveau mot de passe') + '</button>')
       + '<button class="btn-s btn-sm" onclick="ccBloquer(' + (c.bloque ? 'false' : 'true') + ')">' + (c.bloque ? '✅ Réactiver le compte' : '⛔ Suspendre le compte') + '</button>'
       + '<button class="btn-s btn-sm cc-danger" onclick="ccSupprimer()">🗑 Supprimer le compte</button>'
     + '</div>'
@@ -9135,7 +9250,7 @@ async function ccEnregistrer() {
     paintCompte();
     var det = document.querySelector('#cc-modal .cc-edit'); if (det) det.open = true;
     $('cc-err').style.color = 'var(--green)';
-    $('cc-err').textContent = '✓ Coordonnées enregistrées' + (j.deplace ? ' — identifiant changé, ' + j.deplace.dossiers + ' dossier(s) rattaché(s)' : '') + '.';
+    $('cc-err').textContent = '✓ Coordonnées enregistrées' + (j.deplace ? ' — identifiant changé, ' + j.deplace.dossiers + ' dossier(s) rattaché(s)' + (j.compte.mdpAChoisir ? ' ; renvoyez-lui l\'invitation, l\'ancien lien ne marche plus' : '') : '') + '.';
   } catch (e) {
     $('cc-err').style.color = '';
     $('cc-err').textContent = e.message;
@@ -9161,8 +9276,13 @@ async function ccConditions() {
 
 async function ccReinit() {
   var c = _ccData && _ccData.compte; if (!c) return;
-  if (!confirm('Envoyer à ' + c.email + ' un lien pour choisir un nouveau mot de passe (valable 1 heure) ?')) return;
-  try { await comptesApi({ action: 'reinit', id: c.id }); alert('Lien envoyé à ' + c.email + '.'); }
+  if (!confirm(c.mdpAChoisir ? 'Envoyer à ' + c.email + ' l\'invitation à choisir son mot de passe (lien valable 7 jours) ?'
+    : 'Envoyer à ' + c.email + ' un lien pour choisir un nouveau mot de passe (valable 1 heure) ?')) return;
+  try {
+    var j = await comptesApi({ action: 'reinit', id: c.id });
+    if (j.inviteLe) { c.inviteLe = j.inviteLe; ccMajListe(c.id, { inviteLe: j.inviteLe }); if (_ccData && _ccData.compte === c) paintCompte(); }
+    alert('Lien envoyé à ' + c.email + '.');
+  }
   catch (e) { alert('Envoi impossible : ' + e.message); }
 }
 

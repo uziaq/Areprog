@@ -306,6 +306,22 @@ async function oubli(body) {
   return ok;
 }
 
+// Compte ouvert par l'atelier (fonction comptes-clients) : lien pour choisir son mot de
+// passe. Renvoie true si l'e-mail est bien parti.
+async function inviter(id, c) {
+  const lien = `${SITE}/reparation/compte?bienvenue=1&reinit=${encodeURIComponent(C.jetonReset(id, c.mdp, C.INVITATION_MS))}`;
+  try {
+    return !!(await envoyerMail({ type: 'compte-invitation', ref: c.email, to: c.email, subject: 'Votre espace client AREPROG : choisissez votre mot de passe',
+      html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
+        + `<p>Bonjour ${escape(c.prenom)},</p>`
+        + `<p>Nous avons ouvert votre espace client AREPROG${c.type === 'pro' ? ` pour <strong>${escape(c.societe)}</strong>, avec le tarif professionnel` : ''}. Vous pourrez y confier un boîtier en réparation et suivre son avancement étape par étape.</p>`
+        + '<p>Pour l\'activer, choisissez votre mot de passe (lien valable 7 jours, une seule fois) :</p>'
+        + `<p><a href="${lien}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Choisir mon mot de passe</a></p>`
+        + `<p style="color:#666;font-size:13px">Identifiant : ${escape(c.email)}. Lien expiré ? Cliquez « Mot de passe oublié » sur <a href="${SITE}/reparation/compte?vue=connexion">votre espace client</a>. Vous ne souhaitez pas de compte ? Répondez à cet e-mail, nous le supprimerons.</p>`
+        + '<p>À très vite,<br><strong>AREPROG</strong> — Réparation électronique automobile · Biarritz<br><a href="tel:+33667924630">06 67 92 46 30</a></p></div>' }));
+  } catch (e) { console.error('reparation : invitation échouée —', e.message); return false; }
+}
+
 async function reinit(body) {
   const p = C.lireJeton(body.jeton, 'reset');
   const mdp = typeof body.motDePasse === 'string' ? body.motDePasse : '';
@@ -316,7 +332,7 @@ async function reinit(body) {
   const snap = await ref.get();
   if (!snap.exists || C.empreinte(snap.data().mdp) !== p.v || snap.data().bloque) return perime; // déjà utilisé (ou compte suspendu)
   const hash = await C.hacher(mdp);
-  await ref.update({ mdp: hash, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  await ref.update({ mdp: hash, mdpAChoisir: false, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
   const c = { ...snap.data(), mdp: hash };
   return { status: 200, body: { ok: true, jeton: C.jetonSession(p.c, hash), compte: C.publicCompte(p.c, c) } };
 }
@@ -884,7 +900,7 @@ function savPublic(sav) {
 
 exports.ETAPES = ETAPES;
 // Réutilisés par la fonction `comptes-clients` (fiche compte de la gestion).
-exports._admin = { oubli, lireCoordonnees, erreurCoordonnees, emailValide };
+exports._admin = { oubli, inviter, lireCoordonnees, erreurCoordonnees, emailValide };
 
 function mailAvisAtelier(lead, avis) {
   return envoyerMail({

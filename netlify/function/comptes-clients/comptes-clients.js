@@ -7,6 +7,9 @@
 //   POST {action:'liste'}                     tous les comptes (sans le hash du mot de passe)
 //                                             + nombre de dossiers / en cours
 //   POST {action:'compte', id}                un compte + tous ses dossiers (leads)
+//   POST {action:'creer', carnetId, inviter, …coordonnées}
+//                                             ouvre un compte pour un client du carnet ; il choisit
+//                                             son mot de passe par le lien de l'invitation (7 jours)
 //   POST {action:'maj', id, …coordonnées}     modifie le compte (type, société/SIRET,
 //                                             e-mail : l'identifiant change, ses dossiers
 //                                             suivent, le client se reconnecte)
@@ -15,8 +18,10 @@
 //                                             conditions d'un compte pro : `conditionsPro =
 //                                             {sansAcompte, factureMensuelle, majLe, majPar}`
 //   POST {action:'reinit', id}                envoie au client un lien de nouveau mot de passe
+//                                             (l'invitation, s'il n'a pas encore choisi le sien)
 //   POST {action:'supprimer', id, email}      supprime le compte (ses dossiers restent)
 
+const crypto = require('crypto');
 const admin = require('firebase-admin');
 const C = require('../reparation/compte');
 const R = require('../reparation/reparation')._admin;
@@ -46,6 +51,7 @@ function serial(v) {
 function vueCompte(id, c) {
   return {
     ...C.publicCompte(id, c),
+    carnetId: c.carnetId || '', mdpAChoisir: !!c.mdpAChoisir, inviteLe: c.inviteLe || null,
     bloque: !!c.bloque, creeLe: iso(c.createdAt), majLe: iso(c.updatedAt),
     conditionsPro: c.conditionsPro ? { sansAcompte: !!c.conditionsPro.sansAcompte, factureMensuelle: !!c.conditionsPro.factureMensuelle, majLe: c.conditionsPro.majLe || null, majPar: c.conditionsPro.majPar || '' } : null,
   };
@@ -88,21 +94,69 @@ async function compte(body) {
   return { status: 200, body: { ok: true, compte: vueCompte(snap.id, snap.data()), dossiers } };
 }
 
-async function maj(body, par) {
-  const snap = await lireCompte(body.id);
-  if (!snap) return { status: 404, body: { error: 'Compte introuvable' } };
-  const ancien = snap.data();
+// Coordonnées communes à la création et à la modification.
+function lireChamps(body, emailDefaut) {
   const type = body.type === 'pro' ? 'pro' : 'part';
   const co = R.lireCoordonnees(body);
   const siret = type === 'pro' ? texte(body.siret, 20).replace(/\s/g, '') : '';
   if (type !== 'pro') { co.societe = ''; co.tva = ''; }
   const err = R.erreurCoordonnees(co, type);
-  if (err) return { status: 400, body: { error: err } };
-  if (type === 'pro' && !C.siretValide(siret)) return { status: 400, body: { error: 'SIRET invalide : vérifiez les 14 chiffres' } };
-  const email = texte(body.email, 120).toLowerCase() || ancien.email;
-  if (!R.emailValide(email)) return { status: 400, body: { error: 'Adresse e-mail invalide' } };
+  if (err) return { erreur: err };
+  if (type === 'pro' && !C.siretValide(siret)) return { erreur: 'SIRET invalide : vérifiez les 14 chiffres' };
+  const email = texte(body.email, 120).toLowerCase() || emailDefaut || '';
+  if (!R.emailValide(email)) return { erreur: 'Adresse e-mail invalide' };
+  return { champs: { ...co, type, siret, email } };
+}
 
-  const champs = { ...co, type, siret, email, updatedAt: admin.firestore.FieldValue.serverTimestamp(), modifiePar: par };
+async function envoyerInvitation(id, c) {
+  const envoye = await R.inviter(id, c);
+  if (envoye) await comptes().doc(id).update({ inviteLe: new Date().toISOString() });
+  return envoye;
+}
+
+async function creer(body, par) {
+  const { champs, erreur } = lireChamps(body);
+  if (erreur) return { status: 400, body: { error: erreur } };
+  const id = C.idCompte(champs.email);
+  const maintenant = admin.firestore.FieldValue.serverTimestamp();
+  const c = {
+    ...champs, carnetId: texte(String(body.carnetId == null ? '' : body.carnetId), 60),
+    // Mot de passe aléatoire, jamais communiqué : seul le lien d'invitation permet d'entrer.
+    mdp: await C.hacher(crypto.randomBytes(32).toString('hex')), mdpAChoisir: true, inviteLe: null,
+    creePar: par, createdAt: maintenant, updatedAt: maintenant,
+  };
+  try {
+    await comptes().doc(id).create(c);
+  } catch (e) {
+    if (e.code === 6 || /already exists/i.test(e.message)) return { status: 409, body: { error: 'Un espace client existe déjà avec cet e-mail.', existe: id } };
+    throw e;
+  }
+  if (c.type === 'pro') {
+    // Même fiche « compte-pro » qu'une inscription en ligne (la vue « Pros · 30 jours » la lit),
+    // déjà traitée puisque c'est l'atelier qui ouvre le compte.
+    try {
+      await db().collection('leads').add({
+        source: 'compte-pro', status: 'traite', compteId: id,
+        name: `${c.prenom} ${c.nom} (${c.societe})`, phone: c.tel, email: c.email, city: `${c.cp} ${c.ville}`,
+        message: 'Compte professionnel ouvert depuis la gestion.', vehicle: {},
+        prestations: ['Compte professionnel — réparation et boutique de calculateurs'],
+        pro: { societe: c.societe, siret: c.siret, tva: c.tva, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, adresse: c.adresse, cp: c.cp, ville: c.ville },
+        createdAt: maintenant,
+      });
+    } catch (e) { console.error('comptes-clients : fiche compte pro non créée —', e.message); }
+  }
+  const invite = body.inviter === false ? null : await envoyerInvitation(id, c);
+  return { status: 200, body: { ok: true, invite, compte: vueCompte(id, (await comptes().doc(id).get()).data()) } };
+}
+
+async function maj(body, par) {
+  const snap = await lireCompte(body.id);
+  if (!snap) return { status: 404, body: { error: 'Compte introuvable' } };
+  const ancien = snap.data();
+  const lu = lireChamps(body, ancien.email);
+  if (lu.erreur) return { status: 400, body: { error: lu.erreur } };
+  const { email } = lu.champs;
+  const champs = { ...lu.champs, updatedAt: admin.firestore.FieldValue.serverTimestamp(), modifiePar: par };
   if (email === ancien.email) {
     await snap.ref.update(champs);
     const apres = (await snap.ref.get()).data();
@@ -112,6 +166,7 @@ async function maj(body, par) {
   // Nouvel e-mail = nouvel identifiant (sha256 de l'e-mail) : on déplace le compte,
   // puis ses dossiers. Ses sessions tombent : il se reconnecte avec le nouvel e-mail.
   const nouvelId = C.idCompte(email);
+  if (ancien.mdpAChoisir) champs.inviteLe = null; // le lien déjà envoyé visait l'ancien identifiant
   const nouveau = comptes().doc(nouvelId);
   try {
     await db().runTransaction(async (t) => {
@@ -156,6 +211,10 @@ async function reinit(body) {
   const snap = await lireCompte(body.id);
   if (!snap) return { status: 404, body: { error: 'Compte introuvable' } };
   if (snap.data().bloque) return { status: 400, body: { error: 'Compte suspendu : réactivez-le d\'abord.' } };
+  if (snap.data().mdpAChoisir) {
+    if (!(await envoyerInvitation(snap.id, snap.data()))) return { status: 502, body: { error: 'e-mail non parti (voir l\'onglet Mails auto).' } };
+    return { status: 200, body: { ok: true, email: snap.data().email, inviteLe: new Date().toISOString() } };
+  }
   await R.oubli({ email: snap.data().email });
   return { status: 200, body: { ok: true, email: snap.data().email } };
 }
@@ -196,6 +255,7 @@ exports.handler = async (event) => {
     let res;
     if (body.action === 'liste') res = await liste();
     else if (body.action === 'compte') res = await compte(body);
+    else if (body.action === 'creer') res = await creer(body, par);
     else if (body.action === 'maj') res = await maj(body, par);
     else if (body.action === 'bloquer') res = await bloquer(body, par);
     else if (body.action === 'conditions') res = await conditions(body, par);
