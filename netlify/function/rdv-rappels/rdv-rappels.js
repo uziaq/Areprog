@@ -9,6 +9,7 @@
 const { schedule } = require('@netlify/functions');
 const admin = require('firebase-admin');
 const MA = require('../_lib/mails-auto');
+const { parisToISO } = require('../_lib/heure-paris');
 
 const RAPPEL_TO_EMAIL = 'arthur@areprog.fr';
 const STALE_RAPPEL_MS = 7 * 24 * 3600000;
@@ -39,14 +40,11 @@ async function sendResend(subject, html, ref) {
   await MA.envoyer('rdv-rappel', { to: RAPPEL_TO_EMAIL, subject, html, ref });
 }
 
+// Heure du rendez-vous, toujours recalculée depuis la date et l'heure de
+// l'atelier : le fireISO des anciennes demandes en ligne avait 1 à 2 h de retard.
 function computeFireBase(rdv) {
-  if (rdv.fireISO) {
-    const t = new Date(rdv.fireISO).getTime();
-    return isNaN(t) ? null : t;
-  }
-  if (!rdv.date || !rdv.heure) return null;
-  const t = new Date(rdv.date + 'T' + rdv.heure + ':00Z').getTime();
-  return isNaN(t) ? null : t;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rdv.date || '') || !/^\d{1,2}:\d{2}$/.test(rdv.heure || '')) return null;
+  return new Date(parisToISO(rdv.date, rdv.heure)).getTime();
 }
 
 function buildRappelEmail(rdv, minutes) {
@@ -123,7 +121,9 @@ const handler = async () => {
       }
     }
 
-    if (dirty) updates.push(ref.set(rdv));
+    // Seule la liste des rappels partis est écrite : un rendez-vous modifié ou
+    // supprimé entre-temps dans la gestion n'est ni écrasé ni recréé.
+    if (dirty) updates.push(ref.update({ rappelsSent: rdv.rappelsSent }).catch((e) => console.error('Rappel non noté, rdv', rdv.id, e.message)));
   }
 
   await Promise.all(updates);

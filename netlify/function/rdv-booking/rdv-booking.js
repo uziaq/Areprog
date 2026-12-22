@@ -17,6 +17,7 @@
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
 const MA = require('../_lib/mails-auto');
+const { parisToISO } = require('../_lib/heure-paris');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 
@@ -298,7 +299,7 @@ exports.handler = async (event) => {
       heure: rdv.heure,
       rappels: [1440, 60],
       rappelsSent: [],
-      fireISO: new Date(rdv.date + 'T' + rdv.heure).toISOString(),
+      fireISO: parisToISO(rdv.date, rdv.heure),
       clientId: null,
       clientNom: rdv.clientNom,
       clientTel: rdv.clientTel,
