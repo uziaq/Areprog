@@ -2470,6 +2470,15 @@ function ccDossiers(id) { return _demandes.filter(function(d) { return d.reparat
 function ccEtat(c) {
   return c.bloque ? '<span class="st st-off">Suspendu</span>' : c.mdpAChoisir ? '<span class="st st-att">' + (c.inviteLe ? 'Invité ' + escHtml(ilYA(c.inviteLe)) : 'Invitation à envoyer') + '</span>' : '<span class="st st-ok">Actif</span>';
 }
+// Dernière venue du client dans son espace. Un compte plus ancien que leur
+// enregistrement, pas revenu depuis, n'a que `connuLe` : le dernier jour où il était
+// forcément connecté (demande en ligne, inscription).
+function ccConnexion(c) {
+  var d = c.derniereConnexion, le = function(x) { return new Date(x).toLocaleDateString('fr-FR'); };
+  if (d) return { liste: ilYA(d), jour: le(d), detail: 'à ' + new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + (joursDepuis(d) < 31 ? ', ' + ilYA(d) : '') };
+  if (c.mdpAChoisir) return { liste: 'jamais', jour: 'Jamais', detail: '' };
+  return c.connuLe ? { liste: le(c.connuLe) + ' ou plus tard', jour: le(c.connuLe), detail: 'ou plus tard' } : { liste: 'inconnue', jour: 'Inconnue', detail: '' };
+}
 // Compte en ligne d'un client du carnet, et l'inverse
 function ccCompteDuClient(cl) {
   var email = normQs(cl.email).trim();
@@ -2489,11 +2498,11 @@ function chercherComptes(q) { _comptesQ = q; paintReparations(); }
 function paintComptes(el) {
   if (!_comptes) { el.innerHTML = _comptesErreur ? vide('alert', 'Comptes indisponibles', escHtml(_comptesErreur), '<button type="button" class="btn-s" onclick="chargerComptes()">Réessayer</button>') : '<p class="vide">Chargement…</p>'; return; }
   var ok = chercheur(_comptesQ), l = _comptes.filter(function(c) { return ok(c.email, c.prenom, c.nom, c.societe, c.siret, c.tel, c.ville, c.cp); });
-  el.innerHTML = l.length ? '<div class="ligs">' + l.map(function(c) {
+  el.innerHTML = l.length ? '<div class="ligs"><div class="lig lig-compte lig-tete" aria-hidden="true"><span>Client</span><span>État</span><span>Dernière connexion</span><span class="lig-fin">Dossiers</span></div>' + l.map(function(c) {
     var d = ccDossiers(c.id), cours = d.filter(function(x) { return !repFini(x); }).length;
     return '<div class="lig lig-compte" tabindex="0" onclick="ouvrirCompte(\'' + escHtml(c.id) + '\')"><div class="lig-qui"><div class="lig-t">' + escHtml(ccNom(c)) + (c.type === 'pro' ? ' <span class="tag tag-v">Pro</span>' : '') + '</div>'
       + '<div class="lig-s">' + escHtml([c.type === 'pro' && c.societe ? [c.prenom, c.nom].filter(Boolean).join(' ') : '', c.email, c.ville].filter(Boolean).join(' · ')) + '</div></div>'
-      + '<div class="lig-etat">' + ccEtat(c) + '</div><div class="lig-s lig-fin">' + (d.length ? pluriel(d.length, 'dossier') + (cours ? ', ' + cours + ' en cours' : '') : 'Aucun dossier') + '</div></div>';
+      + '<div class="lig-etat">' + ccEtat(c) + '</div><div class="lig-s lig-cx"><span>Dernière connexion : </span>' + escHtml(ccConnexion(c).liste) + '</div><div class="lig-s lig-fin">' + (d.length ? pluriel(d.length, 'dossier') + (cours ? ', ' + cours + ' en cours' : '') : 'Aucun dossier') + '</div></div>';
   }).join('') + '</div>' : _comptes.length ? vide('search', 'Aucun compte trouvé') : vide('users', 'Aucun compte client', 'Vos clients ouvrent leur compte sur le site, ou vous le faites pour eux.');
 }
 
@@ -2514,12 +2523,12 @@ function ouvrirComptePro(d) {
 }
 
 function peindreCompte(c) {
-  var id = escHtml(c.id), pro = c.type === 'pro', dossiers = ccDossiers(c.id), refs = dossiers.map(refDemande), cl = ccClientDuCompte(c), cond = c.conditionsPro || {};
+  var id = escHtml(c.id), pro = c.type === 'pro', dossiers = ccDossiers(c.id), refs = dossiers.map(refDemande), cl = ccClientDuCompte(c), cond = c.conditionsPro || {}, cx = ccConnexion(c);
   var docs = lecture('docs').filter(function(x) { return refs.indexOf(x.demandeRef) >= 0 || (x.demandeRefs || []).some(function(r) { return refs.indexOf(r) >= 0; }); }).sort(function(a, b) { return String(b.date).localeCompare(String(a.date)); });
   var fact = docs.filter(function(x) { return x.type === 'facture' && x.statut !== 'annulé'; }), somme = function(fn) { return fact.reduce(function(s, x) { return s + fn(x); }, 0); }, reste = somme(docResteDu);
   var section = function(titre, corps) { return '<section class="pan-s"><h3 class="pan-h">' + titre + '</h3>' + corps + '</section>'; };
   var html = boutonsContact(c.tel, c.email)
-    + '<div class="kpis kpis-s">' + kpi('Dossiers', dossiers.length, dossiers.filter(function(d) { return !repFini(d); }).length + ' en cours') + kpi('Facturé TTC', fmtRond(somme(function(x) { return x.ttc || 0; }))) + kpi('Reste dû', fmtRond(reste), '', reste > 0.005 ? 'is-warn' : '') + '</div>'
+    + '<div class="kpis kpis-s kpis-2">' + kpi('Dossiers', dossiers.length, dossiers.filter(function(d) { return !repFini(d); }).length + ' en cours') + kpi('Facturé TTC', fmtRond(somme(function(x) { return x.ttc || 0; }))) + kpi('Reste dû', fmtRond(reste), '', reste > 0.005 ? 'is-warn' : '') + kpi('Dernière connexion', cx.jour, cx.detail) + '</div>'
     + section('Dossiers', dossiers.length ? dossiers.map(function(d) {
       return '<button type="button" class="res" onclick="ouvrirDossier(\'' + escHtml(refDemande(d)) + '\')">' + icone(estBoutique(d) ? 'bag' : 'cpu') + '<span class="res-c"><span class="res-t">' + escHtml(d.reparation.boitierNom || 'Boîtier') + '</span><span class="res-s">' + escHtml([d.dossier, d.quand && d.quand.toLocaleDateString('fr-FR')].filter(Boolean).join(' · ')) + '</span></span><span class="res-s">' + escHtml(repLibelle(repEtape(d), d)) + '</span></button>';
     }).join('') : '<p class="vide">Aucun dossier.</p>')
@@ -3216,7 +3225,8 @@ function clientInfos(cl) {
       ['Téléphone', cl.tel], cl.email && ['E-mail', '<button type="button" class="lien" onclick="mailAuClient(' + cl.id + ')">' + escHtml(cl.email) + '</button>', true],
       adr && ['Adresse', '<a href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(adr) + '" target="_blank" rel="noopener">' + escHtml(adr) + '</a>', true],
       cl.siret && ['SIRET', cl.siret], cl.tvaIntra && ['N° TVA', cl.tvaIntra],
-      _comptes && ['Espace client', compte ? '<button type="button" class="lien" onclick="ouvrirCompte(\'' + escHtml(compte.id) + '\')">Voir le compte</button> ' + ccEtat(compte) : '<button type="button" class="lien" onclick="ccNouveau(\'compte\',clientOuvert())">Lui ouvrir un accès</button>', true]
+      _comptes && ['Espace client', compte ? '<button type="button" class="lien" onclick="ouvrirCompte(\'' + escHtml(compte.id) + '\')">Voir le compte</button> ' + ccEtat(compte) : '<button type="button" class="lien" onclick="ccNouveau(\'compte\',clientOuvert())">Lui ouvrir un accès</button>', true],
+      compte && ['Dernière connexion', [ccConnexion(compte).jour, ccConnexion(compte).detail].filter(Boolean).join(' ')]
     ]))
     + carte('Véhicules', modifier('Ajouter'), vehs.length ? vehs.map(function(v, i) {
       return '<div class="fc-veh"><div class="fc-veh-t">' + icone('car') + '<div class="res-c"><b>' + escHtml(nomVeh(v) || 'Véhicule') + '</b>' + (v.vim ? ' <span class="plaque">' + escHtml(v.vim.toUpperCase()) + '</span>' : '') + '</div><button type="button" class="btn-s btn-sm" onclick="selectClientAndGo(' + cl.id + ',\'devis\',' + i + ')">Devis</button></div>'

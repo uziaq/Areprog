@@ -7,7 +7,8 @@
 //
 //   Firestore `comptesClients/{id}` — id = sha256(e-mail en minuscules)[0..32]
 //     { email, type: 'part'|'pro', prenom, nom, tel, adresse, cp, ville, pays,
-//       societe, siret, tva, mdp: 'scrypt$<sel>$<hash>', createdAt, updatedAt }
+//       societe, siret, tva, mdp: 'scrypt$<sel>$<hash>', createdAt, updatedAt,
+//       derniereConnexion: ISO }  (dernière venue du client, affichée dans la gestion)
 //     ouvert depuis la gestion : + { carnetId, creePar, inviteLe, mdpAChoisir: true }
 //     (mot de passe aléatoire inconnu de tous jusqu'à ce que le client choisisse le sien)
 //   Jeton de session : base64url(JSON {c, v, exp, p}) + '.' + HMAC-SHA256.
