@@ -10,6 +10,8 @@
 //   POST {action:'creer', carnetId, inviter, …coordonnées}
 //                                             ouvre un compte pour un client du carnet ; il choisit
 //                                             son mot de passe par le lien de l'invitation (7 jours)
+//   POST {action:'demande', id, boitier, ref, vehicule, symptomes…, envoi, dejaRecu, prevenir}
+//                                             ouvre un dossier de réparation au nom du compte
 //   POST {action:'maj', id, …coordonnées}     modifie le compte (type, société/SIRET,
 //                                             e-mail : l'identifiant change, ses dossiers
 //                                             suivent, le client se reconnecte)
@@ -149,6 +151,13 @@ async function creer(body, par) {
   return { status: 200, body: { ok: true, invite, compte: vueCompte(id, (await comptes().doc(id).get()).data()) } };
 }
 
+async function demande(body, par, event) {
+  const snap = await lireCompte(body.id);
+  if (!snap) return { status: 404, body: { error: 'Compte introuvable' } };
+  if (snap.data().bloque) return { status: 400, body: { error: 'Compte suspendu : réactivez-le d\'abord.' } };
+  return R.demande({ id: snap.id, c: snap.data() }, body, event, { par, dejaRecu: !!body.dejaRecu, prevenir: body.prevenir !== false });
+}
+
 async function maj(body, par) {
   const snap = await lireCompte(body.id);
   if (!snap) return { status: 404, body: { error: 'Compte introuvable' } };
@@ -256,6 +265,7 @@ exports.handler = async (event) => {
     if (body.action === 'liste') res = await liste();
     else if (body.action === 'compte') res = await compte(body);
     else if (body.action === 'creer') res = await creer(body, par);
+    else if (body.action === 'demande') res = await demande(body, par, event);
     else if (body.action === 'maj') res = await maj(body, par);
     else if (body.action === 'bloquer') res = await bloquer(body, par);
     else if (body.action === 'conditions') res = await conditions(body, par);

@@ -8999,32 +8999,152 @@ function ccClientDuCompte(c) {
     || clients.filter(function(x){ return x.email && String(x.email).trim().toLowerCase() === String(c.email).toLowerCase(); })[0];
 }
 
-function ccNouveau() {
-  _ccId = null; _ccData = null;
+// mode 'compte' : ouvrir un compte. mode 'demande' : saisir une demande de réparation
+// au nom d'un client (son compte est d'abord ouvert s'il n'en a pas).
+var _ccMode = 'compte', _ccDem = null;
+async function ccNouveau(mode) {
+  _ccMode = mode || 'compte';
+  _ccId = null; _ccData = null; _ccDem = null;
+  var dem = _ccMode === 'demande';
   ccModal().classList.add('open');
-  $('cc-contenu').innerHTML = '<div class="cc-tete"><div class="rdv-box-title" id="cc-titre" style="margin:0">Créer un compte client</div>'
-    + '<p class="btq-note">Choisissez un client de votre carnet.</p></div>'
+  $('cc-contenu').innerHTML = '<div class="cc-tete"><div class="rdv-box-title" id="cc-titre" style="margin:0">' + (dem ? 'Nouvelle demande de réparation' : 'Créer un compte client') + '</div>'
+    + '<p class="btq-note">' + (dem ? 'Pour quel client ? S\'il n\'a pas encore de compte, vous l\'ouvrez à l\'étape suivante.' : 'Choisissez un client de votre carnet.') + '</p></div>'
     + '<div class="fr"><input id="cc-cherche" type="search" aria-label="Rechercher un client" placeholder="Nom, téléphone, e-mail, ville, immatriculation…" autocomplete="off" oninput="ccNouveauListe()"/></div>'
-    + '<div class="cc-liste cc-choix" id="cc-choix"></div>';
-  ccNouveauListe();
+    + '<div class="cc-liste cc-choix" id="cc-choix"><div class="cc-vide">Chargement des comptes…</div></div>';
   $('cc-cherche').focus();
+  if (!_comptes) {
+    await chargerComptes();
+    if (!$('cc-choix')) return;
+    if (!_comptes) { $('cc-choix').innerHTML = '<div class="cc-vide" style="color:var(--red)">Comptes clients illisibles : ' + escHtml(_comptesErreur || 'réessayez') + '</div>'; return; }
+  }
+  ccNouveauListe();
 }
 
 function ccNouveauListe() {
-  var el = $('cc-choix'); if (!el) return;
-  var q = normCodageStr($('cc-cherche').value);
-  var clients = loadClients().filter(function(cl) {
+  var el = $('cc-choix'); if (!el || !_comptes) return;
+  var dem = _ccMode === 'demande';
+  var q = normCodageStr($('cc-cherche').value), vus = {};
+  var lignes = loadClients().map(function(cl) {
     var vehs = (cl.vehs || []).map(function(v){ return [v.vm, v.vmo, v.vim].join(' '); }).join(' ');
-    return !q || normCodageStr([cl.nom, cl.tel, cl.email, cl.ville, cl.siret, cl.vm, cl.vmo, cl.vim, vehs].join(' ')).indexOf(q) >= 0;
-  }).sort(function(a, b){ return String(a.nom || '').localeCompare(String(b.nom || ''), 'fr'); });
-  if (!clients.length) { el.innerHTML = '<div class="cc-vide">' + (q ? 'Aucun client ne correspond.' : 'Le carnet clients est vide.') + '</div>'; return; }
-  el.innerHTML = clients.map(function(cl) {
     var compte = ccCompteDuClient(cl);
-    return '<button type="button" class="cc-client" onclick="' + (compte ? 'ouvrirCompte(\'' + escHtml(compte.id) + '\')' : 'ccNouveauForm(\'' + escHtml(String(cl.id)) + '\')') + '">'
-      + '<span><b>' + escHtml(cl.nom || '—') + '</b>' + (cl.type === 'pro' ? ' <span class="rep-tag pro">Pro</span>' : '')
-      + '<small>' + escHtml([cl.email || 'pas d\'e-mail', cl.tel, cl.ville].filter(Boolean).join(' · ')) + '</small></span>'
-      + (compte ? '<span class="rep-tag ok">A déjà un compte</span>' : '<span class="cc-fleche" aria-hidden="true">→</span>') + '</button>';
+    if (compte) vus[compte.id] = true;
+    return { nom: cl.nom || '—', pro: cl.type === 'pro', infos: [cl.email || 'pas d\'e-mail', cl.tel, cl.ville], compte: compte, id: String(cl.id),
+      cherche: [cl.nom, cl.tel, cl.email, cl.ville, cl.siret, cl.vm, cl.vmo, cl.vim, vehs, compte ? compte.nom + ' ' + compte.societe : ''].join(' ') };
+  });
+  // Comptes ouverts en ligne par des clients absents du carnet.
+  if (dem) _comptes.forEach(function(c) {
+    if (vus[c.id]) return;
+    lignes.push({ nom: c.type === 'pro' && c.societe ? c.societe : ccNom(c), pro: c.type === 'pro', infos: [c.email, c.tel, c.ville], compte: c,
+      cherche: [c.nom, c.prenom, c.societe, c.email, c.tel, c.ville, c.siret].join(' ') });
+  });
+  lignes = lignes.filter(function(l){ return !q || normCodageStr(l.cherche).indexOf(q) >= 0; })
+    .sort(function(a, b){ return String(a.nom).localeCompare(String(b.nom), 'fr'); });
+  if (!lignes.length) { el.innerHTML = '<div class="cc-vide">' + (q ? 'Aucun client ne correspond.' : 'Le carnet clients est vide.') + '</div>'; return; }
+  el.innerHTML = lignes.map(function(l) {
+    var clic = l.compte ? (dem && !l.compte.bloque ? 'ccDemandeForm' : 'ouvrirCompte') + '(\'' + escHtml(l.compte.id) + '\')' : 'ccNouveauForm(\'' + escHtml(l.id) + '\')';
+    var fin = l.compte && l.compte.bloque ? '<span class="rep-tag wait">Suspendu</span>'
+      : dem ? (l.compte ? '<span class="cc-fleche" aria-hidden="true">→</span>' : '<span class="rep-tag">Compte à ouvrir</span>')
+      : (l.compte ? '<span class="rep-tag ok">A déjà un compte</span>' : '<span class="cc-fleche" aria-hidden="true">→</span>');
+    return '<button type="button" class="cc-client" onclick="' + clic + '">'
+      + '<span><b>' + escHtml(l.nom) + '</b>' + (l.pro ? ' <span class="rep-tag pro">Pro</span>' : '')
+      + '<small>' + escHtml(l.infos.filter(Boolean).join(' · ')) + '</small></span>' + fin + '</button>';
   }).join('');
+}
+
+// ── Demande de réparation saisie par l'atelier (même dossier que /reparation/demande) ──
+function ccBoitier() { var r = window.REPARATION; return r ? r.trouver($('cd-boitier').value) : null; }
+
+function ccDemandeForm(compteId) {
+  var c = (_comptes || []).concat(_ccData ? [_ccData.compte] : []).filter(function(x){ return x.id === compteId; })[0];
+  if (!c) return;
+  var REP = window.REPARATION;
+  if (!REP) { alert('Le catalogue des réparations n\'est pas chargé. Rechargez la page.'); return; }
+  _ccMode = 'demande'; _ccId = null; _ccData = null;
+  var cl = ccClientDuCompte(c);
+  var vehs = cl ? (cl.vehs && cl.vehs.length ? cl.vehs : cl.vm ? [cl] : []) : [];
+  _ccDem = { compte: c, vehs: vehs };
+  var champ = function(id, label, attrs) { return '<div class="fr"><label for="cd-' + id + '">' + label + '</label><input id="cd-' + id + '" autocomplete="off"' + (attrs || '') + '/></div>'; };
+  var options = Object.keys(REP.CATEGORIES).map(function(k) {
+    var l = REP.BOITIERS.filter(function(b){ return b.categorie === k; });
+    return l.length ? '<optgroup label="' + escHtml(REP.CATEGORIES[k].nom) + '">' + l.map(function(b){ return '<option value="' + escHtml(b.slug) + '">' + escHtml(b.nom) + '</option>'; }).join('') + '</optgroup>' : '';
+  }).join('');
+  $('cc-contenu').innerHTML = '<div class="cc-tete"><div class="rdv-box-title" id="cc-titre" style="margin:0">Nouvelle demande de réparation</div>'
+      + '<p class="btq-note">Pour <b>' + escHtml(c.type === 'pro' && c.societe ? c.societe : ccNom(c)) + '</b> · ' + escHtml(c.email) + (c.type === 'pro' ? ' · tarif pro' : '') + '</p></div>'
+    + '<div class="rep-h">Boîtier</div>'
+    + '<div class="cc-grille">'
+      + '<div class="fr"><label for="cd-boitier">Boîtier à réparer *</label><select id="cd-boitier" onchange="ccBoitierChange()"><option value="">Choisir…</option>' + options + '<option value="autre">Autre boîtier, à identifier</option></select></div>'
+      + champ('ref', 'Référence de l\'étiquette', ' maxlength="80"')
+    + '</div><p class="cc-prix" id="cd-prix" hidden></p>'
+    + '<div class="rep-h">Véhicule</div>'
+    + '<div class="cc-grille">'
+      + (vehs.length ? '<div class="fr cc-large"><label for="cd-veh">Véhicule du carnet</label><select id="cd-veh" onchange="ccVehChange()">'
+        + vehs.map(function(v, i){ return '<option value="' + i + '">' + escHtml([v.vm, v.vmo, v.van && '(' + v.van + ')', v.vim].filter(Boolean).join(' ') || 'Véhicule ' + (i + 1)) + '</option>'; }).join('')
+        + '<option value="">Autre véhicule</option></select></div>' : '')
+      + champ('marque', 'Marque *', ' maxlength="60"') + champ('modele', 'Modèle *', ' maxlength="80"')
+      + champ('annee', 'Année', ' maxlength="10" inputmode="numeric"') + champ('moteur', 'Motorisation', ' maxlength="60"')
+      + champ('immat', 'Immatriculation', ' maxlength="20"') + champ('vin', 'VIN', ' maxlength="17" autocapitalize="characters"')
+    + '</div>'
+    + '<div class="rep-h">Panne</div>'
+    + '<fieldset class="cc-champs" id="cd-sympt" hidden></fieldset>'
+    + '<div class="fr"><label for="cd-symptomes">Description</label><textarea id="cd-symptomes" class="cc-zone" maxlength="1500"></textarea></div>'
+    + '<div class="cc-grille">' + champ('codes', 'Codes défaut', ' maxlength="300"')
+      + '<div class="fr"><label for="cd-permanente">La panne est</label><select id="cd-permanente"><option value="">Non précisé</option><option value="oui">Permanente</option><option value="non">Intermittente</option></select></div></div>'
+    + '<div class="rep-h">Prise en charge</div>'
+    + '<div class="fr"><label for="cd-envoi">Le boîtier voyage</label><select id="cd-envoi"><option value="postal">Par colis (retour chez le client)</option><option value="atelier">Dépôt et retrait à l\'atelier</option></select></div>'
+    + '<div class="cc-champs"><label><input type="checkbox" id="cd-recu"/> <span>Le boîtier est déjà à l\'atelier</span></label>'
+      + '<label><input type="checkbox" id="cd-prevenir" checked/> <span>Prévenir le client par e-mail (récapitulatif et consignes)</span></label></div>'
+    + '<div class="sc-err" id="cc-err" role="alert"></div>'
+    + '<div class="sc-actions"><button type="button" class="btn-s" onclick="ccNouveau(\'demande\')">← Autre client</button>'
+      + '<button type="button" class="btn-p" id="cc-save" onclick="ccDemandeCreer()">Créer la demande</button></div>';
+  ccModal().classList.add('open');
+  if (vehs.length) ccVehChange();
+  $('cd-boitier').focus();
+}
+
+function ccVehChange() {
+  var v = _ccDem.vehs[$('cd-veh').value === '' ? -1 : +$('cd-veh').value] || {};
+  $('cd-marque').value = v.vm || ''; $('cd-modele').value = v.vmo || ''; $('cd-moteur').value = v.vmot || '';
+  $('cd-annee').value = v.van || ''; $('cd-immat').value = (v.vim || '').toUpperCase();
+}
+
+function ccBoitierChange() {
+  var b = ccBoitier(), p = b && window.REPARATION.tarif(b, _ccDem.compte.type === 'pro' ? 'pro' : 'part');
+  $('cd-prix').hidden = !$('cd-boitier').value;
+  $('cd-prix').innerHTML = p ? (p.aPartirDe ? 'À partir de ' : 'Forfait ') + '<b>' + (p.affiche === 'ht' ? fmt(p.ht) + ' HT' : fmt(p.ttc) + ' TTC') + '</b>, modifiable ensuite dans le devis.' : 'Prix à fixer dans le devis.';
+  var l = (b && b.symptomes) || [];
+  $('cd-sympt').hidden = !l.length;
+  $('cd-sympt').innerHTML = '<legend>Symptômes constatés</legend>' + l.map(function(s){ return '<label><input type="checkbox" value="' + escHtml(s) + '"/> <span>' + escHtml(s) + '</span></label>'; }).join('');
+}
+
+async function ccDemandeCreer() {
+  var dem = _ccDem; if (!dem) return;
+  var val = function(k){ return $('cd-' + k).value.trim(); };
+  var manque = !val('boitier') ? ['boitier', 'Choisissez le boîtier.'] : !val('marque') ? ['marque', 'Indiquez la marque du véhicule.'] : !val('modele') ? ['modele', 'Indiquez le modèle du véhicule.'] : null;
+  $('cc-err').textContent = manque ? manque[1] : '';
+  if (manque) { $('cd-' + manque[0]).focus(); return; }
+  var prevenir = $('cd-prevenir').checked;
+  $('cc-save').disabled = true; $('cc-save').textContent = 'Création…';
+  try {
+    var j = await comptesApi({
+      action: 'demande', id: dem.compte.id, boitier: val('boitier'), ref: val('ref'),
+      vehicule: { marque: val('marque'), modele: val('modele'), annee: val('annee'), moteur: val('moteur'), immat: val('immat'), vin: val('vin') },
+      symptomesCoches: Array.prototype.map.call(document.querySelectorAll('#cd-sympt input:checked'), function(i){ return i.value; }),
+      symptomes: val('symptomes'), codes: val('codes'), permanente: val('permanente'),
+      envoi: val('envoi'), dejaRecu: $('cd-recu').checked, prevenir: prevenir, page: '/gestion',
+    });
+    ccMajListe(dem.compte.id, { dossiers: (dem.compte.dossiers || 0) + 1, enCours: (dem.compte.enCours || 0) + 1 });
+    renderDemandes();
+    if (_ccDem !== dem) return; // fenêtre fermée entre-temps
+    dem.pdf = j.pdf; dem.dossier = j.dossier;
+    $('cc-contenu').innerHTML = '<div class="cc-tete"><div class="rdv-box-title" id="cc-titre" style="margin:0">Dossier ' + escHtml(j.dossier) + ' créé</div>'
+      + '<p class="btq-note">' + (!prevenir ? 'Le client n\'a pas été prévenu.' : j.clientNotified ? 'E-mail envoyé à ' + escHtml(dem.compte.email) + '.' : '<b style="color:var(--red)">L\'e-mail au client n\'est pas parti</b> (voir l\'onglet Mails auto).') + '</p></div>'
+      + '<div class="sc-actions">' + (j.pdf ? '<button type="button" class="btn-s" onclick="ouvrirPdfBase64(_ccDem.pdf, \'prise-en-charge-\' + _ccDem.dossier + \'.pdf\')">📄 Fiche de prise en charge</button>' : '')
+      + '<button type="button" class="btn-p" onclick="if($(\'rep-search\'))$(\'rep-search\').value=\'\';ccOuvrirDossier(\'leads:' + escHtml(j.id) + '\')">Ouvrir le dossier</button></div>';
+  } catch (e) {
+    if (_ccDem !== dem || !$('cc-err')) { alert('Demande non créée : ' + e.message); return; }
+    $('cc-err').textContent = e.message;
+    $('cc-save').disabled = false; $('cc-save').textContent = 'Créer la demande';
+  }
 }
 
 // Carnet (nom, adresse et ville en texte libre) → champs séparés du compte.
@@ -9062,8 +9182,8 @@ function ccNouveauForm(carnetId) {
     + '<div class="cc-cond"><label><input type="checkbox" id="cc-inviter" checked/> <span>Envoyer l\'invitation par e-mail maintenant</span></label></div>'
     + '<p class="btq-note">Le client choisit lui-même son mot de passe avec le lien reçu, valable 7 jours.</p>'
     + '<div class="sc-err" id="cc-err" role="alert"></div>'
-    + '<div class="sc-actions"><button type="button" class="btn-s" onclick="ccNouveau()">← Autre client</button>'
-      + '<button type="button" class="btn-p" id="cc-save" onclick="ccCreer(\'' + escHtml(carnetId) + '\')">Créer le compte</button></div>';
+    + '<div class="sc-actions"><button type="button" class="btn-s" onclick="ccNouveau(_ccMode)">← Autre client</button>'
+      + '<button type="button" class="btn-p" id="cc-save" onclick="ccCreer(\'' + escHtml(carnetId) + '\')">' + (_ccMode === 'demande' ? 'Créer le compte et continuer' : 'Créer le compte') + '</button></div>';
   var vide = ['email', 'prenom', 'nom', 'tel', 'adresse', 'cp', 'ville'].concat(pro ? ['societe', 'siret'] : []).filter(function(k){ return !$('cc-' + k).value.trim(); })[0];
   if (vide) $('cc-' + vide).focus();
 }
@@ -9078,7 +9198,7 @@ async function ccCreer(carnetId) {
     if (_comptes) _comptes.unshift(Object.assign({ dossiers: 0, enCours: 0, dernier: null }, j.compte));
     ccCompleterEmail(carnetId, j.compte.email);
     if (j.compte.type === 'pro') renderDemandes(); else paintReparations();
-    await ouvrirCompte(j.compte.id);
+    if (_ccMode === 'demande') ccDemandeForm(j.compte.id); else await ouvrirCompte(j.compte.id);
     if (j.invite === false) alert('Le compte est créé, mais l\'invitation n\'est pas partie (voir l\'onglet Mails auto). Vous pouvez la renvoyer depuis la fiche.');
   } catch (e) {
     if ($('cc-err')) $('cc-err').textContent = e.message;
@@ -9110,7 +9230,7 @@ function ccModal() {
   document.body.appendChild(m);
   return m;
 }
-function fermerCompte() { var m = $('cc-modal'); if (m) m.classList.remove('open'); _ccId = null; _ccData = null; }
+function fermerCompte() { var m = $('cc-modal'); if (m) m.classList.remove('open'); _ccId = null; _ccData = null; _ccDem = null; }
 
 async function ouvrirCompte(id) {
   _ccId = id; _ccData = null;
@@ -9191,6 +9311,7 @@ function paintCompte() {
       + '<div><b>' + fmt(totalFact) + '</b><span>facturé TTC</span></div>'
       + '<div' + (reste > 0.004 ? ' class="due"' : '') + '><b>' + fmt(reste) + '</b><span>reste dû</span></div>'
     + '</div>'
+    + (c.bloque ? '' : '<div class="sc-actions" style="margin:0 0 14px"><button type="button" class="btn-p btn-sm" onclick="ccDemandeForm(\'' + escHtml(c.id) + '\')">＋ Nouvelle demande de réparation</button></div>')
     + '<div class="rep-h">Dossiers</div><div class="cc-liste">' + lignesDossiers + '</div>'
     + '<div class="rep-h">Devis &amp; factures</div><div class="cc-liste">' + lignesDocs + '</div>'
     + (pro ? '<div class="rep-h">Conditions pro</div><div class="cc-cond">'

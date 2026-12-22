@@ -124,12 +124,17 @@ function recapLignes(r, lead) {
   ];
 }
 
-function mailClient(lead) {
+// `atelier` : dossier saisi par l'atelier depuis la gestion ({dejaRecu, sansMotDePasse}).
+function mailClient(lead, atelier) {
   const r = lead.reparation;
   const prenom = escape(r.contact.prenom);
   const espace = `${SITE}/reparation/compte`;
   let suite;
-  if (r.envoi === 'postal') {
+  if (atelier && atelier.dejaRecu) {
+    suite = `<p>Votre boîtier est bien arrivé à l'atelier. ${escape(REP.CONFIG.DELAI)}. Si la panne dépasse le forfait, vous recevez un devis avant toute intervention.</p>`;
+  } else if (atelier && r.envoi === 'atelier') {
+    suite = '<p>Vous pouvez déposer votre boîtier à l\'atelier de Biarritz au rendez-vous convenu ensemble.</p>';
+  } else if (r.envoi === 'postal') {
     const adr = adresseEnvoi();
     suite = '<h3 style="font-size:16px;margin:18px 0 6px">1. Préparez le colis</h3>'
       + '<ul style="padding-left:18px;margin:0 0 12px">'
@@ -157,9 +162,9 @@ function mailClient(lead) {
   }
   return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
     + `<p>Bonjour ${prenom},</p>`
-    + '<p>Votre demande de <strong>prise en charge</strong> est bien enregistrée. Voici votre récapitulatif :</p>'
+    + (atelier ? '<p>Nous avons enregistré votre demande de <strong>prise en charge</strong>. Voici le récapitulatif :</p>' : '<p>Votre demande de <strong>prise en charge</strong> est bien enregistrée. Voici votre récapitulatif :</p>')
     + tableau(recapLignes(r, lead)) + suite
-    + `<p style="margin-top:18px;background:#eef7f2;border-radius:8px;padding:12px 16px"><strong>L'avancement de la réparation</strong> s'affiche dans votre espace client, mis à jour à chaque étape : <a href="${espace}">${SITE.replace('https://', '')}/reparation/compte</a></p>`
+    + `<p style="margin-top:18px;background:#eef7f2;border-radius:8px;padding:12px 16px"><strong>L'avancement de la réparation</strong> s'affiche dans votre espace client, mis à jour à chaque étape : <a href="${espace}">${SITE.replace('https://', '')}/reparation/compte</a>${atelier && atelier.sansMotDePasse ? `<br>Première connexion ? Cliquez « Mot de passe oublié » avec l'adresse ${escape(r.contact.email)} pour choisir votre mot de passe.` : ''}</p>`
     + '<p style="margin-top:20px">Une question ? Répondez simplement à cet e-mail ou appelez-nous au <a href="tel:+33667924630">06 67 92 46 30</a>.</p>'
     + '<p>À très vite,<br><strong>AREPROG</strong> — Réparation électronique automobile · Biarritz<br><a href="https://areprog.fr">areprog.fr</a></p>'
     + '</div>';
@@ -565,7 +570,10 @@ async function fiche(s, body) {
 }
 
 // ── Demande de prise en charge ──────────────────────────────────────────
-async function demande(s, body, event) {
+// `atelier` : saisie par l'atelier depuis la gestion (fonction comptes-clients), au nom
+// du compte `s` = {par, dejaRecu, prevenir}. Référence facultative, pas de case CGV
+// (le client ne les a pas acceptées lui-même), pas d'e-mail à l'atelier.
+async function demande(s, body, event, atelier) {
   const v = body.vehicule || {};
   const compte = s.c;
   const profilClient = compte.type === 'pro' ? 'pro' : 'part';
@@ -595,6 +603,7 @@ async function demande(s, body, event) {
   // Conditions accordées par l'atelier à un compte pro (fiche compte de la gestion) :
   // garage de confiance dispensé d'acompte, facturation groupée en fin de mois.
   const cp = (profilClient === 'pro' && compte.conditionsPro) || {};
+  if (atelier) { r.creePar = atelier.par; if (atelier.dejaRecu) r.etape = 'recue'; }
   if (cp.sansAcompte) r.sansAcompte = true;
   if (cp.factureMensuelle) r.factureMensuelle = true;
   if (r.envoi === 'postal' && body.retour && typeof body.retour === 'object') {
@@ -604,8 +613,8 @@ async function demande(s, body, event) {
   }
   const ct = r.contact;
   if (!texte(v.marque, 60) || !texte(v.modele, 80)) return { status: 400, body: { error: 'Marque et modèle du véhicule requis' } };
-  if (!r.ref) return { status: 400, body: { error: 'Indiquez la référence lue sur l\'étiquette du boîtier' } };
-  if (body.cgv !== true) return { status: 400, body: { error: 'Merci d\'accepter les conditions de prise en charge' } };
+  if (!r.ref && !atelier) return { status: 400, body: { error: 'Indiquez la référence lue sur l\'étiquette du boîtier' } };
+  if (body.cgv !== true && !atelier) return { status: 400, body: { error: 'Merci d\'accepter les conditions de prise en charge' } };
 
   const dossier = numeroDossier();
   const ht = r.tarif ? r.tarif.ht : 0;
@@ -616,12 +625,12 @@ async function demande(s, body, event) {
     email: ct.email,
     city: `${ct.cp} ${ct.ville}`,
     message: [r.symptomes, r.codes && 'Codes : ' + r.codes].filter(Boolean).join('\n'),
-    vehicle: { brand: texte(v.marque, 60), model: texte(v.modele, 80), year: texte(v.annee, 10), engine: texte(v.moteur, 60), km: '', plate: '' },
+    vehicle: { brand: texte(v.marque, 60), model: texte(v.modele, 80), year: texte(v.annee, 10), engine: texte(v.moteur, 60), km: '', plate: atelier ? texte(v.immat, 20).toUpperCase() : '' },
     prestations: ['Réparation ' + r.boitierNom + (r.ref ? ' (réf. ' + r.ref + ')' : '')],
-    status: 'nouveau',
+    status: atelier ? 'traite' : 'nouveau',
     dossier,
     reparation: r,
-    etapes: [{ etape: 'enregistree', at: new Date().toISOString() }],
+    etapes: ['enregistree'].concat(r.etape === 'recue' ? 'recue' : []).map((etape) => ({ etape, at: new Date().toISOString() })),
     devisDraft: {
       lignes: [{
         label: 'FORFAIT RÉPARATION BOITIER ÉLECTRONIQUE — ' + r.boitierNom,
@@ -644,6 +653,19 @@ async function demande(s, body, event) {
   const pj = pdf ? [{ filename: `prise-en-charge-${dossier}.pdf`, content: pdf }] : undefined;
 
   let clientNotified = false;
+  if (atelier) {
+    if (atelier.prevenir) {
+      try {
+        clientNotified = await envoyerMail({ type: 'reparation-client', ref: dossier, to: ct.email, subject: `Votre demande de prise en charge ${dossier}`,
+          html: mailClient(lead, { dejaRecu: atelier.dejaRecu, sansMotDePasse: !!compte.mdpAChoisir }), attachments: atelier.dejaRecu ? undefined : pj });
+      } catch (e) { console.error('reparation : mail client échoué —', e.message); }
+    }
+    // Déjà annoncé « reçu » dans cet e-mail : le suivi par étape (_lib/suivi.js) ne le renverra pas.
+    const maj = { clientNotified };
+    if (clientNotified && atelier.dejaRecu) maj['reparation.notifs'] = { recue: 1 };
+    try { await ref.update(maj); } catch (e) { console.warn('reparation : clientNotified non enregistré —', e.message); }
+    return { status: 200, body: { ok: true, id: ref.id, dossier, clientNotified, pdf } };
+  }
   try {
     clientNotified = await envoyerMail({ type: 'reparation-client', ref: dossier, to: ct.email, subject: `Votre demande de prise en charge ${dossier}`, html: mailClient(lead), attachments: pj });
   } catch (e) { console.error('reparation : mail client échoué —', e.message); }
@@ -900,7 +922,7 @@ function savPublic(sav) {
 
 exports.ETAPES = ETAPES;
 // Réutilisés par la fonction `comptes-clients` (fiche compte de la gestion).
-exports._admin = { oubli, inviter, lireCoordonnees, erreurCoordonnees, emailValide };
+exports._admin = { demande, oubli, inviter, lireCoordonnees, erreurCoordonnees, emailValide };
 
 function mailAvisAtelier(lead, avis) {
   return envoyerMail({
