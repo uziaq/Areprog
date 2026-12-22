@@ -794,6 +794,13 @@ function buildAnnexeHTML(doc, tpl) {
   return html + '</div>';
 }
 
+// « 197700 » → « 197 700 km » ; un texte libre (« env. 180 000 ») reste tel quel
+function fmtKm(v) {
+  var t = String(v == null ? '' : v).trim(), n = Number(t.replace(/\s|km/gi, ''));
+  if (!t || n === 0) return '';
+  return n ? n.toLocaleString('fr-FR') + ' km' : t;
+}
+
 // Montant en euros, milliers séparés : « 1 234,50 € » (espaces insécables)
 function fmt(n) {
   return (Number(n) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0\u20ac';
@@ -1039,7 +1046,7 @@ function formClientResume() {
       + (val('f-cemail') ? '' : '<div class="lig-s manque">Pas d\'e-mail : à compléter pour l\'envoyer</div>')
     + '</div><div>'
       + (veh ? '<b>' + escHtml(veh) + '</b>' : val('f-vim') ? '' : '<span class="manque">Véhicule non renseigné</span>')
-      + ligne([val('f-vim').toUpperCase(), val('f-vkm') ? val('f-vkm') + ' km' : ''])
+      + ligne([val('f-vim').toUpperCase(), fmtKm(val('f-vkm'))])
     + '</div>';
 }
 
@@ -2049,7 +2056,7 @@ function renderDocHTML(doc, tplOverride) {
     + (doc.ctva ? '<br>TVA intracom. : ' + escHtml(doc.ctva) : '')
     + (vehStr ? '<br><br><strong>Véhicule :</strong> ' + vehStr : '')
     + (doc.vim ? '<br>Immatriculation : <strong>' + escHtml(doc.vim.toUpperCase()) + '</strong>' : '')
-    + (doc.vkm ? '<br>Kilométrage : <strong>' + escHtml(doc.vkm) + '</strong>' : '')
+    + (doc.vkm ? '<br>Kilométrage : <strong>' + escHtml(fmtKm(doc.vkm)) + '</strong>' : '')
     + '</div></div></div>'
     + noticeHTML
     + (isOrdre && doc.motif ? '<div style="margin:14px 0;padding:12px 16px;background:#f9fafb;border-left:3px solid #ea580c;border-radius:4px"><strong style="font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#ea580c">Motif d\'entrée</strong><p style="margin:6px 0 0;color:#333;font-size:13px">' + escHtml(doc.motif).replace(/\n/g,'<br>') + '</p></div>' : '')
@@ -4938,7 +4945,7 @@ function vehCard(v) {
   return '<button type="button" class="veh-card" onclick="openVehModal(\'' + escHtml(v.id) + '\')">'
     + '<span class="veh-cover"' + (cover ? ' style="background-image:url(\'' + escHtml(cover) + '\')"' : '') + '>' + (cover ? '' : icone('car')) + '<span class="vst vst-' + st + '">' + VEH_ST[st].l + '</span>' + (n > 1 ? '<span class="veh-cover-count">' + n + ' photos</span>' : '') + '</span>'
     + '<span class="veh-card-body"><span class="veh-title">' + escHtml(vehLabel(v)) + '</span>'
-    + '<span class="veh-sub">' + escHtml([v.year, v.plate, v.mileage ? Number(v.mileage).toLocaleString('fr-FR') + ' km' : ''].filter(Boolean).join(' · ') || '—') + '</span>'
+    + '<span class="veh-sub">' + escHtml([v.year, v.plate, fmtKm(v.mileage)].filter(Boolean).join(' · ') || '—') + '</span>'
     + '<span class="veh-lines">' + ligne('Achat' + (v.purchase_date ? ', le ' + fmtDate(v.purchase_date) : ''), fmt(parseFloat(v.purchase_price) || 0)) + ligne('Frais (' + (v.expenses || []).length + ')', fmt(vehFrais(v))) + ligne('Prix de revient', fmt(vehRevient(v)))
       + (marge !== null ? ligne('Vente' + (v.sale_date ? ', le ' + fmtDate(v.sale_date) : ''), fmt(parseFloat(v.sale_price) || 0)) : '') + '</span>'
     + '<span class="veh-marge"><span class="veh-marge-lbl">' + (marge !== null ? 'Marge' : 'Rentable à partir de') + '</span><span class="veh-marge-val' + (marge === null ? '' : marge >= 0 ? ' is-ok' : ' is-ko') + '">' + (marge > 0 ? '+' : '') + fmt(marge === null ? vehRevient(v) : marge) + '</span></span></span></button>';
@@ -5493,6 +5500,7 @@ function ecouterConfig(nom) {
     if (!d) return;
     localStorage.setItem(c.cle, JSON.stringify(d));
     if (ongletCourant() === 'services') renderCatEditor();
+    if (nom === 'template' && ongletCourant() === 'template' && !_tplModifie) fillTplForm(loadTemplate());
   }, function(e) { console.warn('Réglage ' + nom + ' :', e); });
 }
 

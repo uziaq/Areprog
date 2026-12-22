@@ -350,19 +350,23 @@ function filtres(liste, courant, fn) {
   }).join('') + '</div>';
 }
 
-// Périodes au calendrier : ce mois commence le 1er, cette année le 1er janvier
+// Périodes au calendrier : ce mois commence le 1er, cette année le 1er janvier.
+// Un mois précis des deux dernières années se choisit aussi (« 2026-10 »).
 var PERIODES = [['', 'Toutes les dates'], ['mois', 'Ce mois-ci'], ['mois-1', 'Le mois dernier'], ['annee', 'Cette année'], ['annee-1', 'L\'année dernière']];
+var MOIS_PRECIS = /^\d{4}-\d{2}$/;
 function dansPeriode(iso, p) {
   if (!p) return true;
   var s = String(iso || '').slice(0, 10), n = new Date(), a = n.getFullYear();
+  if (MOIS_PRECIS.test(p)) return s.slice(0, 7) === p;
   if (p === 'mois') return s.slice(0, 7) === jourISO(n).slice(0, 7);
   if (p === 'mois-1') return s.slice(0, 7) === jourISO(new Date(a, n.getMonth() - 1, 1)).slice(0, 7);
   return s.slice(0, 4) === String(p === 'annee' ? a : a - 1);
 }
 function choixPeriode(courante, fn) {
-  return '<select aria-label="Période" onchange="' + fn + '(this.value)">' + PERIODES.map(function(p) {
-    return '<option value="' + p[0] + '"' + (p[0] === courante ? ' selected' : '') + '>' + p[1] + '</option>';
-  }).join('') + '</select>';
+  var n = new Date(), mois = [], option = function(p) { return '<option value="' + p[0] + '"' + (p[0] === courante ? ' selected' : '') + '>' + p[1] + '</option>'; };
+  for (var i = 2; i < 24; i++) { var k = moisCle(new Date(n.getFullYear(), n.getMonth() - i, 1)); mois.push([k, moisLibelle(k)]); }
+  return '<select aria-label="Période" onchange="' + fn + '(this.value)">' + PERIODES.map(option).join('')
+    + '<optgroup label="Un mois précis">' + mois.map(option).join('') + '</optgroup></select>';
 }
 
 function champRecherche(id, valeur, placeholder, fn) {
@@ -674,7 +678,7 @@ function formLiens() {
   if (d && d.envoiPropose) l.push('<span>Un envoi préparé par Claude attend votre accord.</span><button type="button" class="btn-s btn-sm" onclick="ouvrirEnvoiPropose(' + d.id + ')">Vérifier et envoyer</button>');
   else if (d && d.lastEmailAt) l.push('<span>Envoyé' + (d.type === 'facture' ? 'e' : '') + ' le ' + dateHeure(d.lastEmailAt) + (d.lastEmailTo ? ' à ' + escHtml(d.lastEmailTo) : '') + '</span>');
   el.hidden = !l.length;
-  el.innerHTML = icone('link') + l.join('<span aria-hidden="true">·</span>');
+  el.innerHTML = icone(d && d.envoiPropose ? 'send' : 'link') + l.join('<span aria-hidden="true">·</span>');
 }
 
 // Étape suivante logique du document ouvert
@@ -976,7 +980,7 @@ function peindreDoc(id) {
   var infos = [];
   infos.push(['Client', (cl ? '<button type="button" class="lien" onclick="ouvrirClient(' + cl.id + ')">' + escHtml(d.cn || cl.nom) + '</button>' : escHtml(d.cn || 'Sans client'))
     + ([d.ct, d.ce].filter(Boolean).length ? '<div class="lig-s">' + [d.ct && '<a href="tel:' + escHtml(d.ct.replace(/[^\d+]/g, '')) + '">' + escHtml(d.ct) + '</a>', d.ce && escHtml(d.ce)].filter(Boolean).join(' · ') + '</div>' : '')]);
-  if (veh || d.vim) infos.push(['Véhicule', escHtml([veh, String(d.vim || '').toUpperCase(), d.vkm ? (Number(String(d.vkm).replace(/\s/g, '')) || d.vkm).toLocaleString('fr-FR') + ' km' : ''].filter(Boolean).join(' · '))]);
+  if (veh || d.vim) infos.push(['Véhicule', escHtml([veh, String(d.vim || '').toUpperCase(), fmtKm(d.vkm)].filter(Boolean).join(' · '))]);
   infos.push(['Date', fmtDate(d.date)]);
   if (d.ech) infos.push([d.type === 'devis' ? 'Valable jusqu\'au' : fact ? 'À régler avant le' : 'Restitution le', fmtDate(d.ech)]);
   if (dem) infos.push([dem.reparation ? 'Dossier' : 'Demande', '<button type="button" class="lien" onclick="ouvrirDossier(\'' + escHtml(refDemande(dem)) + '\')">' + escHtml(dem.dossier || 'Du site, ' + (dem.quand ? ilYA(dem.quand) : '')) + '</button>']);
@@ -1280,7 +1284,7 @@ function peindreDemande(d, ref) {
   var html = boutonsContact(d.tel, d.email, 'Votre demande AREPROG')
     + '<section class="pan-s">' + infosDl([
       ['Client', cl ? '<button type="button" class="lien" onclick="ouvrirClient(' + cl.id + ')">' + escHtml(cl.nom) + '</button>' : escHtml(d.nom) + ' <span class="tag">Nouveau client</span>', true],
-      ['E-mail', d.email], ['Véhicule', nomVehDemande(d)], ['Motorisation', d.moteur], ['Kilométrage', d.km], ['Plaque', String(d.immat || '').toUpperCase()], ['Ville', d.ville],
+      ['E-mail', d.email], ['Véhicule', nomVehDemande(d)], ['Motorisation', d.moteur], ['Kilométrage', fmtKm(d.km)], ['Plaque', String(d.immat || '').toUpperCase()], ['Ville', d.ville],
       ['Prestations', d.prestations.join(', ')],
       d.ecu && ['Dossier', d.dossier], d.ecu && ['Calculateur', [d.ecu.ref, d.ecu.numero].filter(Boolean).join(' · ')], d.ecu && ['Prise en charge', d.ecu.mode === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal'],
       ['Estimation', d.total ? fmt(d.total) : ''],
@@ -3255,7 +3259,7 @@ function mailAuClient(id) { showTab('mail'); pickMailClient(id); }
 // Encaissé : règlements reçus, toutes taxes comprises, au jour du règlement.
 function factureEmise(d) { return d.type === 'facture' && d.statut !== 'annulé' && (d.statut !== 'créé' || docEncaisse(d) > 0); }
 
-// `periode` : une valeur de PERIODES, ou une fonction (date ISO) → vrai / faux
+// `periode` : une valeur de choixPeriode(), ou une fonction (date ISO) → vrai / faux
 function chiffres(docs, periode) {
   var dans = typeof periode === 'function' ? periode : function(iso) { return dansPeriode(iso, periode); };
   var f = docs.filter(function(d) { return factureEmise(d) && dans(d.date); }), e = encaissements(docs).filter(function(x) { return dans(x.p.date); });
@@ -3269,6 +3273,7 @@ function chiffres(docs, periode) {
 function periodeAvant(p) {
   var n = new Date(), a = n.getFullYear(), m = n.getMonth(), j = n.getDate();
   var entre = function(du, au) { var x = jourISO(du), y = jourISO(au); return function(iso) { var s = String(iso || '').slice(0, 10); return s >= x && s <= y; }; };
+  if (MOIS_PRECIS.test(p)) return [entre(new Date(+p.slice(0, 4), +p.slice(5) - 2, 1), new Date(+p.slice(0, 4), +p.slice(5) - 1, 0)), 'sur un mois', 'Comparé au mois d\'avant'];
   if (p === 'mois') return [entre(new Date(a, m - 1, 1), new Date(a, m - 1, Math.min(j, new Date(a, m, 0).getDate()))), 'sur un mois', 'Comparé au mois dernier, à la même date'];
   if (p === 'mois-1') return [entre(new Date(a, m - 2, 1), new Date(a, m - 1, 0)), 'sur un mois', 'Comparé au mois d\'avant'];
   if (p === 'annee') return [entre(new Date(a - 1, 0, 1), new Date(a - 1, m, j)), 'sur un an', 'Comparé à l\'an dernier, à la même date'];
@@ -3284,8 +3289,8 @@ function evolution(val, avant, libelle) {
 var _finPeriode = 'annee', _finTable = false;
 function choisirFinPeriode(p) { _finPeriode = p; renderStats(); }
 function moisAffiches(p) {
-  var n = new Date(), a = n.getFullYear() - (p === 'annee-1' ? 1 : 0), l = [], i;
-  if (p === 'annee' || p === 'annee-1') for (i = 0; i < 12; i++) l.push(moisCle(new Date(a, i, 1)));
+  var n = new Date(), precis = MOIS_PRECIS.test(p), a = precis ? +p.slice(0, 4) : n.getFullYear() - (p === 'annee-1' ? 1 : 0), l = [], i;
+  if (precis || p === 'annee' || p === 'annee-1') for (i = 0; i < 12; i++) l.push(moisCle(new Date(a, i, 1)));
   else for (i = 11; i >= 0; i--) l.push(moisCle(new Date(a, n.getMonth() - i, 1)));
   return l;
 }
@@ -3314,7 +3319,7 @@ function renderStats() {
     plus(marques, d.vm, d.ht || 0);
   });
 
-  var parc = loadVehicules(), vendus = parc.filter(function(v) { return v.status === 'vendu'; }), titre = p === 'annee' || p === 'annee-1' ? 'CA HT par mois en ' + moisAffiches(p)[0].slice(0, 4) : 'CA HT par mois, sur 12 mois';
+  var parc = loadVehicules(), vendus = parc.filter(function(v) { return v.status === 'vendu'; }), titre = p === 'annee' || p === 'annee-1' || MOIS_PRECIS.test(p) ? 'CA HT par mois en ' + moisAffiches(p)[0].slice(0, 4) : 'CA HT par mois, sur 12 mois';
   $('stats-body').innerHTML = '<div class="barre-outils">' + choixPeriode(p, 'choisirFinPeriode') + '</div><div class="kpis">'
     + kpi('Chiffre d\'affaires HT', m(c.ht), a ? evolution(c.ht, a.ht, av[1]) || pluriel(c.nb, 'facture') : pluriel(c.nb, 'facture'), '', a ? av[2] : '')
     + kpi('Encaissé TTC', m(c.encaisse), a ? evolution(c.encaisse, a.encaisse, av[1]) || pluriel(c.nbEnc, 'paiement') : pluriel(c.nbEnc, 'paiement'), '', a ? av[2] : '')

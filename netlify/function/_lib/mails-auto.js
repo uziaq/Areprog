@@ -94,20 +94,20 @@ const TYPES = [
 const IDS = new Set(TYPES.map((t) => t.id));
 
 // Notification push envoyée en plus de chaque mail « atelier » (cf. _lib/push.js),
-// même si le mail lui-même est désactivé : titre + onglet de la gestion ouvert
-// au toucher. Le corps de la notification est l'objet du mail.
+// même si le mail lui-même est désactivé : titre + écran de la gestion ouvert
+// au toucher (onglet, et vue de cet onglet s'il en a plusieurs). Le corps de la notification est l'objet du mail.
 const PUSH = {
   'rdv-rappel': { titre: '⏰ Rappel de RDV', onglet: 'agenda' },
   'rdv-demande-atelier': { titre: '📅 Nouvelle demande de RDV', onglet: 'agenda' },
   'lead-atelier': { titre: '📩 Nouvelle demande', onglet: 'demandes' },
-  'compte-pro-atelier': { titre: '🏢 Nouveau compte pro', onglet: 'reparations' },
+  'compte-pro-atelier': { titre: '🏢 Nouveau compte pro', onglet: 'reparations', vue: 'comptes' },
   'reparation-atelier': { titre: '🔧 Nouvelle réparation', onglet: 'reparations' },
   'acompte-atelier': { titre: '💶 Acompte payé', onglet: 'reparations' },
   'complement-atelier': { titre: '🧾 Réponse au devis complémentaire', onglet: 'reparations' },
-  'avis-atelier': { titre: '⭐ Nouvel avis client', onglet: 'reparations' },
+  'avis-atelier': { titre: '⭐ Nouvel avis client', onglet: 'reparations', vue: 'avis' },
   'commande-atelier': { titre: '🛒 Nouvelle commande', onglet: 'boutique' },
-  'paiement-atelier': { titre: '💳 Paiement reçu', onglet: 'liste' },
-  'impaye-alerte': { titre: '⚠️ Facture impayée', onglet: 'liste' },
+  'paiement-atelier': { titre: '💳 Paiement reçu', onglet: 'liste', vue: 'encaissements' },
+  'impaye-alerte': { titre: '⚠️ Facture impayée', onglet: 'liste', vue: 'impayes' },
 };
 
 async function pousser(type, msg) {
@@ -116,7 +116,7 @@ async function pousser(type, msg) {
   await push.notifier(type, {
     title: p.titre,
     body: msg.pushBody || msg.subject || '',
-    url: '/gestion?onglet=' + p.onglet,
+    url: '/gestion?onglet=' + p.onglet + (p.vue ? '&vue=' + p.vue : ''),
   });
 }
 
