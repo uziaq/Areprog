@@ -82,12 +82,13 @@
       }).then(function (j) {
         if (j.error === 'deja') { afficher('Acompte <em>déjà réglé</em>', 'Cet acompte est déjà payé. Merci ! Votre étiquette d\'envoi est dans votre espace client.', compte, true); return; }
         if (j.error || !j.options) { afficher('Lien <em>invalide</em>', 'Ce lien de paiement n\'est plus valable. Contactez-nous pour en recevoir un nouveau.', compte); return; }
+        if (j.options.length < 2) { location.replace(base); return; } // rien à choisir : on passe au paiement
         afficher('Choisissez votre <em>envoi</em>',
-          'Dossier ' + (j.dossier || '') + (j.boitier ? ' · ' + j.boitier : '') + '. Choisissez comment vous déposerez votre colis : l\'étiquette prépayée correspondante vous est envoyée par e-mail dès le paiement de l\'acompte de ' + eur(j.montant) + ' (déduit de votre facture). L\'envoi ne vous coûte rien de plus.');
+          'Dossier ' + (j.dossier || '') + (j.boitier ? ' · ' + j.boitier : '') + '. L\'étiquette prépayée vous est envoyée par e-mail dès le paiement de l\'acompte de ' + eur(j.montant) + ' (déduit de votre facture). L\'envoi ne vous coûte rien de plus.');
         $('p-actions').innerHTML = '<form id="p-form" style="width:100%"><fieldset class="pay__choix"><legend>Mode d\'envoi</legend>'
           + j.options.map(function (o, i) {
             return '<label class="pay__opt"><input type="radio" name="o" value="' + esc(o.code) + '"' + (i === 0 ? ' checked' : '') + '/>'
-              + '<span><b>' + esc(o.nom) + '</b>' + (o.transporteur ? '<small>' + esc(o.transporteur) + '</small>' : '') + '</span></label>';
+              + '<span><b>' + esc(o.nom) + '</b>' + (o.detail ? '<small>' + esc(o.detail) + '</small>' : '') + '</span></label>';
           }).join('')
           + '</fieldset><button type="submit" class="c-btn c-btn--primary">Payer l\'acompte de ' + esc(eur(j.montant)) + '</button></form>';
         $('p-form').addEventListener('submit', function (e) {

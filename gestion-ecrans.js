@@ -2250,22 +2250,31 @@ function ouvrirPdfBase64(b64, nom) {
 }
 
 // Tarifs pour un poids : p = préfixe des champs (sc : étiquette, ac : acompte),
-// coche(option, i) dit lesquels sont cochés d'avance.
+// voulus = codes à cocher d'avance, sinon le moins cher. Seuls les modes courants
+// (`simple`, choisis par la fonction) et ceux qui sont cochés se voient, le reste est replié.
 var _tarifs = [], _tarifsN = 0;
 function poidsColis(p) { return parseFloat(String($(p + '-poids').value).replace(',', '.')) || 0; }
-async function lireTarifs(p, type, coche) {
-  var n = ++_tarifsN, poids = poidsColis(p), zone = $(p + '-options');
+async function lireTarifs(p, type, voulus) {
+  var n = ++_tarifsN, poids = poidsColis(p), zone = $(p + '-options'), gardes = tarifsCoches(p).map(function(x) { return x.code; });
+  voulus = zone._voulus = gardes.length ? gardes : zone._voulus || voulus; // le poids change, pas les choix déjà faits
   _tarifs = [];
   $(p + '-err').textContent = '';
   if (!(poids > 0 && poids <= 30)) { zone.innerHTML = ''; $(p + '-err').textContent = 'Le poids doit être compris entre 0,1 et 30 kg.'; return; }
   zone.innerHTML = '<p class="vide">Lecture des tarifs…</p>';
   try {
-    var l = ((await livraisonApi({ action: 'options', poids: poids })).options || []).slice(0, 20);
+    var l = (await livraisonApi({ action: 'options', poids: poids })).options || [];
     if (n !== _tarifsN) return;
     _tarifs = l;
-    zone.innerHTML = l.length ? l.map(function(x, i) {
-      return '<label class="tarif"><input type="' + type + '" name="' + p + '-opt" value="' + i + '"' + (coche(x, i, l) ? ' checked' : '') + '/><span><b>' + escHtml(x.nom) + '</b><small>' + escHtml(x.transporteur || '') + '</small></span><em>' + (x.prix != null ? fmt(x.prix) + ' HT' : '—') + '</em></label>';
-    }).join('') : '<p class="vide">Aucun transporteur actif pour ce poids : activez-en un dans Sendcloud.</p>';
+    if (!l.length) { zone.innerHTML = '<p class="vide">Aucun transporteur actif pour ce poids : activez-en un dans Sendcloud.</p>'; return; }
+    var courants = l.filter(function(x) { return x.simple; }), coches = l.filter(function(x) { return voulus.indexOf(x.code) >= 0; });
+    if (!courants.length) courants = l.slice(0, 3);
+    if (!coches.length) coches = [courants[0]];
+    if (type === 'radio') coches = coches.slice(0, 1);
+    var ligne = function(x) {
+      return '<label class="tarif"><input type="' + type + '" name="' + p + '-opt" value="' + l.indexOf(x) + '"' + (coches.indexOf(x) >= 0 ? ' checked' : '') + '/><span><b>' + escHtml(x.nom) + '</b><small>' + escHtml(x.depot || x.transporteur || '') + '</small></span><em>' + (x.prix != null ? fmt(x.prix) + ' HT' : '—') + '</em></label>';
+    };
+    var vus = l.filter(function(x) { return courants.indexOf(x) >= 0 || coches.indexOf(x) >= 0; }), reste = l.filter(function(x) { return vus.indexOf(x) < 0; }).slice(0, 20);
+    zone.innerHTML = vus.map(ligne).join('') + (reste.length ? '<details class="repli"><summary>Autres modes d\'envoi <small>' + reste.length + '</small></summary><div class="tarifs">' + reste.map(ligne).join('') + '</div></details>' : '');
   } catch (e) {
     if (n !== _tarifsN) return;
     zone.innerHTML = '';
@@ -2287,20 +2296,21 @@ function etiquetteSendcloud(ref, sens, programmer) {
   if (!d || !d.reparation) return;
   var r = d.reparation, ct = r.contact || {}, versClient = sens !== 'aller' && sens !== 'sav';
   var adr = r.retour && r.retour.adresse && sens !== 'aller' ? r.retour : { nom: [ct.prenom, ct.nom].filter(Boolean).join(' '), adresse: ct.adresse, cp: ct.cp, ville: ct.ville };
-  _envoi = { ref: ref, sens: versClient ? 'retour' : sens, programmer: !!programmer && versClient };
+  var prevu = (sens === 'aller' ? (r.acompte || {}).etiquette : programmer && versClient ? r.retourAuto : null) || {};
+  _envoi = { ref: ref, sens: versClient ? 'retour' : sens, programmer: !!programmer && versClient, voulus: prevu.code ? [prevu.code] : [] };
   ouvrirFenetre({
     id: 'sc-fen', classe: 'fen-s1',
     titre: sens === 'sav' ? 'Accepter le retour' : sens === 'aller' ? 'Étiquette d\'envoi du client' : _envoi.programmer ? 'Étiquette de retour au paiement' : 'Étiquette d\'envoi',
     sous: escHtml([d.dossier, r.boitierNom].filter(Boolean).join(' · ')),
     html: '<p class="envoi-adr">' + icone('truck') + '<span>' + (versClient ? 'Vers ' : 'De ') + '<b>' + escHtml(adr.nom || d.nom) + '</b><br>' + (escHtml(adresseCourte(adr)) || '<span class="ko">Adresse manquante</span>') + '</span></p>'
-      + champPoids('sc', (_envoi.programmer && r.retourAuto && r.retourAuto.poids) || '1.5', 'tarifsEtiquette()')
+      + champPoids('sc', prevu.poids || '1.5', 'tarifsEtiquette()')
       + (sens === 'sav' ? '<div class="fr"><label for="sc-note">Message au client <span class="fr-opt">facultatif</span></label><textarea id="sc-note" rows="3" maxlength="600" placeholder="Joignez le câble, échange sous 48 h dès réception…"></textarea></div>' : '')
       + '<p class="fr-aide">' + (_envoi.programmer ? 'Rien n\'est créé ni payé maintenant. L\'étiquette vous arrive par e-mail dès que le client a réglé.' : versClient ? 'L\'étiquette est facturée par Sendcloud. Le client voit le suivi dans son espace.' : 'L\'étiquette est facturée par Sendcloud et envoyée au client par e-mail.') + '</p><p class="etat ko" id="sc-err" role="alert"></p>',
     pied: '<button type="button" class="btn-s" onclick="fermerFenetre(\'sc-fen\')">Annuler</button><button type="button" class="btn-p" id="sc-go" onclick="creerEtiquette()">' + (_envoi.programmer ? 'Programmer' : versClient ? 'Créer l\'étiquette' : 'Créer et envoyer au client') + '</button>'
   });
   tarifsEtiquette();
 }
-function tarifsEtiquette() { lireTarifs('sc', 'radio', function(x, i) { return i === 0; }); }
+function tarifsEtiquette() { lireTarifs('sc', 'radio', _envoi.voulus); }
 
 async function creerEtiquette(force) {
   var e = _envoi, d = trouverDemande(e.ref), o = tarifsCoches('sc')[0], poids = poidsColis('sc'), go = $('sc-go'), texte = go.textContent;
@@ -2360,17 +2370,22 @@ function demanderAcompte(ref) {
         return '<li><div>' + escHtml(x.label || '') + '</div>' + (x.pu > 0 || x.offert ? '<b>' + fmt(lineNetHT(x)) + ' HT</b>' : '<div class="unite"><input type="number" min="0" step="0.01" inputmode="decimal" data-i="' + i + '" aria-label="Prix HT de ' + escHtml(x.label || 'la ligne') + '" placeholder="Prix"/><span>€ HT</span></div>') + '</li>';
       }).join('') + '</ul>'
       + '<div class="fr"><label for="ac-montant">Acompte demandé, déduit de la facture</label><div class="unite"><input id="ac-montant" type="number" min="1" step="0.01" inputmode="decimal" value="' + (ac.montant || Number(memo('ar_acompte_rep', 0)) || AC_DEFAUT_TTC) + '"/><span>€ TTC</span></div></div>'
-      + '<h3 class="fen-st">Envoi du boîtier vers l\'atelier</h3><p class="fr-aide">Cochez les modes proposés au client : il choisit le sien juste avant de payer. L\'étiquette n\'est créée, et payée à Sendcloud, qu\'une fois l\'acompte réglé.</p>'
+      + '<h3 class="fen-st">Envoi du boîtier vers l\'atelier</h3><p class="fr-aide">Si vous cochez plusieurs modes, le client choisit le sien avant de payer. L\'étiquette n\'est payée à Sendcloud qu\'une fois l\'acompte réglé.</p>'
       + champPoids('ac', (ac.etiquette && ac.etiquette.poids) || memo('ar_acompte_poids', '1'), 'tarifsAcompte()') + '<p class="etat ko" id="ac-err" role="alert"></p>',
     pied: '<button type="button" class="btn-s" onclick="fermerFenetre(\'ac-fen\')">Annuler</button><button type="button" class="btn-p" onclick="validerAcompte()">Relire l\'e-mail</button>'
   });
   tarifsAcompte();
 }
-// Cochés d'avance : ceux déjà proposés sur ce dossier, sinon ceux de la dernière fois, sinon les 3 moins chers
+// Cochés d'avance : les modes déjà proposés sur ce dossier, sinon ceux du dernier acompte
+// demandé (lus dans les dossiers, donc les mêmes sur le téléphone et l'ordinateur)
 function tarifsAcompte() {
-  var ac = trouverDemande(_acompteRef).reparation.acompte || {}, voulus = (ac.options || []).map(function(o) { return o.code; });
-  if (!voulus.length) try { voulus = JSON.parse(memo('ar_acompte_options', '[]')); } catch (e) {}
-  lireTarifs('ac', 'checkbox', function(x, i, l) { return l.some(function(y) { return voulus.indexOf(y.code) >= 0; }) ? voulus.indexOf(x.code) >= 0 : i < 3; });
+  var modes = function(d) { return (((d.reparation || {}).acompte || {}).options || []).map(function(o) { return o.code; }); };
+  var voulus = modes(trouverDemande(_acompteRef));
+  if (!voulus.length) {
+    var dernier = _demandes.filter(function(d) { return modes(d).length; }).sort(function(a, b) { return String(b.reparation.acompte.demandeLe || '').localeCompare(String(a.reparation.acompte.demandeLe || '')); })[0];
+    if (dernier) voulus = modes(dernier);
+  }
+  lireTarifs('ac', 'checkbox', voulus);
 }
 
 // Totaux d'un document d'après ses lignes : mêmes règles que lireForm()
@@ -2427,7 +2442,6 @@ async function validerAcompte() {
   try {
     localStorage.setItem('ar_acompte_rep', String(montant));
     localStorage.setItem('ar_acompte_poids', String(poids || 1));
-    if (proposes.length) localStorage.setItem('ar_acompte_options', JSON.stringify(proposes.map(function(o) { return o.code; })));
   } catch (e) {}
   fermerFenetre('ac-fen');
   await envoyerDocument(doc.id);

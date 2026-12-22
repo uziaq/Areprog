@@ -149,11 +149,12 @@ async function payer(event) {
 
 // Acompte demandé sur un devis (dossier de réparation).
 // Modes d'envoi proposés au client (cochés dans la gestion) : `reparation.acompte.options`,
-// à défaut l'option unique `reparation.acompte.etiquette` des premières demandes.
+// à défaut l'option unique `reparation.acompte.etiquette` des premières demandes. Ceux
+// qui arrivent en point relais, proposés autrefois, sont retirés (cf. SC.enRelais).
 function optionsEnvoi(lead) {
   const ac = (lead && lead.reparation && lead.reparation.acompte) || {};
   const liste = Array.isArray(ac.options) && ac.options.length ? ac.options : ac.etiquette && ac.etiquette.code ? [ac.etiquette] : [];
-  return liste.filter((o) => o && o.code);
+  return liste.filter((o) => o && o.code && !SC.enRelais(o.code));
 }
 
 const jsonRep = (status, body) => ({ statusCode: status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
@@ -181,7 +182,7 @@ async function payerAcompte(db, d, jeton, q) {
     return jsonRep(200, {
       num: d.num || '', dossier: a.dossier || '', montant, ttc: P.round2(d.ttc),
       boitier: (lead && lead.reparation && lead.reparation.boitierNom) || '',
-      options: options.map((o) => ({ code: o.code, nom: o.nom || o.code, transporteur: o.transporteur || '' })),
+      options: options.map((o) => ({ code: o.code, nom: o.nom || o.code, detail: SC.depot(o.code) || o.transporteur || '' })),
     });
   }
   let envoi = '';
@@ -481,7 +482,7 @@ async function mailsAcompte(lead, d, montant, etiquette, erreurEtiquette) {
   const atelier = `<div style="${style}"><p>💶 Acompte payé en ligne : <strong>${escape(eur(montant))}</strong> — dossier <strong>${escape(lead.dossier)}</strong>, devis ${escape(d.num || '')} (${escape(lead.name || '')}).</p>`
     + (r.envoi !== 'postal' ? '<p>Dépôt à l\'atelier : appeler le client pour fixer le rendez-vous.</p>'
       : etiquette ? `<p>Étiquette d'envoi créée et envoyée au client${etiquette.transporteur ? ' (' + escape(etiquette.transporteur) + ')' : ''}${etiquette.suivi ? ', suivi ' + escape(etiquette.suivi) : ''}.</p>`
-      : `<p><strong>⚠️ Étiquette d'envoi non créée</strong>${erreurEtiquette ? ' : ' + escape(erreurEtiquette) : ''}. Créez-la depuis la gestion (onglet Réparations, « 📦 Étiquette d'envoi client »).</p>`)
+      : `<p><strong>⚠️ Étiquette d'envoi non créée</strong>${erreurEtiquette ? ' : ' + escape(erreurEtiquette) : ''}. Créez-la depuis la gestion : Dossiers, « Étiquette d'envoi du client ».</p>`)
     + '<p>L\'acompte est enregistré sur le devis et sera déduit de la facture créée depuis ce devis.</p></div>';
   await mail('acompte-atelier', NOTIF_TO_EMAIL, `💶 Acompte ${eur(montant)} — ${lead.dossier} — ${lead.name || ''}`, atelier, ct.email, lead.dossier);
 }
@@ -526,7 +527,7 @@ async function mailsCommande(lead, facture, montant) {
       ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],
       ['VIN', r.vin], ['Réf. d\'origine', r.ref]]
       .filter((l) => l[1]).map(([k, x]) => `<tr><td style="padding:3px 14px 3px 0;color:#666">${escape(k)}</td><td><strong>${escape(x)}</strong></td></tr>`).join('')
-    + '</table><p>À suivre dans la gestion, onglet Réparations.</p></div>';
+    + '</table><p>À suivre dans la gestion, écran Boutique.</p></div>';
   await mail('commande-atelier', NOTIF_TO_EMAIL, `🛒 Commande ${lead.dossier} — ${r.boitierNom} — ${eur(montant)}`, atelier, ct.email, lead.dossier);
 }
 
