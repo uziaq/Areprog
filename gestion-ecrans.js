@@ -913,7 +913,8 @@ function ligneDoc(d, idx, sansClient) {
 
 // ── Encaissements : tous les règlements reçus, à pointer sur le relevé ──
 // Un acompte versé sur un devis compte tant que ce devis n'est pas facturé
-// (ensuite, il est repris sur la facture).
+// (ensuite, il est repris sur la facture). Une facture payée sans détail compte à
+// sa date, sans mode : le bouton « Préciser » permet de la compléter.
 function encaissements(docs) {
   docs = docs || loadDocs();
   var idx = indexFactures(docs), groupes = {}, out = [];
@@ -921,6 +922,8 @@ function encaissements(docs) {
   docs.forEach(function(d) {
     if (d.type === 'ordre' || (d.type === 'devis' && (idx[d.num] || d.acompteTransfere || groupes[d.demandeRef]))) return;
     docReglements(d).forEach(function(p) { out.push({ p: p, d: d }); });
+    var flou = factureEmise(d) && d.statut === 'payé' ? docSansDetail(d) : 0;
+    if (flou > 0.005) out.push({ p: { date: d.date, montant: flou, mode: '', sansDetail: true }, d: d });
   });
   return out.sort(function(a, b) { return String(b.p.date || '').localeCompare(String(a.p.date || '')); });
 }
@@ -934,19 +937,19 @@ function encaissementsFiltres() {
 }
 
 function renderEncaissements() {
-  var tous = encaissementsFiltres(), aPointer = tous.filter(function(e) { return !e.p.pointe; });
-  $('liste-filtres').innerHTML = filtres([['', 'Tous', tous.length], ['pointer', 'À pointer', aPointer.length]], _ventes.statut, 'filtrerVentes');
-  var l = _ventes.statut === 'pointer' ? aPointer : tous;
-  if (!l.length) { $('liste-body').innerHTML = _ventes.statut === 'pointer' && tous.length ? vide('check', 'Tout est pointé') : vide('card', 'Aucun encaissement', 'Les paiements enregistrés sur vos factures apparaissent ici.'); return; }
+  var tous = encaissementsFiltres(), flous = tous.filter(function(e) { return e.p.sansDetail; }), aPointer = tous.filter(function(e) { return !e.p.pointe && !e.p.sansDetail; }), f = _ventes.statut;
+  $('liste-filtres').innerHTML = filtres([['', 'Tous', tous.length], ['pointer', 'À pointer', aPointer.length]].concat(flous.length || f === 'preciser' ? [['preciser', 'Sans détail', flous.length]] : []), f, 'filtrerVentes');
+  var l = f === 'pointer' ? aPointer : f === 'preciser' ? flous : tous;
+  if (!l.length) { $('liste-body').innerHTML = f && tous.length ? vide('check', f === 'pointer' ? 'Tout est pointé' : 'Tout est détaillé') : vide('card', 'Aucun encaissement', 'Les paiements enregistrés sur vos factures apparaissent ici.'); return; }
   var total = 0, modes = {};
-  l.forEach(function(e) { total += e.p.montant || 0; var m = e.p.mode || 'Autre'; modes[m] = (modes[m] || 0) + (e.p.montant || 0); });
+  l.forEach(function(e) { total += e.p.montant || 0; var m = e.p.mode || 'Mode non précisé'; modes[m] = (modes[m] || 0) + (e.p.montant || 0); });
   $('liste-body').innerHTML = '<div class="ligs"><div class="lig lig-paie lig-tete" aria-hidden="true"><span>Date</span><span>Client</span><span>Règlement</span><span class="lig-m">Montant</span><span class="lig-a">Pointé</span></div>'
     + l.slice(0, _ventes.nb).map(function(e) {
       return '<div class="lig lig-paie"><span class="num">' + fmtDate(e.p.date) + '</span>'
         + '<div><div class="lig-t">' + escHtml(e.d.cn || 'Sans client') + '</div><button type="button" class="lien" onclick="ouvrirDoc(' + e.d.id + ')">' + escHtml(e.d.num || 'Voir') + '</button></div>'
-        + '<div><div>' + escHtml(e.p.mode || 'Mode non précisé') + '</div><div class="lig-s">' + escHtml([e.p.ref, e.p.note].filter(Boolean).join(' · ')) + '</div></div>'
+        + '<div><div>' + escHtml(e.p.mode || 'Mode non précisé') + '</div><div class="lig-s">' + (e.p.sansDetail ? '<button type="button" class="lien" onclick="openPaiementModal(' + e.d.id + ')">Préciser</button>' : escHtml([e.p.ref, e.p.note].filter(Boolean).join(' · '))) + '</div></div>'
         + '<div class="lig-m">' + fmt(e.p.montant) + '</div>'
-        + '<div class="lig-a"><input type="checkbox" aria-label="Vu sur le relevé bancaire"' + (e.p.pointe ? ' checked' : '') + ' onchange="togglePointePaiement(' + e.d.id + ',\'' + escHtml(String(e.p.id)) + '\',this.checked)"/></div></div>';
+        + (e.p.sansDetail ? '<div class="lig-a lig-vide"></div></div>' : '<div class="lig-a"><input type="checkbox" aria-label="Vu sur le relevé bancaire"' + (e.p.pointe ? ' checked' : '') + ' onchange="togglePointePaiement(' + e.d.id + ',\'' + escHtml(String(e.p.id)) + '\',this.checked)"/></div></div>');
     }).join('') + '</div>'
     + '<div class="liste-pied"><span>' + pluriel(l.length, 'encaissement') + ' · <b>' + fmt(total) + '</b></span><span>' + Object.keys(modes).sort(function(a, b) { return modes[b] - modes[a]; }).map(function(m) { return escHtml(m) + ' <b>' + fmt(modes[m]) + '</b>'; }).join(' · ') + '</span></div>'
     + (l.length > _ventes.nb ? '<button type="button" class="btn-s liste-plus" onclick="plusDeVentes()">Afficher la suite (' + (l.length - _ventes.nb) + ')</button>' : '');
@@ -964,7 +967,7 @@ function togglePointePaiement(docId, pid, val) {
 function exportEncaissements() {
   var l = encaissementsFiltres();
   telechargerCSV('encaissements', [['Date', 'Montant', 'Mode', 'Référence', 'Note', 'Document', 'Client', 'Total du document TTC', 'Pointé']].concat(l.map(function(e) {
-    return [e.p.date, nbCSV(e.p.montant), e.p.mode, e.p.ref, e.p.note, e.d.num, e.d.cn, nbCSV(e.d.ttc), e.p.pointe ? 'Oui' : 'Non'];
+    return [e.p.date, nbCSV(e.p.montant), e.p.mode || 'Non précisé', e.p.ref, e.p.note, e.d.num, e.d.cn, nbCSV(e.d.ttc), e.p.pointe ? 'Oui' : 'Non'];
   })));
   toast(pluriel(l.length, 'encaissement exporté', 'encaissements exportés'), 'ok');
 }
@@ -975,7 +978,7 @@ function ouvrirDoc(id) { fiche('doc-' + id, function() { peindreDoc(id); }); }
 function peindreDoc(id) {
   var docs = loadDocs(), d = docs.find(function(x) { return x.id === id; });
   if (!d) { if (panneauOuvert('doc-' + id)) fermerPanneau(); else toast('Ce document n\'existe plus', 'attention'); return; }
-  var idx = indexFactures(docs), e = etatDoc(d, idx), a = actionDoc(d, idx), cl = clientDuDoc(d), fact = d.type === 'facture', regl = docReglements(d);
+  var idx = indexFactures(docs), e = etatDoc(d, idx), a = actionDoc(d, idx), cl = clientDuDoc(d), fact = d.type === 'facture', regl = docReglements(d), flou = fact && d.statut === 'payé' ? docSansDetail(d) : 0;
   var titre = nomDoc(d.type) + ' ' + (d.num || '');
   var veh = nomVeh(d), dem = d.demandeRef || d.complementDe ? trouverDemande(d.complementDe || d.demandeRef) : null;
   var infos = [];
@@ -999,15 +1002,15 @@ function peindreDoc(id) {
   if (d.accordUsage && d.accordUsage.ok) h.push([d.accordUsage.date, 'Usage hors voie publique accepté', d.accordUsage.mode]);
 
   var html = '<div class="recap"><div><span>Total TTC</span><b>' + fmt(d.ttc) + '</b></div><div><span>HT</span><b>' + fmt(d.ht) + '</b></div>'
-      + (fact ? '<div><span>Encaissé</span><b>' + fmt(docEncaisse(d)) + '</b></div><div><span>Reste dû</span><b>' + fmt(d.statut === 'annulé' ? 0 : docResteDu(d)) + '</b></div>' : '') + '</div>'
+      + (fact ? '<div><span>Encaissé</span><b>' + fmt(docRecu(d)) + '</b></div><div><span>Reste dû</span><b>' + fmt(d.statut === 'annulé' ? 0 : docResteDu(d)) + '</b></div>' : '') + '</div>'
     + '<section class="pan-s"><dl class="infos">' + infos.map(function(x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></section>'
     + '<section class="pan-s"><h3 class="pan-h">Prestations</h3>' + ((d.lines || []).length ? '<ul class="plig">' + d.lines.map(function(l) {
         return '<li><div><div>' + escHtml(l.label || 'Ligne sans titre') + (l.aValider ? ' <span class="tag tag-att">À vérifier</span>' : '') + '</div>'
           + '<div class="lig-s">' + escHtml([l.qte > 1 ? l.qte + ' × ' + fmt(l.pu) : '', l.desc].filter(Boolean).join(' · ')) + '</div></div><b>' + (l.offert ? 'Offert' : fmt(lineNetHT(l))) + '</b></li>';
       }).join('') + '</ul>' : '<p class="vide">Aucune prestation.</p>') + '</section>'
-    + (regl.length ? '<section class="pan-s"><h3 class="pan-h">Paiements reçus</h3><ul class="plig">' + regl.map(function(p) {
+    + (regl.length || flou > 0.005 ? '<section class="pan-s"><h3 class="pan-h">Paiements reçus</h3><ul class="plig">' + regl.map(function(p) {
         return '<li><div><div>' + escHtml(p.mode || 'Règlement') + '</div><div class="lig-s">' + escHtml([fmtDate(p.date), p.ref, p.note].filter(Boolean).join(' · ')) + '</div></div><b>' + fmt(p.montant) + '</b></li>';
-      }).join('') + '</ul></section>' : '')
+      }).join('') + (flou > 0.005 ? '<li><div><div>Mode non précisé</div><div class="lig-s"><button type="button" class="lien" onclick="openPaiementModal(' + d.id + ')">Préciser</button></div></div><b>' + fmt(flou) + '</b></li>' : '') + '</ul></section>' : '')
     + (h.length ? '<section class="pan-s"><h3 class="pan-h">Suivi</h3>' + frise(h) + '</section>' : '')
     + (d.nint ? '<section class="pan-s"><h3 class="pan-h">Notes internes</h3><p class="note-int">' + escHtml(d.nint).replace(/\n/g, '<br>') + '</p></section>' : '');
   ouvrirPanneau({
@@ -2104,7 +2107,7 @@ function paintRepStats(el) {
       var part = partHtDossier(f, refDemande(d));
       ca += part; ligne(d).ca += part;
       if (d.reparation.profil === 'pro') caPro += part;
-      if (!vues[f.id]) { vues[f.id] = 1; encaisse += docEncaisse(f); }
+      if (!vues[f.id]) { vues[f.id] = 1; encaisse += docRecu(f); }
     });
   });
   var l = Object.keys(par).map(function(k) { return par[k]; }).sort(function(a, b) { return b.ca - a.ca || b.dossiers - a.dossiers; });
@@ -2954,7 +2957,7 @@ function statsBoutique(cmds, docs, achat, debut) {
     var encTTC = Number(b.paiement.montant) || (calcTTC + livTTC);
     var clTTC = 0, clHT = 0;
     clonageDe(d).forEach(function(f) {
-      var enc = docEncaisse(f);
+      var enc = docRecu(f);
       clTTC += enc;
       clHT += f.ttc ? enc * (f.ht || 0) / f.ttc : enc / TVA;
     });
@@ -3389,7 +3392,7 @@ function exportCSV() {
   telechargerCSV('documents', [['Numéro', 'Type', 'Date', 'Client', 'Véhicule', 'Immat', 'Montant HT', 'Remise totale', 'TVA', 'Montant TTC', 'Statut', 'Prestations', 'Encaissé', 'Reste dû', 'Paiements']].concat(l.map(function(d) {
     var f = d.type === 'facture';
     return [d.num, DOC_NOMS[d.type], fmtDate(d.date), d.cn, [d.vm, d.vmo].filter(Boolean).join(' '), d.vim, nbCSV(d.ht), nbCSV(d.remiseTotale), nbCSV(d.tva), nbCSV(d.ttc), libelleStatut(d.statut, d.type), resumePrestations(d),
-      f ? nbCSV(docEncaisse(d)) : '', f && d.statut !== 'annulé' ? nbCSV(docResteDu(d)) : '',
+      f ? nbCSV(docRecu(d)) : '', f && d.statut !== 'annulé' ? nbCSV(docResteDu(d)) : '',
       docReglements(d).map(function(r) { return [fmtDate(r.date), nbCSV(r.montant), r.mode, r.ref].filter(Boolean).join(' '); }).join(' | ')];
   })));
   toast(l.length > 1 ? l.length + ' documents exportés' : '1 document exporté', 'ok');

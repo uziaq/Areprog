@@ -384,7 +384,15 @@ function docReglements(d) {
   return list.concat(d.paiements || []);
 }
 function docEncaisse(d) { return docReglements(d).reduce((s, p) => s + (p.montant || 0), 0); }
-function docResteDu(d) { return Math.max(0, round2((d.ttc || 0) - docEncaisse(d))); }
+// Comme gestion.js : `docSansDetail` = part qu'aucun paiement enregistré n'explique ;
+// une facture marquée « payée » ne doit plus rien, même sans paiement détaillé.
+function docSansDetail(d) { return Math.max(0, round2((d.ttc || 0) - docEncaisse(d))); }
+function docResteDu(d) { return d.statut === 'payé' ? 0 : docSansDetail(d); }
+// Ce qui a été reçu : les paiements, puis la part payée sans détail à la date de la facture
+function docRecus(d) {
+  const flou = d.statut === 'payé' ? docSansDetail(d) : 0;
+  return docReglements(d).concat(flou > 0 ? [{ date: d.date, montant: flou, mode: '' }] : []);
+}
 
 async function allDocs() {
   const snap = await db().collection('docs').get();
@@ -650,7 +658,7 @@ const TOOLS = [
       const factures = docs.filter((d) => d.type === 'facture' && d.statut !== 'annulé');
       const duMois = factures.filter((d) => (d.date || '').startsWith(mois));
       let encaisseMois = 0;
-      factures.forEach((d) => docReglements(d).forEach((p) => { if ((p.date || '').startsWith(mois)) encaisseMois += p.montant || 0; }));
+      factures.forEach((d) => docRecus(d).forEach((p) => { if ((p.date || '').startsWith(mois)) encaisseMois += p.montant || 0; }));
       const impayees = factures.filter((d) => d.statut !== 'payé' && docResteDu(d) > 0);
       const devisAttente = docs.filter((d) => d.type === 'devis' && ['créé', 'envoyé'].includes(d.statut));
       const auj = todayParis(), j7 = todayParis(7);
@@ -904,7 +912,7 @@ const TOOLS = [
         vehiculeDetail: { marque: d.vm, modele: d.vmo, motorisation: d.vmot, annee: d.van, immat: d.vim, km: d.vkm },
         lignes: (d.lines || []).map((l) => ({ label: l.label, qte: l.qte, pu: l.pu, desc: l.desc || undefined, remise: l.remise || undefined, remiseType: l.remise ? l.remiseType : undefined, offert: l.offert || undefined, totalHT: round2(lineNetHT(l)) })),
         notes: d.notes || '', notesInternes: d.nint || '',
-        paiements: docReglements(d), encaisse: round2(docEncaisse(d)),
+        paiements: docReglements(d), encaisse: round2(docRecus(d).reduce((s, p) => s + (p.montant || 0), 0)),
       });
     },
   },
@@ -1432,7 +1440,7 @@ const TOOLS = [
         d.paiements = d.paiements.filter((x) => String(x.id) !== pid);
         upd.paiements = d.paiements;
         // Comme gestion.js : une facture "payée" qui ne l'est plus repasse en "envoyé"
-        if (d.statut === 'payé' && docResteDu(d) > 0.005) upd.statut = d.statut = 'envoyé';
+        if (d.statut === 'payé' && docSansDetail(d) > 0.005) upd.statut = d.statut = 'envoyé';
       } else {
         p.pointe = a.action === 'pointer';
         upd.paiements = d.paiements;
@@ -1763,7 +1771,7 @@ const TOOLS = [
       const devis = docs.filter((d) => d.type === 'devis' && dans(d));
       const parMois = {};
       factures.forEach((d) => { const m = d.date.slice(0, 7); parMois[m] = parMois[m] || { factureTTC: 0, nbFactures: 0, encaisse: 0 }; parMois[m].factureTTC += d.ttc || 0; parMois[m].nbFactures++; });
-      docs.filter((d) => d.type === 'facture' && d.statut !== 'annulé').forEach((d) => docReglements(d).forEach((p) => {
+      docs.filter((d) => d.type === 'facture' && d.statut !== 'annulé').forEach((d) => docRecus(d).forEach((p) => {
         if ((p.date || '') >= du && (p.date || '') <= au) { const m = p.date.slice(0, 7); parMois[m] = parMois[m] || { factureTTC: 0, nbFactures: 0, encaisse: 0 }; parMois[m].encaisse += p.montant || 0; }
       }));
       const presta = {}, clients = {};

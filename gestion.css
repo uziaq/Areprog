@@ -543,6 +543,8 @@ body.pan-ouvert{overflow:hidden}
 .paie-l{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .paie-l:last-child{margin-bottom:16px}
 .paie-l:first-child{border-top:none;padding-top:0}
+.paie-flou{margin:0 0 16px}
+.paie-l+.paie-flou{border-top:1px solid var(--line);padding-top:8px}
 #paie-reste.is-att{color:var(--amber)}
 .liste-pied{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 4px 0;color:var(--muted);font-size:13.5px}
 .liste-pied b{color:var(--text);font-variant-numeric:tabular-nums}
@@ -570,7 +572,7 @@ body.pan-ouvert{overflow:hidden}
   .lig-paie>:nth-child(3){order:5;grid-column:1/-1}
   .lig-paie>:nth-child(4){order:2;padding-right:8px}
   .lig-paie>:nth-child(5){order:4;justify-content:flex-end;padding-right:8px}
-  .lig-paie:not(.lig-tete)>.lig-a::before{content:'Pointé';font-size:13px;color:var(--muted)}
+  .lig-paie:not(.lig-tete)>.lig-a:not(.lig-vide)::before{content:'Pointé';font-size:13px;color:var(--muted)}
 }
 
 /* ── 10. FORMULAIRE DEVIS / FACTURE ──────────────────────────────────── */

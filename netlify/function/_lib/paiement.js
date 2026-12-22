@@ -18,7 +18,10 @@ function reglements(d) {
   if (d.acompte && d.acompte.recu) list.push({ montant: d.acompte.montant || 0 });
   return list.concat(d.paiements || []);
 }
+// Une facture marquée « payée » dans la gestion ne doit plus rien, même si son
+// paiement n'a pas été détaillé (espèces, virement…) : jamais de second paiement.
 function resteDu(d) {
+  if (d.statut === 'payé') return 0;
   const encaisse = reglements(d).reduce((s, p) => s + (Number(p.montant) || 0), 0);
   return Math.max(0, round2((d.ttc || 0) - encaisse));
 }
