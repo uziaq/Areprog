@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="robots" content="noindex, nofollow"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>AREPROG — Devis & Factures</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>AREPROG — Gestion</title>
 <!-- jsPDF + html2canvas : chargés dynamiquement après DOMContentLoaded -->
 <!-- Auth : Firebase Authentication -->
 <!-- PWA Manifest pour installation iOS/Android -->
@@ -12,41 +12,44 @@
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="AREPROG"/>
-<meta name="theme-color" content="#f4f5f7" id="theme-color-meta"/>
+<meta name="theme-color" content="#ffffff" id="theme-color-meta"/>
 <script>(function(){try{var t=localStorage.getItem('ar_theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
-<!-- Catalogue des codages/options par véhicule (onglet "Options codage") -->
+<!-- Catalogue des codages/options par véhicule (écran « Options codage ») -->
 <script src="codages-data.js?v=20260824"></script>
 <script src="/boutique-data.js?v=202612152"></script>
 <script src="/reparation-data.js?v=20261213"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
+<!-- Barlow Condensed et JetBrains Mono servent aux documents imprimés et au logo -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"/>
-<link rel="stylesheet" href="/gestion.css?v=202612222"/>
+<link rel="stylesheet" href="/gestion.css?v=202612223"/>
 </head>
 <body>
 
-<!-- LOGIN -->
+<!-- CONNEXION -->
 <div id="login-screen">
-  <div class="login-box">
-    <div class="login-logo">ARE<span>PROG</span></div>
+  <form class="login-box" onsubmit="event.preventDefault();if(typeof doLogin==='function')doLogin()">
+    <div class="tb-brand login-logo">ARE<span>PROG</span></div>
     <div class="login-sub">Espace professionnel</div>
-    <div class="lf"><label>Email</label><input id="l-email" type="email" placeholder="" autocomplete="email"/></div>
-    <div class="lf"><label>Mot de passe</label><input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"/></div>
-    <button class="login-btn" id="login-btn" onclick="if(typeof doLogin==='function')doLogin()">Se connecter →</button>
-    <div class="login-err" id="lerr" style="display:none"></div>
-  </div>
+    <div class="fr"><label for="l-email">Adresse e-mail</label><input id="l-email" type="email" autocomplete="email"/></div>
+    <div class="fr"><label for="l-pass">Mot de passe</label><input id="l-pass" type="password" autocomplete="current-password"/></div>
+    <button type="submit" class="btn-p login-btn" id="login-btn">Se connecter</button>
+    <div class="login-err" id="lerr" role="alert" style="display:none"></div>
+  </form>
 </div>
 
-<!-- APP -->
+<!-- APPLICATION -->
 <div id="app">
-  <!-- Icônes de navigation (trait 1,5 px, currentColor) -->
+  <!-- Icônes (trait 1,5 px, currentColor), utilisées par icone('nom') -->
   <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
     <defs>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2"/><path d="M6 9.6V20h12V9.6M10 20v-5.5h4V20"/></symbol>
       <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.5 13.5h4.25l1.5 2.5h5.5l1.5-2.5h4.25"/><path d="M5.6 5.5h12.8l2.1 8v4.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5v-4.5z"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="10" y="10" width="4" height="4" rx=".5"/><path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3"/></symbol>
       <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5.2 5.2l-8.6 8.6a2.1 2.1 0 0 1-3-3l8.6-8.6a4 4 0 0 1-2.2-2.2z"/><path d="M14.7 6.3 17.5 3.5a4 4 0 0 1 3 3l-2.8 2.8"/></symbol>
       <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-2.5-1.5-2 1.5-1.5-1.5-1.5 1.5-2-1.5L6 20.5z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></symbol>
       <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="m4 7 8 6 8-6"/></symbol>
@@ -59,102 +62,123 @@
       <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9.5 20.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5h4.5"/><path d="M16 16.5 20.5 12 16 7.5M20.5 12h-11"/></symbol>
       <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.2 17.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13.5 4-4.5"/><circle cx="12" cy="13.5" r="1.2"/></symbol>
       <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></symbol>
       <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
       <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="1.5"/><path d="M2.5 10h19M6 15h4"/></symbol>
+      <symbol id="i-euro" viewBox="0 0 24 24"><path d="M18 6.4A7 7 0 1 0 18 17.6M4 10.4h9M4 13.6h9"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16.5"/><path d="M7 16.5v-4M12 16.5v-9M17 16.5v-6"/></symbol>
       <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5l-4-6.5-6.5-4z"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-4.9"/></symbol>
+      <symbol id="i-coche" viewBox="0 0 24 24"><path d="m5 12.8 4.5 4.4L19 7.5"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.5 21 19.5H3z"/><path d="M12 10v4.5M12 17h.01"/></symbol>
       <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M10.5 6.5 5 12l5.5 5.5"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11H9"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></symbol>
+      <symbol id="i-droite" viewBox="0 0 24 24"><path d="m9.5 6.5 5.5 5.5-5.5 5.5"/></symbol>
+      <symbol id="i-gauche" viewBox="0 0 24 24"><path d="M14.5 6.5 9 12l5.5 5.5"/></symbol>
       <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M13.5 3.5v5h5"/></symbol>
+      <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 8.5h7M8.5 12h4"/></symbol>
       <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><path d="M15.5 5.5a3.2 3.2 0 0 1 0 6M17.6 14.8c1.9.8 3.1 2.4 3.4 4.7"/></symbol>
+      <symbol id="i-building" viewBox="0 0 24 24"><path d="M5 20.5v-16h9v16M14 9.5h5v11M3.5 20.5h17"/><path d="M8 8h3M8 11.5h3M8 15h3"/></symbol>
       <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16.5V12l2-5h12l2 5v4.5"/><path d="M3.5 12h17v4.5h-17zM6.5 19v-2.5M17.5 19v-2.5"/><path d="M7 14.2h.01M17 14.2h.01"/></symbol>
+      <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5.5 8h13l1 12.5h-15z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/></symbol>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3.5 8 4v9l-8 4-8-4v-9z"/><path d="m4 7.5 8 4 8-4M12 11.5v9"/></symbol>
+      <symbol id="i-truck" viewBox="0 0 24 24"><path d="M5.5 16.8H3V6.5h11v10.3H9.4M14 10h4l3 3.4v3.4h-2.1M15 16.8h-1"/><circle cx="7.4" cy="17.2" r="1.9"/><circle cx="17" cy="17.2" r="1.9"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.4 4h3l1.5 4-2 1.4a10.6 10.6 0 0 0 5.7 5.7l1.4-2 4 1.5v3a1.6 1.6 0 0 1-1.7 1.6C10.9 18.7 5.3 13.1 4.8 5.7A1.6 1.6 0 0 1 6.4 4z"/></symbol>
+      <symbol id="i-message" viewBox="0 0 24 24"><path d="M20.5 11.8a8.2 8.2 0 0 1-12 7.3L4 20.5l1.4-4.3A8.2 8.2 0 1 1 20.5 11.8z"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.45 5.1 5.55.75-4.05 3.9 1 5.55L12 16.6l-4.95 2.7 1-5.55L4 9.85l5.55-.75z"/></symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m11 5 1.9 5.1L18 12l-5.1 1.9L11 19l-1.9-5.1L4 12l5.1-1.9z"/><path d="M18.5 3.5v4M16.5 5.5h4"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3.5 5.5 13.5H11l-1 7 7.5-10H12z"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.5 4H20v7.5L11.5 20 4 12.5z"/><path d="M16 8h.01"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15zM10 21h4"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 5.8A9.3 9.3 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.7 3.4M6.5 7.3A15.5 15.5 0 0 0 2.5 12S6 18.5 12 18.5a9.5 9.5 0 0 0 4.3-1M4 4l16 16"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14.5 5.5 4 4L8 20H4v-4z"/><path d="m12.5 7.5 4 4"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 13.5V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 19V8a1.5 1.5 0 0 1 1.5-1.5H11"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M4.5 19.5h15"/></symbol>
+      <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H4.5v-6.5A1.5 1.5 0 0 1 6 9h12a1.5 1.5 0 0 1 1.5 1.5V17H17"/><path d="M7 14h10v6H7z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 10.5v6M13.5 10.5v6"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+      <symbol id="i-columns" viewBox="0 0 24 24"><rect x="3.5" y="5" width="4.6" height="14" rx="1"/><rect x="9.7" y="5" width="4.6" height="9.5" rx="1"/><rect x="15.9" y="5" width="4.6" height="12" rx="1"/></symbol>
+      <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+      <symbol id="i-clip" viewBox="0 0 24 24"><path d="m19 11.5-7.3 7.3a4.5 4.5 0 0 1-6.4-6.4l7.8-7.8a3 3 0 0 1 4.3 4.3l-7.6 7.6a1.5 1.5 0 0 1-2.1-2.1l6.8-6.8"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     </defs>
   </svg>
 
-  <div class="topbar">
-    <div class="topbar-row1">
+  <!-- MENU : colonne fixe sur ordinateur, tiroir sur téléphone.
+       Chaque bouton porte data-tab (un nom de ECRANS) et, pour les listes
+       de documents, data-view. showTab() → syncNav() allume le bon bouton. -->
+  <aside class="side" id="side" aria-label="Menu">
+    <div class="side-tete">
       <div class="tb-brand">ARE<span>PROG</span></div>
-      <!-- Rubriques (desktop) — sur mobile : barre d'onglets en bas (#bottom-nav) -->
-      <nav class="tb-rubs" aria-label="Rubriques du back-office">
-        <button class="nr" data-rubric="traiter" onclick="showRubrique('traiter')"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg><span>À traiter</span><span class="nav-badge" data-badge="traiter" hidden></span></button>
-        <button class="nr" data-rubric="atelier" onclick="showRubrique('atelier')"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg><span>Atelier</span></button>
-        <button class="nr" data-rubric="ventes" onclick="showRubrique('ventes')"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg><span>Ventes</span></button>
-        <button class="nr" data-rubric="comm" onclick="showRubrique('comm')"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>Communication</span></button>
-        <button class="nr" data-rubric="reglages" onclick="showRubrique('reglages')"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>Réglages</span></button>
-      </nav>
-      <div class="tb-right">
-        <button type="button" class="tb-search" onclick="openQuickSearch()" aria-label="Rechercher (Ctrl+K)" aria-haspopup="dialog" title="Recherche rapide (Ctrl+K)">
-          <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="tb-search-txt">Rechercher…</span><kbd class="tb-search-kbd" id="tb-search-kbd">Ctrl K</kbd>
-        </button>
-        <button type="button" class="btn-p tb-new" onclick="newDoc()" title="Nouveau document (N)"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Nouveau</span></button>
-        <div class="tb-actions">
-          <a href="/perf" target="_blank" rel="noopener" class="tb-icon-btn tb-perf-link" title="Analyse de performance des pages publiques (PageSpeed Insights)" aria-label="Analyse de performance (nouvel onglet)"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg></a>
-          <button id="theme-toggle-btn" class="tb-icon-btn" onclick="toggleTheme()" title="Mode sombre / clair" aria-label="Basculer le mode sombre / clair"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></button>
-          <button class="tb-icon-btn tb-kbd-btn" onclick="$('shortcuts-modal').classList.add('open')" title="Raccourcis clavier (?)" aria-label="Raccourcis clavier"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
-          <button class="tb-icon-btn tb-logout" onclick="doLogout()" title="Déconnexion" aria-label="Déconnexion"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg></button>
-        </div>
+      <button type="button" class="ibtn side-x" onclick="fermerCoulisse()" aria-label="Fermer le menu"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <nav class="side-nav" aria-label="Écrans">
+      <button class="nb" data-tab="today" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Accueil</span></button>
+      <button class="nb" data-tab="agenda" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><span>Agenda</span></button>
+      <button class="nb" data-tab="reparations" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg><span>Dossiers</span><span class="nb-n" data-badge="reparations" hidden></span></button>
+      <button class="nb" data-tab="carnet" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Clients</span></button>
+      <div class="side-grp">Ventes</div>
+      <button class="nb" data-tab="demandes" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg><span>Demandes du site</span><span class="nb-n" data-badge="demandes" hidden></span></button>
+      <button class="nb" data-tab="liste" data-view="devis" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Devis</span></button>
+      <button class="nb" data-tab="liste" data-view="factures" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg><span>Factures</span></button>
+      <button class="nb" data-tab="boutique" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg><span>Boutique</span><span class="nb-n" data-badge="boutique" hidden></span></button>
+      <button class="nb" data-tab="stats" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Finances</span></button>
+    </nav>
+    <div class="side-bas">
+      <button class="nb" data-tab="mail" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>E-mails</span><span class="nb-n is-warn" data-badge="mailsauto" hidden></span></button>
+      <details class="side-plus" id="side-plus">
+        <summary class="nb"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg><span>Autres outils</span><svg class="ic nb-chev" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+        <button class="nb nb-2" data-tab="parc" onclick="navGo(this)"><span>Parc auto</span></button>
+        <button class="nb nb-2" data-tab="codage" onclick="navGo(this)"><span>Options codage</span></button>
+        <button class="nb nb-2" data-tab="liste" data-view="ordres" onclick="navGo(this)"><span>Ordres de réparation</span></button>
+      </details>
+      <button class="nb" data-tab="reglages" onclick="navGo(this)"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>Réglages</span></button>
+      <!-- État de la synchronisation Firebase -->
+      <div class="side-sync" id="sync-bar">
+        <span class="sync-dot" id="sync-dot"></span>
+        <span class="side-sync-t"><span id="sync-status">Connexion…</span><span id="sync-last"></span></span>
+        <span id="rappel-heartbeat" title="Dernière vérification des rappels de rendez-vous"></span>
       </div>
     </div>
-    <!-- Sous-onglets : chaque bouton porte data-tab (id d'onglet de TABS) et,
-         pour les vues filtrées de la Liste, data-view. showTab() → syncNav()
-         en déduit la rubrique et le sous-onglet actifs. -->
-    <nav class="tb-nav" aria-label="Sous-rubriques">
-      <div class="tb-sub" data-rubric="traiter" role="group" aria-label="À traiter">
-        <button class="nb" data-tab="today" onclick="navGo(this)">Aujourd'hui</button>
-        <button class="nb" data-tab="dash" onclick="navGo(this)">Tableau de bord</button>
-        <button class="nb" data-tab="demandes" onclick="navGo(this)">Demandes web <span id="dem-badge" class="dem-badge" hidden></span></button>
-        <button class="nb" data-tab="reparations" onclick="navGo(this)">Réparations <span class="dem-badge" data-badge="reparations" hidden></span></button>
-        <button class="nb" data-tab="boutique" onclick="navGo(this)">Boutique <span class="dem-badge" data-badge="boutique" hidden></span></button>
-        <button class="nb" data-tab="envois" onclick="navGo(this)">Envois à valider <span class="dem-badge" data-badge="envois" hidden></span></button>
-        <button class="nb" data-tab="liste" data-view="impayes" onclick="navGo(this)">Impayés <span class="dem-badge dem-badge-warn" data-badge="impayes" hidden></span></button>
-      </div>
-      <div class="tb-sub" data-rubric="atelier" role="group" aria-label="Atelier">
-        <button class="nb" data-tab="agenda" onclick="navGo(this)">Agenda</button>
-        <button class="nb" data-tab="carnet" onclick="navGo(this)">Clients</button>
-        <button class="nb" data-tab="parc" onclick="navGo(this)">Parc auto</button>
-      </div>
-      <div class="tb-sub" data-rubric="ventes" role="group" aria-label="Ventes">
-        <button class="nb" data-tab="liste" onclick="navGo(this)">Documents</button>
-        <button class="nb" data-tab="form" onclick="navGo(this)">Nouveau</button>
-        <button class="nb" data-tab="liste" data-view="encaissements" onclick="navGo(this)">Encaissements</button>
-      </div>
-      <div class="tb-sub" data-rubric="comm" role="group" aria-label="Communication">
-        <button class="nb" data-tab="mail" onclick="navGo(this)">Mail</button>
-        <button class="nb" data-tab="envoyes" onclick="navGo(this)">Envoyés</button>
-        <button class="nb" data-tab="mailsauto" onclick="navGo(this)">Mails auto <span class="dem-badge dem-badge-warn" data-badge="mailsauto" hidden></span></button>
-      </div>
-      <div class="tb-sub" data-rubric="reglages" role="group" aria-label="Réglages">
-        <button class="nb" data-tab="services" onclick="navGo(this)">Catalogue</button>
-        <button class="nb" data-tab="template" onclick="navGo(this)">Template</button>
-        <button class="nb" data-tab="codage" onclick="navGo(this)">Options codage</button>
-        <button class="nb" data-tab="stats" onclick="navGo(this)">Stats</button>
-      </div>
-    </nav>
-  </div>
-  <!-- Mobile (< 768 px) : barre d'onglets fixe en bas -->
-  <nav class="bottom-nav" id="bottom-nav" aria-label="Rubriques">
-    <button class="bn-item" data-rubric="traiter" onclick="showRubrique('traiter')"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg><span class="nav-badge" data-badge="traiter" hidden></span></span><span>À traiter</span></button>
-    <button class="bn-item" data-rubric="atelier" onclick="showRubrique('atelier')"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg></span><span>Atelier</span></button>
-    <button class="bn-new" onclick="newDoc()" aria-label="Nouveau document"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
-    <button class="bn-item" data-rubric="ventes" onclick="showRubrique('ventes')"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg></span><span>Ventes</span></button>
-    <button class="bn-item" data-rubric="plus" onclick="openMoreSheet()" aria-haspopup="dialog"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></span><span>Plus</span></button>
+  </aside>
+  <div class="side-voile" onclick="fermerCoulisse()"></div>
+
+  <header class="topbar">
+    <button type="button" class="ibtn tb-menu" onclick="ouvrirCoulisse()" aria-label="Ouvrir le menu" aria-controls="side"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <div class="tb-titre" id="tb-titre">Accueil</div>
+    <button type="button" class="tb-search" onclick="openQuickSearch()" aria-label="Rechercher (Ctrl+K)" aria-haspopup="dialog">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="tb-search-txt">Rechercher un client, un véhicule, un numéro…</span><kbd class="kbd" id="tb-search-kbd">Ctrl K</kbd>
+    </button>
+    <button type="button" class="btn-p tb-new" onclick="menuNouveau(this)" aria-haspopup="menu"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Nouveau</span></button>
+  </header>
+
+  <!-- Téléphone : barre d'onglets fixe en bas -->
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Écrans principaux">
+    <button class="bn-item" data-tab="today" onclick="navGo(this)"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><span>Accueil</span></button>
+    <button class="bn-item" data-tab="agenda" onclick="navGo(this)"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span><span>Agenda</span></button>
+    <button class="bn-new" onclick="menuNouveau(this)" aria-label="Nouveau" aria-haspopup="menu"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button class="bn-item" data-tab="reparations" onclick="navGo(this)"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg><span class="nb-n" data-badge="reparations" hidden></span></span><span>Dossiers</span></button>
+    <button class="bn-item" data-tab="liste" data-view="devis" data-groupe="ventes" onclick="navGo(this)"><span class="bn-ic"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg><span class="nb-n" data-badge="demandes" hidden></span></span><span>Ventes</span></button>
   </nav>
 
-  <!-- Barre statut sync Firebase -->
-  <div class="sync-bar" id="sync-bar">
-    <div class="sync-dot" id="sync-dot"></div>
-    <span id="sync-status">Connexion Firebase…</span>
-    <span style="margin-left:auto;color:var(--text-muted);font-size:10px" id="sync-last"></span>
-    <span style="color:var(--text-muted);font-size:10px;margin-left:8px" id="rappel-heartbeat" title="Dernière vérification des rappels RDV"></span>
-  </div>
+  <main class="main" id="contenu">
 
-  <div class="main">
-
-    <!-- AUJOURD'HUI (lecture seule : RDV du jour, demandes, impayés, envois à valider) -->
+    <!-- ══ ACCUEIL ══ -->
     <div class="tc on" id="t-today">
       <div class="sh">
         <div>
-          <div class="sh-title">Aujourd'hui</div>
+          <h1 class="sh-title" id="accueil-bonjour">Bonjour</h1>
           <div class="today-date" id="today-date"></div>
         </div>
       </div>
@@ -162,689 +186,534 @@
       <div id="today-body"></div>
     </div>
 
-    <!-- ENVOIS À VALIDER (docs ayant envoiPropose, préparés par Claude) -->
+    <!-- ══ ENVOIS À VALIDER (docs ayant envoiPropose, préparés par Claude) ══ -->
     <div class="tc" id="t-envois">
-      <div class="sh">
-        <div class="sh-title">Envois à valider</div>
-      </div>
-      <p class="tab-intro">Envois préparés par Claude (connecteur MCP). Rien n'est parti : vérifiez le PDF et le message, puis cliquez sur Envoyer.</p>
+      <div class="sh"><h1 class="sh-title">Envois à valider</h1></div>
+      <p class="tab-intro">Envois préparés par Claude. Rien n'est parti : vérifiez le PDF et le message, puis envoyez.</p>
       <div id="envois-body"></div>
     </div>
 
-    <!-- DASHBOARD -->
-    <div class="tc" id="t-dash">
-      <!-- Recherche rapide -->
-      <div class="search-bar">
-        <span class="search-icon">🔍</span>
-        <input type="text" id="dash-search" placeholder="Rechercher un client, véhicule, numéro de document…" oninput="dashQuickSearch(this.value)"/>
-        <button class="btn-s" style="font-size:11px;padding:5px 10px;flex-shrink:0" onclick="showTab('search')">Tout voir →</button>
-      </div>
-      <div id="dash-search-results" style="display:none"></div>
-
-      <!-- Stats -->
-      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
-        <button class="btn-s" id="ca-toggle-btn" style="font-size:11px;padding:5px 10px" onclick="toggleCaVisibility()">🙈 Masquer le CA</button>
-      </div>
-      <div class="stats-row" id="stats"></div>
-
-      <!-- Actions rapides -->
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px" id="quick-actions">
-        <button class="btn-p" onclick="newDoc()" style="padding:12px;flex-direction:column;display:flex;align-items:center;gap:4px;font-size:12px">
-          <span style="font-size:20px">📄</span>Nouveau devis
-        </button>
-        <button class="btn-s" onclick="newDoc();$('f-type').value='facture';onTypeChange()" style="padding:12px;flex-direction:column;display:flex;align-items:center;gap:4px;font-size:12px">
-          <span style="font-size:20px">🧾</span>Nouvelle facture
-        </button>
-        <button class="btn-s" onclick="showTab('agenda');setTimeout(function(){openRdvModal(null)},100)" style="padding:12px;flex-direction:column;display:flex;align-items:center;gap:4px;font-size:12px">
-          <span style="font-size:20px">📅</span>Nouveau RDV
-        </button>
-        <button class="btn-s" onclick="showTab('carnet');setTimeout(function(){openAddClientModal()},100)" style="padding:12px;flex-direction:column;display:flex;align-items:center;gap:4px;font-size:12px">
-          <span style="font-size:20px">👤</span>Nouveau client
-        </button>
-      </div>
-
-      <div class="sh">
-        <div class="sh-title">Documents récents</div>
-        <div style="display:flex;gap:8px">
-          <select id="dash-filter-statut" onchange="renderDash()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:12px">
-            <option value="">Tous statuts</option>
-            <option value="créé">Créés</option>
-            <option value="envoyé">Envoyés</option>
-            <option value="accepté">Acceptés</option>
-            <option value="payé">Payés</option>
-            <option value="annulé">Annulés</option>
-          </select>
-          <button class="btn-p" onclick="newDoc()">+ Nouveau</button>
-        </div>
-      </div>
-      <div id="dash-list"></div>
-    </div>
-
-    <!-- FORM -->
+    <!-- ══ DEVIS / FACTURE : formulaire ══ -->
     <div class="tc" id="t-form">
       <div class="sh">
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <div class="sh-title" id="form-h">Nouveau devis</div>
-          <div class="autosave-bar" id="autosave-bar">
-            <div class="autosave-dot"></div>
-            <span id="autosave-label">Prêt</span>
-          </div>
-        </div>
-        <div class="sh-actions">
-          <button class="btn-s" onclick="openCarnetModal()">👥 Carnet clients</button>
-          <button class="btn-s" onclick="openOlsxModal()">⚡ Gains OLSX</button>
-          <button class="btn-s" onclick="newDoc()">↺ Réinitialiser</button>
-          <button class="btn-s" onclick="openPreview()">👁 Aperçu</button>
-          <button class="btn-s" onclick="openAcompteModal()">💶 Acompte</button>
-          <button class="btn-s" onclick="openPaiementModalFromForm()">💳 Paiements</button>
-          <button class="btn-s" id="form-facturer-btn" style="display:none" onclick="devisToFacture(editId)">🧾 Transformer en facture</button>
-          <button class="btn-p" onclick="printDoc()">🖨 Imprimer / PDF</button>
-          <button class="btn-g" onclick="saveDoc()">💾 Enregistrer</button>
+        <div>
+          <button type="button" class="retour" onclick="formRetour()"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span id="form-retour">Devis</span></button>
+          <h1 class="sh-title" id="form-h">Nouveau devis</h1>
+          <div class="autosave-bar" id="autosave-bar"><span class="autosave-dot"></span><span id="autosave-label">Prêt</span></div>
         </div>
       </div>
+      <div id="form-lie" class="form-lie" hidden></div>
 
-      <div class="fg3">
-        <div class="card">
-          <div class="card-title">Document</div>
-          <div class="fr"><label>Type</label>
-            <select id="f-type" onchange="onTypeChange();onFormChange()">
-              <option value="devis">Devis</option>
-              <option value="facture">Facture</option>
-              <option value="ordre">Ordre de réparation</option>
-            </select>
+      <!-- Points de départ d'un document neuf -->
+      <section class="dep" id="form-depart" aria-label="Comment commencer">
+        <div class="dep-choix" role="group" aria-label="Partir de">
+          <button type="button" class="dep-c on" data-dep="client" onclick="choisirDepart('client')"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg><span><b>Un client</b><small>Au téléphone ou sur place</small></span></button>
+          <button type="button" class="dep-c" data-dep="message" onclick="choisirDepart('message')"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg><span><b>Un message reçu</b><small>L'IA prépare les lignes</small></span></button>
+          <button type="button" class="dep-c" data-dep="demande" onclick="choisirDepart('demande')"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg><span><b>Une demande du site</b><small id="dep-demande-n">Aucune en attente</small></span></button>
+        </div>
+        <div class="card dep-p" id="dep-message" hidden>
+          <div class="fr"><label for="ia-message">Message du client</label>
+            <textarea id="ia-message" rows="5" placeholder="Collez ici le SMS, le WhatsApp ou l'e-mail du client, ou décrivez son besoin."></textarea>
           </div>
-          <div class="fr"><label>Numéro</label><input id="f-num" type="text"/></div>
-          <div class="fr"><label>Date d'émission</label><input id="f-date" type="date"/></div>
-          <div class="fr"><label>Validité / Échéance</label><input id="f-ech" type="date"/></div>
-          <div class="fr"><label>Statut</label>
-            <select id="f-statut">
-              <option value="créé">Créé</option>
-              <option value="envoyé">Envoyé</option>
-              <option value="accepté">Accepté</option>
-              <option value="payé">Payé ✓</option>
-              <option value="annulé">Annulé</option>
-            </select>
+          <div class="ligne-b">
+            <button type="button" class="btn-p" id="ia-devis-btn" onclick="genererDevisIA()"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Préparer le devis</span></button>
+            <span id="ia-devis-status" class="etat" role="status"></span>
           </div>
-          <div class="fr"><label>Déclaration fiscale</label>
-            <div class="decl-toggle">
-              <button type="button" class="decl-btn active-decl" id="decl-oui" onclick="setDeclaration(true)">✓ Déclaré</button>
-              <button type="button" class="decl-btn" id="decl-non" onclick="setDeclaration(false)">⚠ Non déclaré</button>
+          <p class="fr-aide">Les prestations du catalogue sont reprises à leur prix exact. Tout le reste (pièces, main-d'œuvre) est une estimation, marquée « À vérifier » tant que vous ne l'avez pas confirmée.</p>
+        </div>
+        <div class="card dep-p" id="dep-demande" hidden></div>
+      </section>
+
+      <div class="form-g">
+        <div class="form-p">
+          <section class="card" id="form-client">
+            <div class="card-tete">
+              <h2 class="card-title">Client et véhicule</h2>
+              <button type="button" class="lien" id="fc-bascule" onclick="formClientBasculer()" hidden>Modifier</button>
             </div>
-          </div>
-          <input type="hidden" id="f-declare" value="true"/>
-        </div>
-        <!-- Champs spécifiques Ordre de Réparation -->
-        <div class="card" id="odr-fields" style="display:none">
-          <div class="card-title">🔧 Ordre de réparation</div>
-          <div class="fr"><label>Motif d'entrée</label><textarea id="f-motif" rows="3" style="resize:vertical;font-family:inherit;font-size:13px;background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px;width:100%;box-sizing:border-box" placeholder="Problème signalé par le client…"></textarea></div>
-          <div class="fr"><label>Délai d'immobilisation estimé</label><input id="f-delai" type="text" placeholder="ex : 2 jours, vendredi 14h…"/></div>
-          <div class="fr" style="align-items:center;gap:10px">
-            <label style="flex:0 0 auto">Accord client obtenu</label>
-            <input type="checkbox" id="f-sigclient" style="width:18px;height:18px;cursor:pointer"/>
-            <span style="font-size:12px;color:var(--text-muted)">Signature / autorisation avant travaux (obligatoire)</span>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-title">Client</div>
-          <div class="fr"><label>Nom / Société</label><input id="f-cnom" type="text" autocomplete="off" oninput="onFormChange();renderDocClientResults()" onfocus="renderDocClientResults()" placeholder="Prénom NOM"/>
-            <div id="f-cnom-results" class="search-results" style="display:none;max-height:220px;overflow-y:auto;margin-top:6px"></div>
-          </div>
-          <div class="fr"><label>Adresse</label><input id="f-cadr" type="text" placeholder="10 rue des Lilas"/></div>
-          <div class="fr"><label>Ville + Code postal</label><input id="f-cville" type="text" placeholder="64100 Bayonne"/></div>
-          <div class="fr"><label>Téléphone</label><input id="f-ctel" type="text" placeholder="06 XX XX XX XX"/></div>
-          <div class="fr"><label>Email</label><input id="f-cemail" type="email" placeholder="client@email.fr"/></div>
-          <div class="fr"><label>SIRET (client pro)</label><input id="f-csiret" type="text" placeholder="Facultatif"/></div>
-          <div class="fr"><label>N° TVA intracom. (client pro)</label><input id="f-ctva" type="text" placeholder="Facultatif"/></div>
-        </div>
-        <div class="card">
-          <div class="card-title">Véhicule</div>
-          <div class="fr"><label>Marque</label><input id="f-vm" type="text" placeholder="Volkswagen"/></div>
-          <div class="fr"><label>Modèle</label><input id="f-vmo" type="text" placeholder="Golf 7 GTI"/></div>
-          <div class="fr"><label>Motorisation</label><input id="f-vmot" type="text" placeholder="2.0 TSI 220ch"/></div>
-          <div class="fr"><label>Année</label><input id="f-van" type="text" placeholder="2019"/></div>
-          <div class="fr"><label>Immatriculation</label><input id="f-vim" type="text" placeholder="AB-123-CD"/></div>
-          <div class="fr"><label>Kilométrage</label><input id="f-vkm" type="text" placeholder="45 000 km"/></div>
-        </div>
-      </div>
+            <div id="fc-resume" class="fc-resume" hidden></div>
+            <div id="fc-champs" class="fg2 fc-champs">
+              <div>
+                <div class="fr"><label for="f-cnom">Nom ou société</label><input id="f-cnom" type="text" autocomplete="off" oninput="renderDocClientResults()" onfocus="renderDocClientResults()" placeholder="Nom, téléphone, plaque…"/>
+                  <div id="f-cnom-results" class="search-results rech-drop" style="display:none"></div>
+                </div>
+                <div class="fr2">
+                  <div class="fr"><label for="f-ctel">Téléphone</label><input id="f-ctel" type="tel" autocomplete="off"/></div>
+                  <div class="fr"><label for="f-cemail">E-mail</label><input id="f-cemail" type="email" autocomplete="off"/></div>
+                </div>
+                <div class="fr2">
+                  <div class="fr"><label for="f-cadr">Adresse</label><input id="f-cadr" type="text" autocomplete="off"/></div>
+                  <div class="fr"><label for="f-cville">Code postal et ville</label><input id="f-cville" type="text" autocomplete="off"/></div>
+                </div>
+                <details class="repli" id="fc-pro">
+                  <summary>Client professionnel</summary>
+                  <div class="fr2">
+                    <div class="fr"><label for="f-csiret">SIRET</label><input id="f-csiret" type="text" autocomplete="off"/></div>
+                    <div class="fr"><label for="f-ctva">N° TVA intracom.</label><input id="f-ctva" type="text" autocomplete="off"/></div>
+                  </div>
+                </details>
+              </div>
+              <div>
+                <div class="fr2">
+                  <div class="fr"><label for="f-vm">Marque</label><input id="f-vm" type="text" autocomplete="off"/></div>
+                  <div class="fr"><label for="f-vmo">Modèle</label><input id="f-vmo" type="text" autocomplete="off"/></div>
+                </div>
+                <div class="fr2">
+                  <div class="fr"><label for="f-vmot">Motorisation</label><input id="f-vmot" type="text" autocomplete="off"/></div>
+                  <div class="fr"><label for="f-van">Année</label><input id="f-van" type="text" autocomplete="off" inputmode="numeric"/></div>
+                </div>
+                <div class="fr2">
+                  <div class="fr"><label for="f-vim">Immatriculation</label><input id="f-vim" type="text" autocomplete="off" autocapitalize="characters"/></div>
+                  <div class="fr"><label for="f-vkm">Kilométrage</label><input id="f-vkm" type="text" autocomplete="off" inputmode="numeric"/></div>
+                </div>
+              </div>
+            </div>
+          </section>
 
-      <!-- gains-bar supprimé — géré dans le champ f-gains -->
+          <!-- Champs propres à l'ordre de réparation -->
+          <section class="card" id="odr-fields" style="display:none">
+            <h2 class="card-title">Ordre de réparation</h2>
+            <div class="fr"><label for="f-motif">Motif d'entrée</label><textarea id="f-motif" rows="3" placeholder="Problème signalé par le client"></textarea></div>
+            <div class="fr"><label for="f-delai">Délai d'immobilisation estimé</label><input id="f-delai" type="text" placeholder="2 jours, vendredi 14 h…"/></div>
+            <label class="case"><input type="checkbox" id="f-sigclient"/> <span>Accord du client obtenu avant travaux (obligatoire)</span></label>
+          </section>
 
-      <div class="card" id="ia-devis-card" style="margin-top:16px">
-        <div class="card-title">✨ Générer automatiquement (IA)</div>
-        <div class="fr">
-          <label>Message client / besoin exprimé</label>
-          <textarea id="ia-message" rows="4" placeholder="Colle ici le message du client ou décris le besoin : véhicule, prestations, pièces…" style="resize:vertical;font-family:inherit;font-size:13px;background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px;width:100%;box-sizing:border-box"></textarea>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap">
-          <button class="btn-p" id="ia-devis-btn" onclick="genererDevisIA()">✨ Générer les lignes</button>
-          <span id="ia-devis-status" style="font-size:12px;color:var(--text-muted)"></span>
-        </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:6px">Les prestations du catalogue AREPROG sont reprises au tarif exact. Les pièces et main d'œuvre hors catalogue sont estimées par l'IA et marquées « à valider » — vérifie ces prix avant d'envoyer le devis.</div>
-      </div>
+          <section class="card lines-wrap">
+            <div class="card-tete"><h2 class="card-title">Prestations</h2></div>
+            <div class="lines-head" aria-hidden="true"><span>Désignation</span><span>Qté</span><span>Prix HT</span><span>Total HT</span><span></span></div>
+            <div id="lines"></div>
+            <div class="ligne-b">
+              <button type="button" class="btn-s" onclick="addLine();focusDerniereLigne()"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Ligne</span></button>
+              <button type="button" class="btn-s" onclick="ouvrirChoixCatalogue()"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Choisir dans le catalogue</span></button>
+            </div>
+          </section>
 
-      <div class="lines-wrap">
-        <div class="card-title">Prestations</div>
-        <div class="lines-head">
-          <span>Désignation</span>
-          <span style="text-align:center">Qté</span>
-          <span style="text-align:right">PU HT (€)</span>
-          <span style="text-align:center">Remise</span>
-          <span style="text-align:center">Offert</span>
-          <span style="text-align:right">Total HT</span>
-          <span style="text-align:right">Total TTC</span>
-          <span></span>
-        </div>
-        <div id="lines"></div>
-        <button class="add-line" onclick="addLine()">+ Ajouter une ligne</button>
-      </div>
-
-      <div class="fg2">
-        <div class="totaux-card">
-          <div class="card-title">Totaux</div>
-          <div class="totaux-row" id="t-row-brut" style="display:none"><span class="tl">Sous-total HT (avant remise)</span><span class="tv" id="t-brut">0,00 €</span></div>
-          <div class="totaux-row" id="t-row-remlignes" style="display:none"><span class="tl">Remise sur prestations</span><span class="tv" id="t-remlignes" style="color:var(--green)">0,00 €</span></div>
-          <div class="totaux-row">
-            <span class="tl">Remise globale
-              <select class="tva-sel" id="f-remg-type" onchange="onRemiseGlobaleChange()">
-                <option value="none">aucune</option>
-                <option value="pct">% du HT</option>
-                <option value="eur">montant €</option>
-              </select>
-              <input type="number" class="remg-input" id="f-remg-val" min="0" step="0.01" value="" placeholder="0" oninput="onRemiseGlobaleChange()" style="display:none"/>
-            </span>
-            <span class="tv" id="t-remg-val" style="color:var(--green)">—</span>
-          </div>
-          <div class="totaux-row"><span class="tl">Total HT</span><span class="tv" id="t-ht">0,00 €</span></div>
-          <div class="totaux-row">
-            <span class="tl" id="t-tva-lbl">TVA (20 %)</span><input type="hidden" id="f-tva" value="20"/>
-            <span class="tv" id="t-tva">0,00 €</span>
-          </div>
-          <div class="totaux-row big"><span class="tl">TOTAL TTC</span><span class="tv" id="t-ttc">0,00 €</span></div>
-        </div>
-        <div class="card">
-          <div class="card-title">Notes & conditions</div>
-          <div class="fr"><label>Mentions imprimées sur le document</label>
-            <textarea id="f-notes" rows="3" oninput="onFormChange()">Prestation réalisée en atelier. Garantie 2 ans. Reprogrammation 100% réversible. Paiement à réception. Devis valable 30 jours.</textarea>
-          </div>
-          <div class="fr"><label>Notes internes (non imprimées)</label>
-            <textarea id="f-nint" rows="2" placeholder="Mémo interne..."></textarea>
-          </div>
-          <div class="fr" style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
-            <label>Accord client — désactivation EGR / FAP / AdBlue</label>
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0"><input type="checkbox" id="f-accord" style="width:18px;height:18px" onchange="onAccordChange()"/> Le client a accepté la mention d'usage</label>
-              <select id="f-accord-mode" style="width:auto" onchange="onFormChange()">
+          <!-- Affiché seulement si une ligne désactive l'EGR, le FAP ou l'AdBlue -->
+          <section class="card" id="form-accord" hidden>
+            <h2 class="card-title">Accord du client : usage hors voie publique</h2>
+            <label class="case"><input type="checkbox" id="f-accord" onchange="onAccordChange()"/> <span>Le client a accepté la mention d'usage (EGR, FAP, AdBlue)</span></label>
+            <div class="fr2" id="f-accord-plus">
+              <div class="fr"><label for="f-accord-mode">Recueilli</label><select id="f-accord-mode">
                 <option value="sur place">sur place</option>
                 <option value="par e-mail">par e-mail</option>
                 <option value="par SMS">par SMS</option>
                 <option value="par téléphone">par téléphone</option>
-              </select>
-              <input type="date" id="f-accord-date" style="width:auto" onchange="onFormChange()"/>
+              </select></div>
+              <div class="fr"><label for="f-accord-date">Le</label><input type="date" id="f-accord-date"/></div>
             </div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Imprimé dans l'annexe uniquement si le document contient une désactivation EGR, FAP ou AdBlue. Sans accord coché, une zone « Lu et approuvé / Signature » est imprimée à la place.</div>
-          </div>
+            <p class="fr-aide">Sans accord coché, une zone « Lu et approuvé / Signature » est imprimée dans l'annexe.</p>
+          </section>
+
+          <details class="card repli repli-c" id="form-plus">
+            <summary><span class="card-title">Notes et gains</span><small id="form-plus-etat"></small></summary>
+            <div class="fr"><label for="f-notes">Mentions imprimées sur le document</label><textarea id="f-notes" rows="3"></textarea></div>
+            <div class="fr"><label for="f-nint">Notes internes (jamais imprimées)</label><textarea id="f-nint" rows="2"></textarea></div>
+            <div class="fr">
+              <label for="f-gains">Gains affichés dans l'encart bleu, un par ligne</label>
+              <textarea id="f-gains" rows="4" oninput="previewGainsBadge()"></textarea>
+              <div id="gains-badge-preview" class="gains-ap"></div>
+              <div class="ligne-b">
+                <button type="button" class="btn-s btn-sm" onclick="prefillGains()">Reprendre ceux du catalogue</button>
+                <button type="button" class="btn-s btn-sm" onclick="openOlsxModal()">Importer du simulateur OLSX</button>
+              </div>
+            </div>
+          </details>
         </div>
-        <div class="card" style="margin-top:16px">
-          <div class="card-title" style="display:flex;align-items:center;justify-content:space-between">
-            <span>Gains & bénéfices</span>
-            <button class="btn-s" style="font-size:11px;padding:4px 10px" onclick="prefillGains()" title="Pré-remplir depuis les prestations sélectionnées">↺ Auto</button>
-          </div>
-          <div class="fr">
-            <label>Un gain par ligne — affiché dans l'encart bleu du document</label>
-            <textarea id="f-gains" rows="6" placeholder="Ex :&#10;Meilleure réactivité moteur&#10;100% réversible&#10;−40% sur le carburant&#10;Agrément de conduite amélioré" oninput="previewGainsBadge()"></textarea>
-          </div>
-          <div id="gains-badge-preview" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+
+        <aside class="form-c" aria-label="Document et totaux">
+          <section class="card">
+            <div class="fr"><label for="f-type">Document</label>
+              <select id="f-type" onchange="onTypeChange()">
+                <option value="devis">Devis</option>
+                <option value="facture">Facture</option>
+                <option value="ordre">Ordre de réparation</option>
+              </select>
+            </div>
+            <div class="fr2">
+              <div class="fr"><label for="f-num">Numéro</label><input id="f-num" type="text"/></div>
+              <div class="fr"><label for="f-statut">Statut</label>
+                <select id="f-statut">
+                  <option value="créé">Brouillon</option>
+                  <option value="envoyé">Envoyé</option>
+                  <option value="accepté">Accepté</option>
+                  <option value="payé">Payé</option>
+                  <option value="annulé">Annulé</option>
+                </select>
+              </div>
+            </div>
+            <div class="fr2">
+              <div class="fr"><label for="f-date">Date</label><input id="f-date" type="date"/></div>
+              <div class="fr"><label for="f-ech" id="f-ech-lbl">Valable jusqu'au</label><input id="f-ech" type="date"/></div>
+            </div>
+          </section>
+          <section class="card totaux-card">
+            <div class="totaux-row" id="t-row-brut" style="display:none"><span class="tl">Sous-total HT</span><span class="tv" id="t-brut"></span></div>
+            <div class="totaux-row" id="t-row-remlignes" style="display:none"><span class="tl">Remises sur les lignes</span><span class="tv is-moins" id="t-remlignes"></span></div>
+            <div class="totaux-row">
+              <span class="tl"><label for="f-remg-type">Remise globale</label>
+                <span class="remg"><select id="f-remg-type" onchange="onRemiseGlobaleChange()">
+                  <option value="none">aucune</option>
+                  <option value="pct">en %</option>
+                  <option value="eur">en €</option>
+                </select><input type="number" class="remg-input" id="f-remg-val" min="0" step="0.01" value="" placeholder="0" aria-label="Valeur de la remise" oninput="onRemiseGlobaleChange()" style="display:none"/></span>
+              </span>
+              <span class="tv is-moins" id="t-remg-val">—</span>
+            </div>
+            <div class="totaux-row"><span class="tl">Total HT</span><span class="tv" id="t-ht">0,00 €</span></div>
+            <div class="totaux-row"><span class="tl" id="t-tva-lbl">TVA (20 %)</span><input type="hidden" id="f-tva" value="20"/><span class="tv" id="t-tva">0,00 €</span></div>
+            <div class="totaux-row big"><span class="tl">Total TTC</span><span class="tv" id="t-ttc">0,00 €</span></div>
+          </section>
+        </aside>
+      </div>
+
+      <div class="form-barre">
+        <div class="fb-total"><small id="fb-ht">0,00 € HT</small><b id="fb-ttc">0,00 €</b></div>
+        <div class="fb-actions">
+          <button type="button" class="ibtn fb-plus" onclick="menuFormulaire(this)" aria-label="Autres actions" aria-haspopup="menu"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
+          <button type="button" class="btn-s fb-apercu" onclick="openPreview()">Aperçu</button>
+          <button type="button" class="btn-s" id="form-enregistrer" onclick="saveDoc()">Enregistrer</button>
+          <button type="button" class="btn-p" id="form-suite" onclick="formSuite()">Envoyer</button>
         </div>
       </div>
     </div>
 
-    <!-- AGENDA -->
+    <!-- ══ AGENDA ══ -->
     <div class="tc" id="t-agenda">
       <div class="sh">
-        <div class="sh-title">Agenda</div>
+        <h1 class="sh-title">Agenda</h1>
         <div class="sh-actions">
-          <span class="push-badge" style="background:rgba(34,197,94,.1);color:var(--green)">📧 Rappels par email</span>
-          <button class="btn-s" onclick="openRdvDispoModal()">⚙️ Créneaux RDV</button>
-          <button class="btn-p" onclick="openRdvModal(null)">+ Nouveau RDV</button>
+          <button class="btn-s" onclick="openRdvDispoModal()">Horaires en ligne</button>
+          <button class="btn-s" onclick="openRdvModal(null)"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Rendez-vous</span></button>
         </div>
       </div>
       <div class="agenda-layout">
-        <!-- Calendrier -->
         <div class="agenda-cal">
           <div class="agenda-cal-head">
             <div class="agenda-cal-title" id="cal-month-label">—</div>
             <div class="agenda-cal-nav">
-              <button class="cal-nav-btn" onclick="calPrev()">‹</button>
-              <button class="cal-nav-btn" onclick="calToday()">Auj.</button>
-              <button class="cal-nav-btn" onclick="calNext()">›</button>
+              <button class="ibtn ibtn-b" onclick="calPrev()" aria-label="Mois précédent"><svg class="ic" aria-hidden="true"><use href="#i-gauche"/></svg></button>
+              <button class="btn-s btn-sm" onclick="calToday()">Aujourd'hui</button>
+              <button class="ibtn ibtn-b" onclick="calNext()" aria-label="Mois suivant"><svg class="ic" aria-hidden="true"><use href="#i-droite"/></svg></button>
             </div>
           </div>
           <div class="cal-grid" id="cal-grid"></div>
         </div>
-        <!-- Sidebar -->
         <div class="agenda-side">
-          <!-- Événements du jour sélectionné -->
-          <div class="agenda-today-card">
-            <div class="agenda-today-title" id="side-date-label">Aujourd'hui</div>
-            <div id="side-events"><div style="color:var(--text-muted);font-size:13px">Aucun événement</div></div>
+          <div class="card">
+            <h2 class="card-title" id="side-date-label">Aujourd'hui</h2>
+            <div id="side-events"></div>
           </div>
-          <!-- Alertes auto -->
-          <div class="alert-card">
-            <div class="agenda-today-title">⚠️ Alertes</div>
-            <div id="auto-alerts"><div style="color:var(--text-muted);font-size:13px">Chargement…</div></div>
-          </div>
+          <div id="agenda-confirmer"></div>
         </div>
       </div>
     </div>
 
-    <!-- STATS -->
+    <!-- ══ FINANCES ══ -->
     <div class="tc" id="t-stats">
       <div class="sh">
-        <div class="sh-title">Statistiques</div>
-        <div style="display:flex;gap:8px">
-          <select id="stats-period" onchange="renderStats()" style="padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:13px">
-            <option value="3">3 derniers mois</option>
-            <option value="6" selected>6 derniers mois</option>
-            <option value="12">12 derniers mois</option>
-            <option value="0">Tout l'historique</option>
-          </select>
-          <button class="btn-s" onclick="exportCSV()">⬇ Export CSV</button>
+        <h1 class="sh-title">Finances</h1>
+        <div class="sh-actions">
+          <button class="ibtn ibtn-b" id="ca-toggle-btn" onclick="toggleCaVisibility()" aria-label="Masquer les montants"></button>
+          <button class="btn-s" onclick="exportCSV()"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Exporter (CSV)</span></button>
         </div>
       </div>
-      <!-- KPIs -->
-      <div class="kpi-grid" id="stats-kpis" style="margin-bottom:20px"></div>
-      <!-- Graphiques -->
-      <div class="stats-chart-row">
-        <div class="chart-card">
-          <div class="chart-card-title">CA mensuel (€)</div>
-          <div class="bar-chart" id="chart-ca"></div>
-        </div>
-        <div class="chart-card">
-          <div class="chart-card-title">Nombre de documents</div>
-          <div class="bar-chart" id="chart-docs"></div>
-        </div>
-      </div>
-      <div class="stats-chart-row">
-        <div class="chart-card">
-          <div class="chart-card-title">Prestations les plus vendues</div>
-          <div id="chart-prestations"></div>
-        </div>
-        <div class="chart-card">
-          <div class="chart-card-title">Taux conversion devis → facture</div>
-          <div id="chart-conversion" style="padding-top:10px"></div>
-        </div>
-      </div>
-      <div class="stats-chart-row">
-        <div class="chart-card">
-          <div class="chart-card-title">Répartition par statut</div>
-          <div class="bar-chart" id="chart-statuts"></div>
-        </div>
-        <div class="chart-card">
-          <div class="chart-card-title">Top clients (CA)</div>
-          <div id="chart-clients"></div>
-        </div>
-      </div>
-      <div class="stats-chart-row">
-        <div class="chart-card">
-          <div class="chart-card-title">CA par marque de véhicule</div>
-          <div id="chart-marques"></div>
-        </div>
-        <div class="chart-card">
-          <div class="chart-card-title">Parc auto</div>
-          <div id="chart-parc"></div>
-        </div>
-      </div>
-      <div class="chart-card" style="margin-top:16px">
-        <div class="chart-card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-          <span>Vue mensuelle détaillée</span>
-          <select id="stats-month-picker" onchange="renderMonthDetail()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:12px"></select>
-        </div>
-        <div class="kpi-grid" id="stats-month-kpis"></div>
-      </div>
+      <div class="seg seg-page" data-seg="finances"></div>
+      <div id="stats-body"></div>
     </div>
 
-    <!-- RECHERCHE -->
+    <!-- ══ RECHERCHE ══ -->
     <div class="tc" id="t-search">
-      <div class="sh">
-        <div class="sh-title">Recherche globale</div>
-      </div>
-      <div class="search-bar">
-        <span class="search-icon">🔍</span>
-        <input type="text" id="global-search" placeholder="Nom, véhicule, immatriculation, numéro de devis, prestation…" oninput="globalSearch(this.value)" autofocus/>
-      </div>
-      <div id="search-results" class="search-results">
-        <div style="color:var(--text-muted);font-size:13px;text-align:center;padding:30px">Tape pour rechercher…</div>
-      </div>
-
+      <div class="sh"><h1 class="sh-title">Recherche</h1></div>
+      <div class="rech"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="global-search" placeholder="Nom, téléphone, véhicule, plaque, n° de document, montant…" aria-label="Rechercher" oninput="globalSearch(this.value)"/></div>
+      <div id="search-results" class="search-results"></div>
     </div>
 
-    <!-- CARNET -->
+    <!-- ══ CLIENTS ══ -->
     <div class="tc" id="t-carnet">
       <div class="sh">
-        <div class="sh-title">Carnet clients & véhicules</div>
-        <button class="btn-p" onclick="openAddClientModal()">+ Nouveau client</button>
+        <h1 class="sh-title">Clients</h1>
+        <div class="sh-actions"><button class="btn-s sans-mobile" onclick="openAddClientModal()"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Client</span></button></div>
       </div>
-      <div class="carnet-search">
-        <input id="carnet-search" type="text" placeholder="Rechercher un client, véhicule, immat..." oninput="renderCarnet()"/>
+      <div class="barre-outils">
+        <div class="rech"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="carnet-search" type="search" placeholder="Nom, téléphone, e-mail, plaque, véhicule…" aria-label="Rechercher un client" autocomplete="off" oninput="renderCarnet()"/></div>
+        <select id="carnet-tri" aria-label="Trier les clients" onchange="renderCarnet()"><option value="recent">Activité récente</option><option value="nom">De A à Z</option></select>
+        <span class="barre-n" id="carnet-n"></span>
       </div>
-      <div class="carnet-grid" id="carnet-grid"></div>
+      <div id="carnet-grid"></div>
     </div>
 
-    <!-- SERVICES -->
+    <!-- ══ FICHE CLIENT ══ -->
+    <div class="tc" id="t-client"><div id="client-body"></div></div>
+
+    <!-- ══ CATALOGUE ══ -->
     <div class="tc" id="t-services">
       <div class="sh">
-        <div class="sh-title">Catalogue — services, pièces & main-d'œuvre</div>
+        <div>
+          <button type="button" class="retour" onclick="showTab('reglages')"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>Réglages</span></button>
+          <h1 class="sh-title">Catalogue et prix</h1>
+        </div>
         <div class="sh-actions">
-          <button class="btn-s" onclick="resetCatalogue()">↺ Réinitialiser</button>
-          <button class="btn-p" onclick="exportCatalogue()">⬇ Exporter</button>
+          <button class="btn-s" onclick="exportCatalogue()"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Exporter</span></button>
+          <button class="btn-s" onclick="resetCatalogue()">Réinitialiser</button>
         </div>
       </div>
-      <p style="color:var(--text-dim);font-size:13px;margin-bottom:18px">
-        Gère tes services, tes références pièces et tes lignes de main-d'œuvre (nom, type, référence, prix). Les changements s'appliquent immédiatement : en tapant dans la désignation ou la référence d'une ligne de devis/facture, l'entrée correspondante est proposée et remplit automatiquement le prix et la description.
-      </p>
+      <p class="tab-intro">Vos services, pièces et main-d'œuvre, avec leur prix. Dans un devis, taper quelques lettres propose la ligne et remplit le prix.</p>
       <div id="cat-editor"></div>
-      <button class="cat-add-group" onclick="addCatGroup()">+ Ajouter une catégorie</button>
+      <button class="add-line" onclick="addCatGroup()"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Ajouter une catégorie</span></button>
     </div>
 
-    <!-- TEMPLATE -->
-    <div class="tc" id="t-template">
+    <!-- ══ MODÈLE DE DOCUMENT ══ -->
+    <div class="tc" id="t-template" oninput="_tplModifie=true;clearTimeout(window._tplT);_tplT=setTimeout(livePreview,250)">
       <div class="sh">
-        <div class="sh-title">Modèle de document</div>
+        <div>
+          <button type="button" class="retour" onclick="showTab('reglages')"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>Réglages</span></button>
+          <h1 class="sh-title">Modèle de document</h1>
+        </div>
         <div class="sh-actions">
-          <button class="btn-s" onclick="resetTemplate()">↺ Réinitialiser</button>
-          <button class="btn-p" onclick="openTemplateModal()">🔍 Aperçu plein écran</button>
-          <button class="btn-g" onclick="saveTemplate()">💾 Enregistrer</button>
+          <button class="btn-s" onclick="resetTemplate()">Réinitialiser</button>
+          <button class="btn-s" onclick="apercuModele()">Aperçu</button>
+          <button class="btn-p" onclick="saveTemplate()">Enregistrer</button>
         </div>
       </div>
       <div class="fg2">
-        <div>
-          <!-- Entreprise -->
-          <div class="card" style="margin-bottom:16px">
-            <div class="card-title">Votre entreprise</div>
-            <div class="fr"><label>Nom affiché (en-tête)</label><input id="tpl-nom" type="text" placeholder="AREPROG"/></div>
-            <div class="fr"><label>Activité (sous le nom)</label><input id="tpl-activite" type="text" placeholder="Reprogrammation moteur en atelier"/></div>
-            <div class="fr"><label>Zones d'intervention</label><input id="tpl-zones" type="text" placeholder="Pays Basque (64) · Landes (40) · Yonne (89)"/></div>
-            <div class="fr"><label>Téléphone</label><input id="tpl-tel" type="text" placeholder="06 67 92 46 30"/></div>
-            <div class="fr"><label>Email</label><input id="tpl-email" type="text" placeholder="contact@areprog.fr"/></div>
-            <div class="fr"><label>Site web</label><input id="tpl-web" type="text" placeholder="areprog.fr"/></div>
-            <div class="fr"><label>Adresse (optionnel)</label><input id="tpl-adresse" type="text" placeholder=""/></div>
-            <div class="fr"><label>Mentions légales (SIRET, TVA...)</label><textarea id="tpl-legal" rows="2" placeholder="RCS Paris 130 785 355 · SIRET 130 785 355 00012 · TVA FR01 130 785 355"></textarea></div>
-          </div>
-          <!-- Pied de page -->
-          <div class="card" style="margin-bottom:16px">
-            <div class="card-title">Pied de page</div>
-            <div class="fr"><label>Texte du pied de page</label><textarea id="tpl-footer" rows="3" placeholder="AREPROG — Reprogrammation moteur en atelier..."></textarea></div>
-          </div>
+        <div class="pile">
+          <section class="card">
+            <h2 class="card-title">Votre entreprise</h2>
+            <div class="fr"><label for="tpl-nom">Nom affiché en en-tête</label><input id="tpl-nom" type="text" placeholder="AREPROG"/></div>
+            <div class="fr"><label for="tpl-activite">Activité (sous le nom)</label><input id="tpl-activite" type="text" placeholder="Reprogrammation moteur en atelier"/></div>
+            <div class="fr"><label for="tpl-zones">Zone</label><input id="tpl-zones" type="text" placeholder="Pays Basque (64) · Landes (40)"/></div>
+            <div class="fr2">
+              <div class="fr"><label for="tpl-tel">Téléphone</label><input id="tpl-tel" type="text"/></div>
+              <div class="fr"><label for="tpl-email">E-mail</label><input id="tpl-email" type="text"/></div>
+            </div>
+            <div class="fr2">
+              <div class="fr"><label for="tpl-web">Site web</label><input id="tpl-web" type="text"/></div>
+              <div class="fr"><label for="tpl-adresse">Adresse <span class="fr-opt">facultatif</span></label><input id="tpl-adresse" type="text"/></div>
+            </div>
+            <div class="fr"><label for="tpl-legal">Mentions légales (SIRET, TVA…)</label><textarea id="tpl-legal" rows="2"></textarea></div>
+          </section>
+          <section class="card">
+            <h2 class="card-title">Pied de page</h2>
+            <div class="fr"><label for="tpl-footer">Texte du pied de page</label><textarea id="tpl-footer" rows="3"></textarea></div>
+          </section>
         </div>
-        <div>
-          <!-- Style -->
-          <div class="card" style="margin-bottom:16px">
-            <div class="card-title">Couleur & style</div>
-            <div class="fr"><label>Couleur principale</label>
+        <div class="pile">
+          <section class="card">
+            <h2 class="card-title">Couleur et style</h2>
+            <div class="fr"><label for="tpl-color-hex">Couleur principale</label>
               <div class="tpl-color">
-                <input type="color" id="tpl-color-pick" value="#1E90FF" oninput="syncColorInput()"/>
-                <input type="text" id="tpl-color-hex" value="#1E90FF" oninput="syncColorPicker()" placeholder="#1E90FF"/>
+                <input type="color" id="tpl-color-pick" value="#1E90FF" oninput="couleurTpl('color',this)" aria-label="Choisir la couleur principale"/>
+                <input type="text" id="tpl-color-hex" value="#1E90FF" oninput="couleurTpl('color',this)" placeholder="#1E90FF"/>
               </div>
             </div>
-            <div class="fr"><label>Couleur du texte des titres</label>
+            <div class="fr"><label for="tpl-title-color-hex">Couleur du texte des titres</label>
               <div class="tpl-color">
-                <input type="color" id="tpl-title-color-pick" value="#111111" oninput="syncTitleColorInput()"/>
-                <input type="text" id="tpl-title-color-hex" value="#111111" oninput="syncTitleColorPicker()" placeholder="#111111"/>
+                <input type="color" id="tpl-title-color-pick" value="#111111" oninput="couleurTpl('title-color',this)" aria-label="Choisir la couleur des titres"/>
+                <input type="text" id="tpl-title-color-hex" value="#111111" oninput="couleurTpl('title-color',this)" placeholder="#111111"/>
               </div>
             </div>
-            <div class="fr"><label>Afficher le logo texte</label>
+            <div class="fr"><label for="tpl-logo-style">Logo texte</label>
               <select id="tpl-logo-style">
                 <option value="split">Nom en deux couleurs (ARE + PROG)</option>
                 <option value="full">Nom en couleur principale</option>
                 <option value="plain">Nom en noir simple</option>
               </select>
             </div>
-          </div>
-          <!-- Options doc -->
-          <div class="card" style="margin-bottom:16px">
-            <div class="card-title">Options du document</div>
-            <div class="fr"><label class="tpl-toggle"><input type="checkbox" id="tpl-show-gains" checked/> Afficher l'encart gains/bénéfices</label></div>
-            <div class="fr"><label class="tpl-toggle"><input type="checkbox" id="tpl-show-veh" checked/> Afficher le véhicule chez le client</label></div>
-            <div class="fr"><label class="tpl-toggle"><input type="checkbox" id="tpl-show-footer" checked/> Afficher le pied de page</label></div>
-            <div class="fr"><label class="tpl-toggle"><input type="checkbox" id="tpl-show-legal" checked/> Afficher les mentions légales</label></div>
-            <div class="fr"><label class="tpl-toggle"><input type="checkbox" id="tpl-show-annexe" checked onchange="livePreview()"/> Annexe « Détail des prestations &amp; garanties » (devis et factures)</label></div>
-            <div class="fr"><label class="tpl-toggle"><input type="checkbox" id="tpl-show-cgv" checked onchange="livePreview()"/> Conditions générales de vente et de réparation (devis et factures)</label></div>
-            <div class="fr"><label>Texte des conditions générales <span style="font-weight:400;color:var(--text-muted)">— « ## » titre, « ### » sous-titre, ligne vide = nouveau paragraphe, {validite} = validité du devis</span></label>
-              <textarea id="tpl-cgv" rows="10" style="font-size:12px" oninput="livePreview()"></textarea>
-              <div style="margin-top:6px"><button type="button" class="btn-s" style="font-size:11px;padding:4px 10px" onclick="$('tpl-cgv').value=CGV_DEFAULT;livePreview()">↺ Texte par défaut</button></div>
-            </div>
-            <div class="fr"><label>Validité devis (jours)</label>
-              <input type="number" id="tpl-validite" value="30" min="1" max="365" placeholder="30"/>
-            </div>
-          </div>
-          <!-- Aperçu mini -->
-          <div class="card">
-            <div class="card-title">Aperçu live</div>
-            <div style="background:#f0f2f5;border-radius:8px;padding:12px;max-height:320px;overflow:auto">
-              <div id="tpl-mini-preview" style="background:#fff;border-radius:6px;padding:20px;font-size:10px;min-width:480px;transform-origin:top left"></div>
-            </div>
-          </div>
+          </section>
+          <section class="card">
+            <h2 class="card-title">Contenu du document</h2>
+            <label class="case"><input type="checkbox" id="tpl-show-gains" checked/> <span>Encart des gains</span></label>
+            <label class="case"><input type="checkbox" id="tpl-show-veh" checked/> <span>Véhicule sous le client</span></label>
+            <label class="case"><input type="checkbox" id="tpl-show-footer" checked/> <span>Pied de page</span></label>
+            <label class="case"><input type="checkbox" id="tpl-show-legal" checked/> <span>Mentions légales</span></label>
+            <label class="case"><input type="checkbox" id="tpl-show-annexe" checked/> <span>Annexe « Détail des prestations et garanties »</span></label>
+            <label class="case"><input type="checkbox" id="tpl-show-cgv" checked/> <span>Conditions générales de vente et de réparation</span></label>
+            <div class="fr" style="margin-top:14px"><label for="tpl-validite">Validité d'un devis, en jours</label><input type="number" id="tpl-validite" value="30" min="1" max="365"/></div>
+            <details class="repli">
+              <summary>Texte des conditions générales</summary>
+              <div class="fr"><label for="tpl-cgv">« ## » titre, « ### » sous-titre, ligne vide = nouveau paragraphe, {validite} = validité du devis</label>
+                <textarea id="tpl-cgv" rows="10"></textarea>
+                <div class="ligne-b"><button type="button" class="btn-s btn-sm" onclick="$('tpl-cgv').value=CGV_DEFAULT;livePreview()">Remettre le texte par défaut</button></div>
+              </div>
+            </details>
+          </section>
+          <section class="card">
+            <h2 class="card-title">Aperçu</h2>
+            <div class="tpl-mini"><div id="tpl-mini-preview" class="tpl-mini-doc"></div></div>
+          </section>
         </div>
       </div>
     </div>
 
-    <!-- LISTE -->
+    <!-- ══ LISTES : devis, factures, ordres, à encaisser, encaissements ══ -->
     <div class="tc" id="t-liste">
       <div class="sh">
-        <div class="sh-title">Tous les documents</div>
-        <button class="btn-p" onclick="newDoc()">+ Nouveau</button>
+        <h1 class="sh-title" id="liste-titre">Devis</h1>
+        <div class="sh-actions" id="liste-actions"></div>
       </div>
-      <div class="filter-bar">
-        <button class="filter-chip active" id="fchip-all" onclick="setListeFilter('',this)">Tous <span class="filter-count" id="fcount-all"></span></button>
-        <button class="filter-chip" id="fchip-devis" onclick="setListeFilter('devis',this)">📄 Devis <span class="filter-count" id="fcount-devis"></span></button>
-        <button class="filter-chip" id="fchip-facture" onclick="setListeFilter('facture',this)">🧾 Factures <span class="filter-count" id="fcount-facture"></span></button>
-        <button class="filter-chip" id="fchip-ordre" onclick="setListeFilter('ordre',this)">🔧 OdR <span class="filter-count" id="fcount-ordre"></span></button>
-        <div style="width:1px;height:20px;background:var(--border);margin:0 4px"></div>
-        <button class="filter-chip" id="fchip-cree" onclick="setStatutFilter('créé',this)">📝 Créés</button>
-        <button class="filter-chip" id="fchip-envoye" onclick="setStatutFilter('envoyé',this)">📤 Envoyés</button>
-        <button class="filter-chip" id="fchip-accepte" onclick="setStatutFilter('accepté',this)">👍 Acceptés</button>
-        <button class="filter-chip" id="fchip-paye" onclick="setStatutFilter('payé',this)">✅ Payés</button>
-        <button class="filter-chip" id="fchip-impaye" onclick="setStatutFilter('impayé',this)">⚠️ Impayés</button>
-        <div style="width:1px;height:20px;background:var(--border);margin:0 4px"></div>
-        <button class="filter-chip" id="fchip-paiements" onclick="toggleJournalPaiements()" title="Tous les paiements reçus, pour rapprocher le relevé Legal Place">💳 Encaissements</button>
-        <div style="width:1px;height:20px;background:var(--border);margin:0 4px"></div>
-        <select id="flt-period" onchange="renderListe()" style="padding:5px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:12px">
-          <option value="">Toute période</option>
-          <option value="7">7 derniers jours</option>
-          <option value="30">Ce mois</option>
-          <option value="90">Ce trimestre</option>
-          <option value="365">Cette année</option>
-        </select>
-        <input type="hidden" id="flt" value=""/>
-        <input type="hidden" id="flt-statut" value=""/>
-      </div>
+      <div class="seg seg-page" data-seg="ventes"></div>
+      <div class="seg seg-page" data-seg="finances"></div>
+      <div id="liste-outils"></div>
       <div id="liste-body"></div>
     </div>
 
-    <!-- PARC AUTO — ACHAT / REVENTE -->
+    <!-- ══ PARC AUTO : achat / revente ══ -->
     <div class="tc" id="t-parc">
       <div class="sh">
-        <div class="sh-title">Parc véhicules — achat / revente</div>
-        <div class="sh-actions" style="display:flex;gap:8px">
-          <button class="btn-s" onclick="exportParcCSV()">⬇ Export CSV</button>
-          <button class="btn-p" onclick="openVehModal(null)">+ Ajouter un véhicule</button>
+        <h1 class="sh-title">Parc auto</h1>
+        <div class="sh-actions">
+          <button class="btn-s" onclick="exportParcCSV()"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Exporter (CSV)</span></button>
+          <button class="btn-s" onclick="openVehModal(null)"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Véhicule</span></button>
         </div>
       </div>
-
-      <div class="stats-row" id="parc-kpis"></div>
-
+      <div class="kpis" id="parc-kpis"></div>
+      <div class="barre-outils"><div class="rech"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="parc-search" type="search" placeholder="Marque, modèle, plaque, VIN…" aria-label="Rechercher un véhicule" oninput="renderParc()"/></div></div>
       <div class="filter-bar">
         <button class="filter-chip active" id="vchip-" onclick="setParcFilter('',this)">Tous <span class="filter-count" id="vcount-"></span></button>
-        <button class="filter-chip" id="vchip-en_stock" onclick="setParcFilter('en_stock',this)">📦 En stock <span class="filter-count" id="vcount-en_stock"></span></button>
-        <button class="filter-chip" id="vchip-en_reparation" onclick="setParcFilter('en_reparation',this)">🔧 En réparation <span class="filter-count" id="vcount-en_reparation"></span></button>
-        <button class="filter-chip" id="vchip-a_vendre" onclick="setParcFilter('a_vendre',this)">🏷️ À vendre <span class="filter-count" id="vcount-a_vendre"></span></button>
-        <button class="filter-chip" id="vchip-vendu" onclick="setParcFilter('vendu',this)">✅ Vendus <span class="filter-count" id="vcount-vendu"></span></button>
+        <button class="filter-chip" id="vchip-en_stock" onclick="setParcFilter('en_stock',this)">En stock <span class="filter-count" id="vcount-en_stock"></span></button>
+        <button class="filter-chip" id="vchip-en_reparation" onclick="setParcFilter('en_reparation',this)">En réparation <span class="filter-count" id="vcount-en_reparation"></span></button>
+        <button class="filter-chip" id="vchip-a_vendre" onclick="setParcFilter('a_vendre',this)">À vendre <span class="filter-count" id="vcount-a_vendre"></span></button>
+        <button class="filter-chip" id="vchip-vendu" onclick="setParcFilter('vendu',this)">Vendus <span class="filter-count" id="vcount-vendu"></span></button>
       </div>
-
-      <div class="carnet-search">
-        <input id="parc-search" type="text" placeholder="Rechercher une marque, un modèle, une immat, un VIN…" oninput="renderParc()"/>
-      </div>
-
       <div class="parc-grid" id="parc-grid"></div>
     </div>
 
-    <!-- OPTIONS CODAGE — envoi client -->
+    <!-- ══ OPTIONS CODAGE : liste envoyée au client ══ -->
     <div class="tc" id="t-codage">
-      <div class="sh">
-        <div class="sh-title">🔧 Options codage — liste véhicule</div>
-      </div>
-      <p style="color:var(--text-dim);font-size:13px;margin-bottom:18px">
-        Sélectionne un client et son véhicule pour générer la liste des options activables par codage (faisabilité,
-        prérequis), puis envoie-la par email en PDF. Coche/décoche les lignes à inclure avant l'envoi.
-      </p>
+      <div class="sh"><h1 class="sh-title">Options codage</h1></div>
+      <p class="tab-intro">Choisissez un client et son véhicule : la liste des options activables par codage est prête à envoyer en PDF.</p>
 
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-title">1. Client & véhicule</div>
-        <div class="fr">
-          <label>Client</label>
+      <section class="card">
+        <h2 class="card-title">Client et véhicule</h2>
+        <div class="fr" id="codage-client-row">
+          <label for="codage-client-search">Client</label>
           <input id="codage-client-search" type="text" placeholder="Rechercher un client…" autocomplete="off" oninput="renderCodageClientResults()" onfocus="renderCodageClientResults()"/>
-          <div id="codage-client-results" class="search-results" style="display:none;max-height:260px;margin-top:6px"></div>
+          <div id="codage-client-results" class="search-results rech-drop" style="display:none"></div>
         </div>
-        <div id="codage-client-picked" style="display:none;margin-top:6px">
-          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px">
-            <span id="codage-client-picked-name" style="font-size:13px;font-weight:600"></span>
-            <button class="btn-s btn-sm" onclick="resetCodageClient()">✕ Changer</button>
-          </div>
+        <div id="codage-client-picked" style="display:none">
+          <div class="choisi"><span id="codage-client-picked-name"></span><button class="btn-s btn-sm" onclick="resetCodageClient()">Changer</button></div>
         </div>
         <div class="fr" id="codage-veh-row" style="display:none">
-          <label>Véhicule</label>
+          <label for="codage-veh-select">Véhicule</label>
           <select id="codage-veh-select" onchange="onCodageVehChange()"></select>
         </div>
-      </div>
+      </section>
 
-      <div class="card" id="codage-model-card" style="display:none;margin-bottom:16px">
-        <div class="card-title">2. Modèle de catalogue</div>
+      <section class="card" id="codage-model-card" style="display:none">
+        <h2 class="card-title">Modèle de catalogue</h2>
         <div class="fr">
-          <label>Liste de codages à utiliser</label>
+          <label for="codage-model-select">Liste de codages à utiliser</label>
           <select id="codage-model-select" onchange="renderCodageOptions()"></select>
         </div>
-        <div class="fg2">
-          <div class="fr"><label>Immatriculation</label><input id="codage-immat" type="text" placeholder="AA-123-BB"/></div>
-          <div class="fr"><label>Finition / année</label><input id="codage-finition" type="text" placeholder="ex. Style 1.5 TSI / 2019"/></div>
+        <div class="fr2">
+          <div class="fr"><label for="codage-immat">Immatriculation</label><input id="codage-immat" type="text" placeholder="AA-123-BB"/></div>
+          <div class="fr"><label for="codage-finition">Finition / année</label><input id="codage-finition" type="text" placeholder="Style 1.5 TSI / 2019"/></div>
         </div>
-      </div>
+      </section>
 
-      <div class="card" id="codage-options-card" style="display:none;margin-bottom:16px">
-        <div class="sh" style="margin-bottom:10px">
-          <div class="card-title" style="margin:0">3. Options à inclure</div>
-          <div class="sh-actions" style="display:flex;gap:8px">
+      <section class="card" id="codage-options-card" style="display:none">
+        <div class="card-tete">
+          <h2 class="card-title">Options à inclure</h2>
+          <div class="ligne-b">
             <button class="btn-s btn-sm" onclick="setAllCodageChecks(true)">Tout cocher</button>
             <button class="btn-s btn-sm" onclick="setAllCodageChecks(false)">Tout décocher</button>
           </div>
         </div>
         <div id="codage-cats"></div>
-      </div>
+      </section>
 
-      <div class="card" id="codage-send-card" style="display:none">
-        <div class="card-title">4. Envoi par email</div>
-        <div class="fr"><label>Email du client</label><input id="codage-to-email" type="email" placeholder="client@email.fr"/></div>
-        <div class="fr"><label>Objet</label><input id="codage-subject" type="text" placeholder="Objet du mail"/></div>
-        <div class="fr"><label>Message personnalisé (optionnel)</label><textarea id="codage-message" rows="4"></textarea></div>
-        <div id="codage-send-status" style="display:none;padding:10px 14px;border-radius:8px;font-size:13px;margin-top:6px"></div>
-        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px">
-          <button class="btn-s" onclick="previewCodagePdf()">👁 Aperçu PDF</button>
-          <button class="btn-g" id="codage-send-btn" onclick="confirmSendCodageEmail()">📧 Envoyer</button>
+      <section class="card" id="codage-send-card" style="display:none">
+        <h2 class="card-title">Envoi par e-mail</h2>
+        <div class="fr"><label for="codage-to-email">E-mail du client</label><input id="codage-to-email" type="email"/></div>
+        <div class="fr"><label for="codage-subject">Objet</label><input id="codage-subject" type="text"/></div>
+        <div class="fr"><label for="codage-message">Message <span class="fr-opt">facultatif</span></label><textarea id="codage-message" rows="4"></textarea></div>
+        <div id="codage-send-status" class="etat-bloc" style="display:none"></div>
+        <div class="ligne-b ligne-fin">
+          <button class="btn-s" onclick="previewCodagePdf(this)">Aperçu PDF</button>
+          <button class="btn-p" id="codage-send-btn" onclick="confirmSendCodageEmail()">Envoyer</button>
         </div>
-      </div>
+      </section>
 
-      <!-- Gabarit hors-écran capturé par html2canvas pour générer le PDF -->
+      <!-- Gabarit hors écran capturé par html2canvas pour générer le PDF -->
       <div id="codage-preview" style="position:fixed;top:0;left:-99999px;width:780px;background:#fff"></div>
     </div>
 
-    <!-- MAIL — envoi email libre à un client (documents/photos/vidéos liés) -->
+    <!-- ══ E-MAILS : écrire ══ -->
     <div class="tc" id="t-mail">
-      <div class="sh">
-        <div class="sh-title">✉️ Mail</div>
-      </div>
-      <p style="color:var(--text-dim);font-size:13px;margin-bottom:18px">
-        Sélectionne un client, coche les documents/photos/vidéos à joindre (8 fichiers max, ~5 Mo au total), choisis
-        éventuellement un modèle de message, puis envoie.
-      </p>
+      <div class="sh"><h1 class="sh-title">E-mails</h1></div>
+      <div class="seg seg-page" data-seg="emails"></div>
 
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-title">1. Client</div>
-        <div class="fr">
-          <label>Client</label>
+      <section class="card">
+        <h2 class="card-title">Client</h2>
+        <div class="fr" id="mail-client-row">
+          <label for="mail-client-search">Destinataire</label>
           <input id="mail-client-search" type="text" placeholder="Rechercher un client…" autocomplete="off" oninput="renderMailClientResults()" onfocus="renderMailClientResults()"/>
-          <div id="mail-client-results" class="search-results" style="display:none;max-height:260px;margin-top:6px"></div>
+          <div id="mail-client-results" class="search-results rech-drop" style="display:none"></div>
         </div>
-        <div id="mail-client-picked" style="display:none;margin-top:6px">
-          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px">
-            <span id="mail-client-picked-name" style="font-size:13px;font-weight:600"></span>
-            <button class="btn-s btn-sm" onclick="resetMailClient()">✕ Changer</button>
-          </div>
-          <div id="mail-last-info" style="display:none;font-size:11.5px;color:var(--text-muted);margin-top:6px"></div>
+        <div id="mail-client-picked" style="display:none">
+          <div class="choisi"><span id="mail-client-picked-name"></span><button class="btn-s btn-sm" onclick="resetMailClient()">Changer</button></div>
+          <div id="mail-last-info" class="fr-aide" style="display:none"></div>
         </div>
-      </div>
+      </section>
 
-      <div class="card" id="mail-files-card" style="display:none;margin-bottom:16px">
-        <div class="sh" style="margin-bottom:10px">
-          <div class="card-title" style="margin:0">2. Devis / factures / OdR, fichiers &amp; RDV liés (optionnel)</div>
-          <div class="sh-actions" style="display:flex;gap:8px">
+      <section class="card" id="mail-msg-card" style="display:none">
+        <h2 class="card-title">Message</h2>
+        <div class="fr2">
+          <div class="fr"><label for="mail-template-select">Modèle</label><select id="mail-template-select" onchange="applyMailTemplate()"></select></div>
+          <div class="fr" id="mail-veh-row" style="display:none"><label for="mail-veh-select">Véhicule concerné</label><select id="mail-veh-select" onchange="applyMailTemplate()"></select></div>
+        </div>
+        <div class="fr2">
+          <div class="fr"><label for="mail-to-email">E-mail du client</label><input id="mail-to-email" type="email"/></div>
+          <div class="fr"><label for="mail-subject">Objet</label><input id="mail-subject" type="text"/></div>
+        </div>
+        <div class="fr"><label for="mail-message">Message</label><textarea id="mail-message" rows="8"></textarea></div>
+      </section>
+
+      <section class="card" id="mail-files-card" style="display:none">
+        <div class="card-tete">
+          <h2 class="card-title">Pièces jointes <span class="fr-opt">facultatif</span></h2>
+          <div class="ligne-b">
             <button class="btn-s btn-sm" onclick="setAllMailFileChecks(true)">Tout cocher</button>
             <button class="btn-s btn-sm" onclick="setAllMailFileChecks(false)">Tout décocher</button>
           </div>
         </div>
-        <p style="color:var(--text-dim);font-size:12px;margin:-4px 0 12px">
-          Les photos/vidéos/documents se cochent pour être joints à cet email. Un devis/facture/OdR s'envoie via son
-          propre aperçu PDF (bouton « 👁 Aperçu &amp; envoi ») ; un rendez-vous s'insère dans le message avec « ✏️ Insérer ».
-        </p>
+        <p class="fr-aide">8 fichiers et 5 Mo au maximum. Un devis ou une facture s'envoie depuis son propre aperçu ; un rendez-vous s'insère dans le message.</p>
         <div id="mail-files-list"></div>
-        <div id="mail-files-empty" style="font-size:12.5px;color:var(--text-muted)">Aucun document, fichier ou rendez-vous lié à ce client.</div>
-      </div>
+        <div id="mail-files-empty" class="fr-aide">Aucun fichier, document ou rendez-vous lié à ce client.</div>
+      </section>
 
-      <div class="card" id="mail-msg-card" style="display:none">
-        <div class="card-title">3. Message</div>
-        <div class="fr" id="mail-veh-row" style="display:none">
-          <label>Véhicule concerné (pour personnaliser le message)</label>
-          <select id="mail-veh-select" onchange="applyMailTemplate()"></select>
-        </div>
-        <div class="fr">
-          <label>Modèle prédéfini</label>
-          <select id="mail-template-select" onchange="applyMailTemplate()"></select>
-        </div>
-        <div class="fr"><label>Email du client</label><input id="mail-to-email" type="email" placeholder="client@email.fr"/></div>
-        <div class="fr"><label>Objet</label><input id="mail-subject" type="text" placeholder="Objet du mail"/></div>
-        <div class="fr"><label>Message</label><textarea id="mail-message" rows="8"></textarea></div>
-        <div id="mail-send-status" style="display:none;padding:10px 14px;border-radius:8px;font-size:13px;margin-top:6px"></div>
-        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px">
-          <button class="btn-g" id="mail-send-btn" onclick="confirmSendMail()">📧 Envoyer</button>
-        </div>
+      <div id="mail-send-status" class="etat-bloc" style="display:none"></div>
+      <div class="ligne-b ligne-fin" id="mail-envoyer-row" style="display:none">
+        <button class="btn-p" id="mail-send-btn" onclick="confirmSendMail()"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg><span>Envoyer</span></button>
       </div>
-
     </div>
 
-    <!-- ══ EMAILS ENVOYÉS ═══════════════════════════════════ -->
+    <!-- ══ E-MAILS : envoyés ══ -->
     <div class="tc" id="t-envoyes">
       <div class="sh">
-        <div class="sh-title">📤 Emails envoyés</div>
-        <div class="sh-actions" style="display:flex;gap:8px">
-          <button class="btn-s" id="sent-mails-refresh" onclick="loadSentMails(true)">↻ Actualiser</button>
-        </div>
+        <h1 class="sh-title">E-mails</h1>
+        <div class="sh-actions"><button class="btn-s" id="sent-mails-refresh" onclick="loadSentMails(true)">Actualiser</button></div>
       </div>
-      <div class="fr"><input id="sent-mails-search" type="text" placeholder="Filtrer par destinataire ou objet…" autocomplete="off" oninput="renderSentMails()"/></div>
-      <div id="sent-mails-status" style="display:none;font-size:12px;color:var(--text-muted);margin-bottom:8px"></div>
-      <div class="card"><div id="sent-mails-list"></div></div>
+      <div class="seg seg-page" data-seg="emails"></div>
+      <div class="barre-outils"><div class="rech"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="sent-mails-search" type="search" placeholder="Destinataire ou objet…" aria-label="Filtrer les e-mails envoyés" autocomplete="off" oninput="renderSentMails()"/></div></div>
+      <div id="sent-mails-status" class="fr-aide" style="display:none"></div>
+      <div class="card card-l"><div id="sent-mails-list"></div></div>
     </div>
 
-    <!-- ══ MAILS AUTOMATIQUES (catalogue, interrupteurs, journal en direct) ══ -->
+    <!-- ══ E-MAILS : automatiques (catalogue, interrupteurs, journal en direct) ══ -->
     <div class="tc" id="t-mailsauto">
       <div class="sh">
-        <div class="sh-title">⚙️ Mails automatiques</div>
-        <div class="sh-actions" style="display:flex;gap:8px;align-items:center">
-          <span class="ma-live" id="ma-live" title="Le journal se met à jour tout seul toutes les 15 s tant que l'onglet est ouvert">● En direct</span>
-          <button class="btn-s" id="ma-refresh" onclick="loadMailsAuto(true)">↻ Actualiser</button>
+        <h1 class="sh-title">E-mails</h1>
+        <div class="sh-actions">
+          <span class="ma-live" id="ma-live" title="Le journal se met à jour tout seul toutes les 15 s tant que l'écran est ouvert">En direct</span>
+          <button class="btn-s" id="ma-refresh" onclick="loadMailsAuto(true)">Actualiser</button>
         </div>
       </div>
+      <div class="seg seg-page" data-seg="emails"></div>
       <div class="card push-card" id="push-card">
         <div class="push-head">
           <div>
-            <div class="push-titre">📱 Notifications sur cet appareil</div>
+            <h2 class="card-title">Notifications sur cet appareil</h2>
             <div class="push-etat" id="push-etat">…</div>
           </div>
           <div class="push-actions" id="push-actions"></div>
@@ -852,767 +721,512 @@
         <div id="push-types"></div>
         <div id="push-appareils"></div>
       </div>
-      <p class="ma-intro">Tous les e-mails qui partent sans que vous cliquiez sur « Envoyer » : notifications pour l'atelier, accusés de réception et confirmations pour les clients. Désactiver un mail l'arrête aussitôt (le journal note « désactivé » à chaque fois qu'il aurait dû partir) ; les envois manuels (devis, factures, mails libres) ne sont pas concernés.</p>
+      <p class="tab-intro">Tous les e-mails qui partent sans que vous cliquiez sur « Envoyer ». Désactiver un e-mail l'arrête aussitôt ; vos envois manuels ne sont pas concernés.</p>
       <div id="ma-status" class="ma-status" hidden></div>
-      <div class="btq-kpis" id="ma-kpis"></div>
+      <div class="kpis" id="ma-kpis"></div>
       <div id="ma-types"></div>
-
-      <div class="sh" style="margin-top:22px">
-        <div class="sh-title" style="font-size:18px">Journal des envois automatiques</div>
-      </div>
+      <h2 class="titre-2" id="ma-journal-t">Journal des envois automatiques</h2>
       <div class="filter-bar">
         <button class="filter-chip active" data-ma-statut="" onclick="setMaFiltre(this)">Tous <span class="filter-count" id="ma-c-"></span></button>
-        <button class="filter-chip" data-ma-statut="envoye" onclick="setMaFiltre(this)">✅ Envoyés <span class="filter-count" id="ma-c-envoye"></span></button>
-        <button class="filter-chip" data-ma-statut="echec" onclick="setMaFiltre(this)">⚠️ Échecs <span class="filter-count" id="ma-c-echec"></span></button>
-        <button class="filter-chip" data-ma-statut="desactive" onclick="setMaFiltre(this)">⏸ Bloqués (désactivés) <span class="filter-count" id="ma-c-desactive"></span></button>
+        <button class="filter-chip" data-ma-statut="envoye" onclick="setMaFiltre(this)">Envoyés <span class="filter-count" id="ma-c-envoye"></span></button>
+        <button class="filter-chip" data-ma-statut="echec" onclick="setMaFiltre(this)">Échecs <span class="filter-count" id="ma-c-echec"></span></button>
+        <button class="filter-chip" data-ma-statut="desactive" onclick="setMaFiltre(this)">Bloqués <span class="filter-count" id="ma-c-desactive"></span></button>
       </div>
-      <div class="ma-filtres">
-        <select id="ma-type-filtre" onchange="renderMaJournal()"><option value="">Tous les mails</option></select>
-        <input id="ma-search" type="text" placeholder="Destinataire, objet, n° de dossier…" autocomplete="off" oninput="renderMaJournal()"/>
+      <div class="barre-outils">
+        <select id="ma-type-filtre" aria-label="Type d'e-mail" onchange="renderMaJournal()"><option value="">Tous les e-mails</option></select>
+        <div class="rech"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="ma-search" type="search" placeholder="Destinataire, objet, n° de dossier…" aria-label="Rechercher dans le journal" autocomplete="off" oninput="renderMaJournal()"/></div>
       </div>
-      <div class="card"><div id="ma-journal"></div></div>
+      <div class="card card-l"><div id="ma-journal"></div></div>
     </div>
 
-    <!-- ══ DEMANDES WEB ═══════════════════════════════════ -->
+    <!-- ══ DEMANDES DU SITE ══ -->
     <div class="tc" id="t-demandes">
       <div class="sh">
-        <div class="sh-title">Demandes reçues depuis le site</div>
-        <div class="sh-actions" style="display:flex;gap:8px">
-          <button class="btn-s" onclick="renderDemandes()">↻ Rafraîchir</button>
-        </div>
+        <h1 class="sh-title">Demandes du site</h1>
       </div>
-
-      <div class="filter-bar">
-        <button class="filter-chip active" id="dchip-nouveau" onclick="setDemFilter('nouveau',this)">📥 À traiter <span class="filter-count" id="dcount-nouveau"></span></button>
-        <button class="filter-chip" id="dchip-traite" onclick="setDemFilter('traite',this)">✅ Traitées <span class="filter-count" id="dcount-traite"></span></button>
-        <button class="filter-chip" id="dchip-" onclick="setDemFilter('',this)">Toutes <span class="filter-count" id="dcount-"></span></button>
-      </div>
-
+      <div class="seg seg-page" data-seg="ventes"></div>
+      <div id="demandes-filtres"></div>
       <div id="demandes-body"></div>
     </div>
 
     <!-- ══ BOUTIQUE (commandes /boutique, stock, expéditions Sendcloud) ══ -->
     <div class="tc" id="t-boutique">
       <div class="sh">
-        <div class="sh-title">Boutique calculateurs</div>
-        <div class="sh-actions" style="display:flex;gap:8px">
-          <a class="btn-s" href="/boutique" target="_blank" rel="noopener">Voir la boutique ↗</a>
-          <button class="btn-s" onclick="renderDemandes()">↻ Rafraîchir</button>
+        <h1 class="sh-title">Boutique</h1>
+        <div class="sh-actions">
+          <a class="btn-s sans-mobile" href="/boutique" target="_blank" rel="noopener"><span>Voir le site</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
         </div>
       </div>
-      <div class="btq-kpis" id="btq-kpis"></div>
-      <div class="filter-bar">
-        <button class="filter-chip active" id="bchip-actifs" onclick="setBtqFilter('actifs')">En cours <span class="filter-count" id="bcount-actifs"></span></button>
-        <button class="filter-chip" id="bchip-atelier" onclick="setBtqFilter('atelier')">🔧 À préparer <span class="filter-count" id="bcount-atelier"></span></button>
-        <button class="filter-chip" id="bchip-recevoir" onclick="setBtqFilter('recevoir')">📦 Original attendu <span class="filter-count" id="bcount-recevoir"></span></button>
-        <button class="filter-chip" id="bchip-expedier" onclick="setBtqFilter('expedier')">🚚 À expédier <span class="filter-count" id="bcount-expedier"></span></button>
-        <button class="filter-chip" id="bchip-termines" onclick="setBtqFilter('termines')">✅ Terminées <span class="filter-count" id="bcount-termines"></span></button>
-        <button class="filter-chip" id="bchip-retours" onclick="setBtqFilter('retours')">↩️ Retours <span class="filter-count" id="bcount-retours"></span></button>
-        <button class="filter-chip" id="bchip-abandon" onclick="setBtqFilter('abandon')">🕓 Paiement abandonné <span class="filter-count" id="bcount-abandon"></span></button>
-        <button class="filter-chip" id="bchip-stock" onclick="setBtqFilter('stock')">📦 Stock <span class="filter-count" id="bcount-stock"></span></button>
-        <button class="filter-chip" id="bchip-pros" onclick="setBtqFilter('pros')">🏢 Pros · 30 jours <span class="filter-count" id="bcount-pros"></span></button>
-        <button class="filter-chip" id="bchip-bord" onclick="setBtqFilter('bord')">📊 Tableau de bord</button>
-      </div>
-      <div class="fr" id="btq-search-row"><input id="btq-search" type="search" placeholder="Rechercher : n° de commande, client, calculateur, VIN, n° de suivi…" autocomplete="off" oninput="paintBoutique()"/></div>
-      <div id="btq-stock" hidden></div>
-      <div id="btq-bord" hidden></div>
-      <div id="btq-pros" hidden></div>
+      <div class="seg seg-page" data-seg="boutique"></div>
+      <div id="btq-outils"></div>
       <div id="btq-body"></div>
     </div>
 
-    <!-- ══ RÉPARATIONS (dossiers « Confier un boîtier ») ══ -->
+    <!-- ══ DOSSIERS DE RÉPARATION (« Confier un boîtier ») ══ -->
     <div class="tc" id="t-reparations">
       <div class="sh">
-        <div class="sh-title">Réparations</div>
-        <div class="sh-actions" style="display:flex;gap:8px">
-          <button class="btn-p" onclick="ccNouveau('demande')">＋ Nouvelle demande</button>
-          <button class="btn-s" onclick="renderDemandes()">↻ Rafraîchir</button>
+        <h1 class="sh-title">Dossiers</h1>
+        <div class="sh-actions">
+          <button class="btn-s sans-mobile" onclick="ccNouveau('demande')"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Dossier</span></button>
         </div>
       </div>
-
-      <div class="filter-bar">
-        <button class="filter-chip active" id="rchip-actifs" onclick="setRepFilter('actifs')">En cours <span class="filter-count" id="rcount-actifs"></span></button>
-        <button class="filter-chip" id="rchip-recevoir" onclick="setRepFilter('recevoir')">📦 À recevoir <span class="filter-count" id="rcount-recevoir"></span></button>
-        <button class="filter-chip" id="rchip-atelier" onclick="setRepFilter('atelier')">🔧 À l'atelier <span class="filter-count" id="rcount-atelier"></span></button>
-        <button class="filter-chip" id="rchip-expedier" onclick="setRepFilter('expedier')">🚚 À rendre <span class="filter-count" id="rcount-expedier"></span></button>
-        <button class="filter-chip" id="rchip-termines" onclick="setRepFilter('termines')">✅ Terminés <span class="filter-count" id="rcount-termines"></span></button>
-        <button class="filter-chip" id="rchip-tous" onclick="setRepFilter('tous')">Tous <span class="filter-count" id="rcount-tous"></span></button>
-        <button class="filter-chip" id="rchip-comptes" onclick="setRepFilter('comptes')">👤 Comptes clients <span class="filter-count" id="rcount-comptes"></span></button>
-        <button class="filter-chip" id="rchip-mensuel" onclick="setRepFilter('mensuel')">🧾 Facturation pro</button>
-        <button class="filter-chip" id="rchip-stats" onclick="setRepFilter('stats')">📊 Tableau de bord</button>
-      </div>
-      <div class="fr" id="rep-search-row"><input id="rep-search" type="search" placeholder="Rechercher : n° de dossier ou de commande, client, boîtier, référence, VIN…" autocomplete="off" oninput="paintReparations()"/></div>
-
+      <div class="seg seg-page" data-seg="dossiers"></div>
+      <div id="rep-outils"></div>
       <div id="rep-body"></div>
     </div>
 
-  </div>
+    <!-- ══ RÉGLAGES ══ -->
+    <div class="tc" id="t-reglages">
+      <div class="sh"><h1 class="sh-title">Réglages</h1></div>
+      <div id="reglages-body"></div>
+    </div>
+
+  </main>
 </div>
 
-<!-- MODAL OLSX SIMULATEUR -->
-<div class="olsx-modal" id="olsx-modal" onclick="if(event.target===this)closeOlsxModal()">
-  <div class="olsx-box">
-    <div class="olsx-toolbar">
-      <div>
-        <div class="olsx-toolbar-title">⚡ Simulateur OLSX — Gains moteur</div>
-        <div class="olsx-toolbar-hint">Sélectionne le véhicule dans le simulateur, puis clique "Importer les gains"</div>
-      </div>
-      <button class="btn-s" onclick="closeOlsxModal()">✕</button>
-    </div>
+<!-- ══════════ FENÊTRES ══════════
+     .fen > .fen-b (.fen-t titre · .fen-c contenu · .fen-p boutons).
+     Ouvertes par la classe « open » ; [data-fermer] = bouton que déclenchent
+     Échap et le bouton « retour » du téléphone. -->
+
+<!-- Simulateur OLSX -->
+<div class="fen" id="olsx-modal" onclick="if(event.target===this)closeOlsxModal()">
+  <div class="fen-b fen-l" role="dialog" aria-modal="true" aria-labelledby="olsx-titre">
+    <div class="fen-t"><h2 id="olsx-titre">Simulateur OLSX : gains moteur</h2><button class="ibtn" data-fermer onclick="closeOlsxModal()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <p class="fen-note">Choisissez le véhicule dans le simulateur, puis importez les gains.</p>
     <!-- L'URL (qui porte le token OLSX) est fournie à l'ouverture par
          /.netlify/functions/olsx-token, pour ne pas l'exposer dans la source. -->
     <iframe class="olsx-iframe" id="olsx-iframe" src="about:blank" title="Simulateur OLSX"
       allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox">
     </iframe>
-    <div class="olsx-footer">
+    <div class="fen-p">
       <div class="olsx-gains-preview" id="olsx-gains-preview">Aucun gain sélectionné</div>
       <button class="btn-s" onclick="closeOlsxModal()">Annuler</button>
-      <button class="btn-g" id="olsx-import-btn" onclick="importOlsxGains()" style="display:none">✓ Importer les gains</button>
+      <button class="btn-p" id="olsx-import-btn" onclick="importOlsxGains()" style="display:none">Importer les gains</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL CARNET (sélection) -->
-<div class="carnet-modal" id="carnet-modal" onclick="if(event.target===this)closeCarnetModal()">
-  <div class="carnet-box">
-    <div class="carnet-box-title">👥 Choisir un client</div>
-    <div class="carnet-search">
-      <input id="carnet-modal-search" type="text" placeholder="Rechercher..." oninput="renderCarnetModal()"/>
-    </div>
-    <div class="carnet-grid" id="carnet-modal-grid" style="max-height:400px;overflow-y:auto"></div>
-    <div style="display:flex;justify-content:space-between;margin-top:16px;align-items:center">
-      <button class="btn-s" onclick="openAddClientModal()">+ Nouveau client</button>
-      <button class="btn-s" onclick="closeCarnetModal()">Fermer</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL AJOUT CLIENT -->
-<div class="carnet-modal" id="add-client-modal" onclick="if(event.target===this)closeAddClientModal()">
-  <div class="carnet-box">
-    <div class="carnet-box-title" id="add-client-title">Nouveau client</div>
-    <div class="fg2" style="margin-bottom:0">
-      <div>
-        <div class="fr"><label>Type de client</label>
+<!-- Client : création / modification -->
+<div class="fen" id="add-client-modal">
+  <div class="fen-b fen-l" role="dialog" aria-modal="true" aria-labelledby="add-client-title">
+    <div class="fen-t"><h2 id="add-client-title">Nouveau client</h2><button class="ibtn" data-fermer onclick="closeAddClientModal()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="fr2">
+        <div class="fr"><label for="ac-nom" id="ac-nom-label">Nom</label><input id="ac-nom" type="text" autocomplete="off"/></div>
+        <div class="fr"><label for="ac-type">Type</label>
           <select id="ac-type" onchange="toggleAcPro()">
             <option value="particulier">Particulier</option>
             <option value="pro">Professionnel</option>
           </select>
         </div>
-        <div class="fr"><label id="ac-nom-label">Nom / Société</label><input id="ac-nom" type="text" placeholder="Prénom NOM"/></div>
-        <div id="ac-pro-fields" style="display:none">
-          <div class="fr"><label>SIRET</label><input id="ac-siret" type="text" placeholder="123 456 789 00012"/></div>
-          <div class="fr"><label>N° TVA intracommunautaire</label><input id="ac-tva" type="text" placeholder="FR12 123456789"/></div>
-        </div>
-        <div class="fr"><label>Téléphone</label><input id="ac-tel" type="text" placeholder="06 XX XX XX XX"/></div>
-        <div class="fr"><label>Email</label><input id="ac-email" type="email" placeholder="client@email.fr"/></div>
-        <div class="fr"><label>Adresse</label><input id="ac-adr" type="text" placeholder="10 rue des Lilas"/></div>
-        <div class="fr"><label>Ville + CP</label><input id="ac-ville" type="text" placeholder="64100 Bayonne"/></div>
       </div>
-      <div>
-        <div class="fr" style="margin-bottom:6px">
-          <label>Véhicules</label>
-          <div id="ac-veh-list" class="veh-list"></div>
-          <button class="veh-add-btn" onclick="addVehicleRow()">+ Ajouter un véhicule</button>
+      <div id="ac-pro-fields" class="fr2" style="display:none">
+        <div class="fr"><label for="ac-siret">SIRET</label><input id="ac-siret" type="text" autocomplete="off"/></div>
+        <div class="fr"><label for="ac-tva">N° TVA intracom.</label><input id="ac-tva" type="text" autocomplete="off"/></div>
+      </div>
+      <div class="fr2">
+        <div class="fr"><label for="ac-tel">Téléphone</label><input id="ac-tel" type="tel" autocomplete="off"/></div>
+        <div class="fr"><label for="ac-email">E-mail</label><input id="ac-email" type="email" autocomplete="off"/></div>
+      </div>
+      <div class="fr2">
+        <div class="fr"><label for="ac-adr">Adresse</label><input id="ac-adr" type="text" autocomplete="off"/></div>
+        <div class="fr"><label for="ac-ville">Code postal et ville</label><input id="ac-ville" type="text" autocomplete="off"/></div>
+      </div>
+      <div class="fen-s">
+        <h3 class="fen-st">Véhicules</h3>
+        <div id="ac-veh-list" class="veh-list"></div>
+        <button type="button" class="add-line" onclick="addVehicleRow()"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Ajouter un véhicule</span></button>
+      </div>
+      <div class="fen-s">
+        <h3 class="fen-st">Fichiers <span id="ac-doc-status" class="etat" role="status"></span></h3>
+        <div id="ac-doc-list"></div>
+        <div class="ligne-b">
+          <select id="ac-doc-type" aria-label="Type de fichier">
+            <option value="carte_id">Pièce d'identité</option>
+            <option value="carte_grise">Carte grise</option>
+            <option value="devis_signe">Devis signé</option>
+            <option value="facture">Facture</option>
+            <option value="contrat">Contrat</option>
+            <option value="autre" selected>Autre</option>
+          </select>
+          <label class="btn-s"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg><span>Ajouter un fichier</span><input type="file" class="sr-only" id="ac-doc-input" accept="application/pdf,image/*" multiple onchange="uploadClientDocs(this)"/></label>
         </div>
       </div>
     </div>
-    <div class="veh-sec">
-      <div class="veh-sec-title"><span>📎 Fichiers du client</span><span id="ac-doc-status" style="font-weight:400;text-transform:none;letter-spacing:0"></span></div>
-      <div id="ac-doc-list" style="margin-bottom:10px"></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <select id="ac-doc-type" style="padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:12px">
-          <option value="carte_id">Pièce d'identité</option>
-          <option value="carte_grise">Carte grise</option>
-          <option value="devis_signe">Devis signé</option>
-          <option value="facture">Facture</option>
-          <option value="contrat">Contrat</option>
-          <option value="autre" selected>Autre</option>
-        </select>
-        <label class="veh-upload">
-          + Ajouter un fichier
-          <input type="file" id="ac-doc-input" accept="application/pdf,image/*" multiple style="display:none" onchange="uploadClientDocs(this)"/>
-        </label>
-      </div>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+    <div class="fen-p">
       <button class="btn-s" onclick="closeAddClientModal()">Annuler</button>
-      <button class="btn-g" onclick="saveClient()">💾 Enregistrer</button>
+      <button class="btn-p" onclick="saveClient()">Enregistrer</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL ACOMPTE -->
-<div class="carnet-modal" id="acompte-modal" onclick="if(event.target===this)closeAcompteModal()">
-  <div class="carnet-box" style="max-width:460px;width:100%">
-    <div class="carnet-box-title">💶 Demande d’acompte</div>
-    <div style="background:var(--bg3);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">
-      <span style="font-size:13px;color:var(--text-muted)">Total TTC du document</span>
-      <span id="acomp-ttc" style="font-family:var(--fm);font-size:18px;font-weight:700;color:var(--blue)">0,00 €</span>
-    </div>
-    <div class="fr">
-      <label>Montant de l’acompte</label>
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center">
-        <div style="position:relative">
-          <input type="number" id="acomp-pct" min="0" max="100" step="1" value="30" oninput="syncAcomptePct()" style="padding-right:26px;text-align:right"/>
-          <span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:12px;pointer-events:none">%</span>
-        </div>
-        <span style="color:var(--text-muted);text-align:center;font-size:18px">⇄</span>
-        <div style="position:relative">
-          <input type="number" id="acomp-montant" min="0" step="0.01" oninput="syncAcompteMontant()" style="padding-right:22px;text-align:right"/>
-          <span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:12px;pointer-events:none">€</span>
-        </div>
+<!-- Acompte -->
+<div class="fen" id="acompte-modal" onclick="if(event.target===this)closeAcompteModal()">
+  <div class="fen-b fen-s1" role="dialog" aria-modal="true" aria-labelledby="acomp-titre">
+    <div class="fen-t"><h2 id="acomp-titre">Acompte</h2><button class="ibtn" data-fermer onclick="closeAcompteModal()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="recap"><div><span>Total TTC</span><b id="acomp-ttc">0,00 €</b></div><div><span>Solde après acompte</span><b id="acomp-solde">0,00 €</b></div></div>
+      <div class="fr2">
+        <div class="fr"><label for="acomp-pct">Pourcentage</label><div class="suffixe" data-s="%"><input type="number" id="acomp-pct" min="0" max="100" step="1" value="30" oninput="syncAcomptePct()"/></div></div>
+        <div class="fr"><label for="acomp-montant">Montant</label><div class="suffixe" data-s="€"><input type="number" id="acomp-montant" min="0" step="0.01" oninput="syncAcompteMontant()"/></div></div>
       </div>
-    </div>
-    <div class="fr">
-      <label>Mode de paiement</label>
-      <select id="acomp-mode">
-        <option value="Virement bancaire">Virement bancaire</option>
-        <option value="Carte bancaire">Carte bancaire</option>
-        <option value="Espèces">Espèces</option>
-        <option value="Chèque">Chèque</option>
-        <option value="PayPal">PayPal</option>
-      </select>
-    </div>
-    <div class="fr">
-      <label>Date de réception</label>
-      <input type="date" id="acomp-date"/>
-    </div>
-    <div style="background:var(--bg3);border-radius:8px;padding:12px 16px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;border-left:3px solid var(--orange)">
-      <span style="font-size:13px;color:var(--text-muted)">Solde restant après acompte</span>
-      <span id="acomp-solde" style="font-family:var(--fm);font-size:16px;font-weight:600;color:var(--orange)">0,00 €</span>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
-      <button class="btn-s" onclick="closeAcompteModal()">Annuler</button>
-      <button class="btn-s" onclick="previewAcomptePDF()">👁 Aperçu preuve</button>
-      <button class="btn-g" onclick="validerAcompteRecu()">✓ Marquer reçu + PDF</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL PAIEMENTS (règlements reçus sur une facture) -->
-<div class="carnet-modal" id="paiement-modal" onclick="if(event.target===this)closePaiementModal()">
-  <div class="carnet-box" style="max-width:480px;width:100%">
-    <div class="carnet-box-title">💳 Paiements reçus</div>
-    <div id="paie-titre" style="font-size:13px;color:var(--text-muted);margin:-6px 0 12px"></div>
-    <div style="background:var(--bg3);border-radius:8px;padding:12px 16px;margin-bottom:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">
-      <div><div style="font-size:11px;color:var(--text-muted)">Total TTC</div><div id="paie-ttc" style="font-family:var(--fm);font-weight:700;color:var(--blue)">0,00 €</div></div>
-      <div><div style="font-size:11px;color:var(--text-muted)">Encaissé</div><div id="paie-encaisse" style="font-family:var(--fm);font-weight:700;color:var(--green)">0,00 €</div></div>
-      <div><div style="font-size:11px;color:var(--text-muted)">Reste dû</div><div id="paie-reste" style="font-family:var(--fm);font-weight:700">0,00 €</div></div>
-    </div>
-    <div id="paie-list" style="margin-bottom:14px"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
-      <div class="fr"><label>Date du paiement</label><input type="date" id="paie-date"/></div>
-      <div class="fr"><label>Montant reçu (€)</label><input type="number" id="paie-montant" min="0" step="0.01" style="text-align:right"/></div>
-    </div>
-    <div class="fr">
-      <label>Mode de paiement</label>
-      <select id="paie-mode">
-        <option value="Carte bancaire">Carte bancaire</option>
-        <option value="Carte bancaire (en ligne)">Carte bancaire (en ligne, Stripe)</option>
-        <option value="Virement bancaire">Virement bancaire</option>
-        <option value="Espèces">Espèces</option>
-        <option value="Chèque">Chèque</option>
-        <option value="PayPal">PayPal</option>
-        <option value="Autre">Autre</option>
-      </select>
-    </div>
-    <div class="fr">
-      <label>Référence (libellé du relevé Legal Place, n° de chèque, n° de transaction…)</label>
-      <input type="text" id="paie-ref" placeholder="ex. CB SUMUP 12/10, VIR M. DUPONT, chèque n° 1234567"/>
-    </div>
-    <div class="fr">
-      <label>Note (facultatif)</label>
-      <input type="text" id="paie-note" placeholder="ex. payé par le conjoint, solde après acompte…"/>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
-      <button class="btn-s" id="paie-lien-btn" onclick="copierLienPaiement()" title="Lien à envoyer au client pour payer le reste dû par carte (Stripe). Le paiement s'enregistre ici tout seul.">🔗 Copier le lien de paiement</button>
-      <button class="btn-s" onclick="closePaiementModal()">Fermer</button>
-      <button class="btn-g" onclick="ajouterPaiement()">✓ Enregistrer le paiement</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL SÉLECTION VÉHICULE -->
-<div class="rdv-modal" id="veh-select-modal" onclick="if(event.target===this)$('veh-select-modal').classList.remove('open')" style="z-index:325">
-  <div class="rdv-box" style="max-width:440px">
-    <div class="rdv-box-title">🚗 Sélectionner un véhicule</div>
-    <div id="veh-select-list" class="veh-list" style="max-height:360px;overflow-y:auto"></div>
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
-      <button class="btn-s" onclick="$('veh-select-modal').classList.remove('open')">Fermer</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL TEMPLATE PLEIN ÉCRAN -->
-<div class="tpl-modal" id="tpl-modal">
-  <div class="tpl-wrap">
-    <div class="tpl-panel">
-      <div class="tpl-panel-title">
-        🎨 Template
-        <button class="btn-s" onclick="closeTplModal()" style="font-size:12px">✕ Fermer</button>
-      </div>
-      <div style="flex:1;overflow-y:auto">
-        <div class="tpl-section">
-          <div class="tpl-section-title">Entreprise</div>
-          <div class="tpl-row"><label>Nom</label><input id="tpl2-nom" type="text" oninput="syncTpl('nom',this.value);livePreview()"/></div>
-          <div class="tpl-row"><label>Activité</label><input id="tpl2-activite" type="text" oninput="syncTpl('activite',this.value);livePreview()"/></div>
-          <div class="tpl-row"><label>Zones</label><input id="tpl2-zones" type="text" oninput="syncTpl('zones',this.value);livePreview()"/></div>
-          <div class="tpl-row"><label>Téléphone</label><input id="tpl2-tel" type="text" oninput="syncTpl('tel',this.value);livePreview()"/></div>
-          <div class="tpl-row"><label>Site web</label><input id="tpl2-web" type="text" oninput="syncTpl('web',this.value);livePreview()"/></div>
-          <div class="tpl-row"><label>Mentions légales</label><textarea id="tpl2-legal" rows="2" oninput="syncTpl('legal',this.value);livePreview()"></textarea></div>
-        </div>
-        <div class="tpl-section">
-          <div class="tpl-section-title">Style</div>
-          <div class="tpl-row"><label>Couleur principale</label>
-            <div class="tpl-color">
-              <input type="color" id="tpl2-color-pick" oninput="syncTpl('color',this.value);$('tpl2-color-hex').value=this.value;livePreview()"/>
-              <input type="text" id="tpl2-color-hex" oninput="syncTpl('color',this.value);$('tpl2-color-pick').value=this.value;livePreview()"/>
-            </div>
-          </div>
-          <div class="tpl-row"><label>Pied de page</label><textarea id="tpl2-footer" rows="3" oninput="syncTpl('footer',this.value);livePreview()"></textarea></div>
-        </div>
-      </div>
-      <div class="tpl-actions">
-        <button class="btn-s" onclick="resetTemplate();livePreview()">↺ Réinitialiser</button>
-        <button class="btn-g" onclick="saveTemplate();closeTplModal()">💾 Enregistrer & fermer</button>
-      </div>
-    </div>
-    <div class="tpl-preview-panel">
-      <div class="tpl-preview-bar">
-        <span class="tpl-preview-bar-title">Aperçu en direct</span>
-        <button class="btn-p" style="font-size:12px" onclick="printFromModal()">🖨 Imprimer</button>
-      </div>
-      <div class="tpl-preview-scroll">
-        <div class="tpl-preview-doc" id="tpl-live-preview"></div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL ÉDITION SERVICE -->
-<div class="cat-modal" id="cat-item-modal" onclick="if(event.target===this)closeCatModal()">
-  <div class="cat-box">
-    <div class="cat-box-title" id="cat-modal-title">Modifier le service</div>
-    <div class="fr"><label>Désignation</label>
-      <input id="cat-item-label" type="text" placeholder="Ex : Stage 1 — Reprogrammation moteur"/>
-    </div>
-    <div style="display:flex;gap:10px">
-      <div class="fr" style="flex:1"><label>Type</label>
-        <select id="cat-item-type">
-          <option value="service">Service</option>
-          <option value="piece">Pièce</option>
-          <option value="mo">Main-d'œuvre</option>
-        </select>
-      </div>
-      <div class="fr" style="flex:1"><label>Référence</label>
-        <input id="cat-item-ref" type="text" placeholder="Ex : REF-1234"/>
-      </div>
-    </div>
-    <div class="fr"><label>Prix indicatif (€ HT) — mettre 0 pour "Sur devis"</label>
-      <input id="cat-item-price" type="number" min="0" step="1" placeholder="330"/>
-    </div>
-    <div class="fr">
-      <label>Description produit (optionnel — reprise dans la description de la ligne de devis)</label>
-      <input id="cat-item-desc" type="text" placeholder="Ex : Filtre à particules Bosch, réf. constructeur 1K0131...">
-    </div>
-    <div class="fr">
-      <label>Gains / bénéfices (un par ligne — affichés sur le devis)</label>
-      <textarea id="cat-item-gains" rows="4" placeholder="Ex :&#10;Meilleure réactivité moteur&#10;100% réversible&#10;Agrément de conduite amélioré"></textarea>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Ces gains apparaîtront dans l'encart bleu sur le devis/facture PDF</div>
-    </div>
-    <div class="fr">
-      <label>Annexe « Détail des prestations &amp; garanties » (optionnel — un point par ligne)</label>
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">Laisser vide pour utiliser la fiche standard (Stage 1, E85, EGR, FAP, diagnostic…). Si rempli, remplace la fiche standard pour cette prestation.</div>
-      <textarea id="cat-item-realise" rows="3" placeholder="Ce qui est réalisé&#10;Ex : Lecture et sauvegarde du fichier d'origine"></textarea>
-      <textarea id="cat-item-inclus" rows="3" style="margin-top:6px" placeholder="Inclus / pris en charge&#10;Ex : Retour au fichier d'origine gratuit"></textarea>
-      <textarea id="cat-item-garantie" rows="3" style="margin-top:6px" placeholder="Garantie&#10;Ex : Garantie 2 ans sur la cartographie"></textarea>
-    </div>
-    <div class="fr"><label>Catégorie</label>
-      <select id="cat-item-group"></select>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
-      <button class="btn-s" onclick="closeCatModal()">Annuler</button>
-      <button class="btn-g" onclick="saveCatItem()">💾 Enregistrer</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL AJOUT CATÉGORIE -->
-<div class="cat-modal" id="cat-group-modal" onclick="if(event.target===this)$('cat-group-modal').classList.remove('open')">
-  <div class="cat-box">
-    <div class="cat-box-title">Nouvelle catégorie</div>
-    <div class="fr"><label>Nom de la catégorie</label>
-      <input id="cat-group-name-input" type="text" placeholder="Ex : Prestations spéciales"/>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
-      <button class="btn-s" onclick="$('cat-group-modal').classList.remove('open')">Annuler</button>
-      <button class="btn-g" onclick="confirmAddGroup()">✓ Créer</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL RDV -->
-<div class="rdv-modal" id="rdv-modal" onclick="if(event.target===this)closeRdvModal()">
-  <div class="rdv-box">
-    <div class="rdv-box-title" id="rdv-modal-title">Nouveau rendez-vous</div>
-    <div class="fg2" style="margin-bottom:0">
-      <div>
-        <div class="fr"><label>Titre / Objet</label>
-          <input id="rdv-title" type="text" placeholder="Intervention Stage 1 — Golf 7"/>
-        </div>
-        <div class="fr"><label>Type</label>
-          <select id="rdv-type">
-            <option value="rdv">🔵 Rendez-vous client</option>
-            <option value="relance">🟡 Relance devis</option>
-            <option value="impaye">🔴 Relance facture impayée</option>
-            <option value="perso">🟣 Rappel personnel</option>
+      <div class="fr2">
+        <div class="fr"><label for="acomp-mode">Mode de paiement</label>
+          <select id="acomp-mode">
+            <option value="Virement bancaire">Virement bancaire</option>
+            <option value="Carte bancaire">Carte bancaire</option>
+            <option value="Espèces">Espèces</option>
+            <option value="Chèque">Chèque</option>
+            <option value="PayPal">PayPal</option>
           </select>
         </div>
-        <div class="fr"><label>Date</label>
-          <input id="rdv-date" type="date"/>
+        <div class="fr"><label for="acomp-date">Reçu le</label><input type="date" id="acomp-date"/></div>
+      </div>
+    </div>
+    <div class="fen-p">
+      <button class="btn-s" onclick="previewAcomptePDF()">Aperçu du reçu</button>
+      <button class="btn-p" onclick="validerAcompteRecu()">Marquer reçu et créer le PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- Paiements reçus sur une facture -->
+<div class="fen" id="paiement-modal" onclick="if(event.target===this)closePaiementModal()">
+  <div class="fen-b fen-s1" role="dialog" aria-modal="true" aria-labelledby="paie-h">
+    <div class="fen-t"><div><h2 id="paie-h">Paiements</h2><div class="fen-sous" id="paie-titre"></div></div><button class="ibtn" data-fermer onclick="closePaiementModal()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="recap"><div><span>Total TTC</span><b id="paie-ttc">0,00 €</b></div><div><span>Encaissé</span><b id="paie-encaisse">0,00 €</b></div><div><span>Reste dû</span><b id="paie-reste">0,00 €</b></div></div>
+      <div id="paie-list"></div>
+      <div class="fr2">
+        <div class="fr"><label for="paie-montant">Montant reçu</label><div class="suffixe" data-s="€"><input type="number" id="paie-montant" min="0" step="0.01"/></div></div>
+        <div class="fr"><label for="paie-date">Date</label><input type="date" id="paie-date"/></div>
+      </div>
+      <div class="fr">
+        <label for="paie-mode">Mode de paiement</label>
+        <select id="paie-mode">
+          <option value="Carte bancaire">Carte bancaire</option>
+          <option value="Carte bancaire (en ligne)">Carte bancaire (en ligne, Stripe)</option>
+          <option value="Virement bancaire">Virement bancaire</option>
+          <option value="Espèces">Espèces</option>
+          <option value="Chèque">Chèque</option>
+          <option value="PayPal">PayPal</option>
+          <option value="Autre">Autre</option>
+        </select>
+      </div>
+      <div class="fr">
+        <label for="paie-ref">Référence <span class="fr-opt">facultatif : libellé du relevé, n° de chèque…</span></label>
+        <input type="text" id="paie-ref"/>
+      </div>
+      <div class="fr">
+        <label for="paie-note">Note <span class="fr-opt">facultatif</span></label>
+        <input type="text" id="paie-note"/>
+      </div>
+    </div>
+    <div class="fen-p">
+      <button class="btn-s" id="paie-lien-btn" onclick="copierLienPaiement()" title="Lien à envoyer au client pour payer le reste dû par carte. Le paiement s'enregistre ici tout seul."><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><span>Lien de paiement</span></button>
+      <button class="btn-p" onclick="ajouterPaiement()">Enregistrer le paiement</button>
+    </div>
+  </div>
+</div>
+
+<!-- Choix du véhicule d'un client -->
+<div class="fen fen-h" id="veh-select-modal" onclick="if(event.target===this)$('veh-select-modal').classList.remove('open')">
+  <div class="fen-b fen-s1" role="dialog" aria-modal="true" aria-labelledby="veh-select-t">
+    <div class="fen-t"><h2 id="veh-select-t">Quel véhicule ?</h2><button class="ibtn" data-fermer onclick="$('veh-select-modal').classList.remove('open')" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c"><div id="veh-select-list" class="veh-list"></div></div>
+  </div>
+</div>
+
+<!-- Ligne du catalogue -->
+<div class="fen" id="cat-item-modal" onclick="if(event.target===this)closeCatModal()">
+  <div class="fen-b" role="dialog" aria-modal="true" aria-labelledby="cat-modal-title">
+    <div class="fen-t"><h2 id="cat-modal-title">Modifier le service</h2><button class="ibtn" data-fermer onclick="closeCatModal()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="fr"><label for="cat-item-label">Désignation</label><input id="cat-item-label" type="text" autocomplete="off"/></div>
+      <div class="fr2">
+        <div class="fr"><label for="cat-item-price">Prix HT <span class="fr-opt">0 = sur devis</span></label><div class="suffixe" data-s="€"><input id="cat-item-price" type="number" min="0" step="1"/></div></div>
+        <div class="fr"><label for="cat-item-group">Catégorie</label><select id="cat-item-group"></select></div>
+      </div>
+      <div class="fr2">
+        <div class="fr"><label for="cat-item-type">Type</label>
+          <select id="cat-item-type">
+            <option value="service">Service</option>
+            <option value="piece">Pièce</option>
+            <option value="mo">Main-d'œuvre</option>
+          </select>
         </div>
-        <div class="fr"><label>Heure (optionnel)</label>
-          <input id="rdv-heure" type="time" placeholder="09:00"/>
+        <div class="fr"><label for="cat-item-ref">Référence <span class="fr-opt">facultatif</span></label><input id="cat-item-ref" type="text" autocomplete="off"/></div>
+      </div>
+      <div class="fr"><label for="cat-item-desc">Description reprise sur la ligne <span class="fr-opt">facultatif</span></label><input id="cat-item-desc" type="text" autocomplete="off"/></div>
+      <div class="fr"><label for="cat-item-gains">Gains affichés sur le document, un par ligne</label><textarea id="cat-item-gains" rows="4"></textarea></div>
+      <details class="repli">
+        <summary>Fiche de l'annexe « Détail des prestations »</summary>
+        <p class="fr-aide">Laissez vide pour utiliser la fiche standard (Stage 1, E85, EGR, diagnostic…). Un point par ligne.</p>
+        <div class="fr"><label for="cat-item-realise">Ce qui est réalisé</label><textarea id="cat-item-realise" rows="3"></textarea></div>
+        <div class="fr"><label for="cat-item-inclus">Ce qui est inclus</label><textarea id="cat-item-inclus" rows="3"></textarea></div>
+        <div class="fr"><label for="cat-item-garantie">Garantie</label><textarea id="cat-item-garantie" rows="3"></textarea></div>
+      </details>
+    </div>
+    <div class="fen-p">
+      <button class="btn-s" onclick="closeCatModal()">Annuler</button>
+      <button class="btn-p" onclick="saveCatItem()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rendez-vous -->
+<div class="fen" id="rdv-modal">
+  <div class="fen-b fen-l" role="dialog" aria-modal="true" aria-labelledby="rdv-modal-title">
+    <div class="fen-t"><h2 id="rdv-modal-title">Nouveau rendez-vous</h2><button class="ibtn" data-fermer onclick="closeRdvModal()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="fr"><label for="rdv-title">Objet</label><input id="rdv-title" type="text" placeholder="Stage 1, Golf 7" autocomplete="off"/></div>
+      <div class="fr2">
+        <div class="fr"><label for="rdv-date">Date</label><input id="rdv-date" type="date"/></div>
+        <div class="fr"><label for="rdv-heure">Heure <span class="fr-opt">facultatif</span></label><input id="rdv-heure" type="time"/></div>
+      </div>
+      <div class="fr"><label for="rdv-client-search">Client <span class="fr-opt">facultatif</span></label>
+        <input id="rdv-client-search" type="text" placeholder="Rechercher un client…" autocomplete="off" oninput="renderRdvClientResults()" onfocus="renderRdvClientResults()"/>
+        <div id="rdv-client-results" class="search-results rech-drop" style="display:none"></div>
+        <input type="hidden" id="rdv-client"/>
+        <div id="rdv-client-picked" style="display:none">
+          <div class="choisi"><span id="rdv-client-picked-name"></span><button type="button" class="btn-s btn-sm" onclick="clearRdvClient()">Changer</button></div>
+        </div>
+      </div>
+      <div class="fr" id="rdv-veh-row" style="display:none">
+        <label for="rdv-vehicule">Véhicule concerné</label>
+        <select id="rdv-vehicule"><option value="">— Tous les véhicules —</option></select>
+      </div>
+      <div class="fr"><label for="rdv-doc">Devis et factures liés</label>
+        <div id="rdv-docs-list" class="rdv-docs"></div>
+        <select id="rdv-doc" onchange="ajouterDocRdvModal()"><option value="">Ajouter un document…</option></select>
+      </div>
+      <div class="fr"><label for="rdv-notes">Notes <span class="fr-opt">reprises dans la confirmation au client</span></label><textarea id="rdv-notes" rows="3"></textarea></div>
+      <details class="repli" id="rdv-plus">
+        <summary>Type, lieu et rappels</summary>
+        <div class="fr2">
+          <div class="fr"><label for="rdv-type">Type</label>
+            <select id="rdv-type">
+              <option value="rdv">Rendez-vous client</option>
+              <option value="relance">Relance devis</option>
+              <option value="impaye">Relance facture impayée</option>
+              <option value="perso">Rappel personnel</option>
+            </select>
+          </div>
+          <div class="fr"><label for="rdv-lieu">Lieu</label><input id="rdv-lieu" type="text" autocomplete="off"/></div>
         </div>
         <div class="fr">
-          <label style="display:flex;align-items:center;justify-content:space-between">
-            <span>Rappels par email</span>
-            <button type="button" class="btn-s" style="font-size:11px;padding:3px 8px" onclick="addRappelRow()">+ Ajouter</button>
-          </label>
-          <div id="rdv-rappels-list" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
-          <div style="font-size:11px;color:var(--text-muted);margin-top:6px">📧 Un email sera envoyé à <a href="mailto:arthur@areprog.fr">arthur@areprog.fr</a></div>
+          <div class="card-tete"><label>Rappels par e-mail, envoyés à l'atelier</label><button type="button" class="btn-s btn-sm" onclick="addRappelRow()">Ajouter</button></div>
+          <div id="rdv-rappels-list" class="pile-s"></div>
         </div>
-      </div>
-      <div>
-        <div class="fr"><label>Client lié (optionnel)</label>
-          <input id="rdv-client-search" type="text" placeholder="Rechercher un client…" autocomplete="off" oninput="renderRdvClientResults()" onfocus="renderRdvClientResults()"/>
-          <div id="rdv-client-results" class="search-results" style="display:none;max-height:220px;overflow-y:auto;margin-top:6px"></div>
-          <select id="rdv-client" style="display:none">
-            <option value="">— Aucun client —</option>
-          </select>
-          <div id="rdv-client-picked" style="display:none;margin-top:6px">
-            <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px">
-              <span id="rdv-client-picked-name" style="font-size:13px;font-weight:600"></span>
-              <button type="button" class="btn-s btn-sm" onclick="clearRdvClient()">✕ Changer</button>
-            </div>
-          </div>
-        </div>
-        <div class="fr" id="rdv-veh-row" style="display:none">
-          <label>Véhicule concerné</label>
-          <select id="rdv-vehicule">
-            <option value="">— Tous les véhicules —</option>
-          </select>
-        </div>
-        <div class="fr"><label>Devis / factures liés</label>
-          <div id="rdv-docs-list" class="rdv-docs"></div>
-          <select id="rdv-doc" onchange="ajouterDocRdvModal()">
-            <option value="">＋ Ajouter un document…</option>
-          </select>
-        </div>
-        <div class="fr"><label>Adresse / Lieu</label>
-          <input id="rdv-lieu" type="text" placeholder="12 rue des Pins, Bayonne"/>
-        </div>
-
-        <div class="fr"><label>Notes</label>
-          <textarea id="rdv-notes" rows="3" placeholder="Détails de l'intervention..."></textarea>
-        </div>
-      </div>
+      </details>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px">
-      <div style="display:flex;gap:8px">
-        <button class="btn-d" id="rdv-delete-btn" onclick="deleteRdvFromModal()" style="display:none">🗑 Supprimer</button>
-        <button class="rdv-confirm-btn" id="rdv-copy-btn" onclick="copyConfirmMsgFromModal()" style="display:none">📋 Copier message</button>
-      </div>
-      <div style="display:flex;gap:10px;margin-left:auto">
-        <button class="btn-s" onclick="closeRdvModal()">Annuler</button>
-        <button class="btn-g" onclick="saveRdv()">💾 Enregistrer</button>
-      </div>
+    <div class="fen-p">
+      <button class="btn-s btn-rouge" id="rdv-delete-btn" onclick="deleteRdvFromModal()" style="display:none">Supprimer</button>
+      <button class="btn-s" id="rdv-copy-btn" onclick="copyConfirmMsgFromModal()" style="display:none">Copier la confirmation</button>
+      <span class="fen-sp"></span>
+      <button class="btn-s" onclick="closeRdvModal()">Annuler</button>
+      <button class="btn-p" onclick="saveRdv()">Enregistrer</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL CRÉNEAUX RDV (disponibilité pour la prise de RDV en ligne) -->
-<div class="rdv-modal" id="rdv-dispo-modal" onclick="if(event.target===this)closeRdvDispoModal()">
-  <div class="rdv-box rdv-box-wide">
-    <div class="rdv-box-title">⚙️ Créneaux RDV — page publique /rdv</div>
-    <p style="font-size:12px;color:var(--text-dim);margin-top:-10px;margin-bottom:16px">Définit les jours, heures et fermetures proposés aux clients qui réservent en ligne.</p>
-
-    <div class="fr">
-      <label>Jours ouverts</label>
-      <div class="dispo-days" id="dispo-days"></div>
-    </div>
-
-    <div class="fr">
-      <label>Créneaux horaires proposés</label>
-      <div class="dispo-hours" id="dispo-hours"></div>
-    </div>
-
-    <div class="fr">
-      <label>Fermetures exceptionnelles (jours fériés, vacances…)</label>
-      <div class="dispo-closures-list" id="dispo-closures-list"></div>
-      <div class="dispo-add-row">
-        <input type="date" id="dispo-new-date"/>
-        <input type="text" id="dispo-new-label" placeholder="Motif (facultatif) — ex : Vacances d'été"/>
-        <button type="button" class="btn-s" onclick="addDispoClosure()">+ Ajouter</button>
+<!-- Horaires de la prise de rendez-vous en ligne -->
+<div class="fen" id="rdv-dispo-modal" onclick="if(event.target===this)closeRdvDispoModal()">
+  <div class="fen-b fen-l" role="dialog" aria-modal="true" aria-labelledby="dispo-t">
+    <div class="fen-t"><h2 id="dispo-t">Horaires de la prise de rendez-vous en ligne</h2><button class="ibtn" data-fermer onclick="closeRdvDispoModal()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="fr"><label>Jours ouverts</label><div class="dispo-days" id="dispo-days"></div></div>
+      <div class="fr"><label>Créneaux proposés</label><div class="dispo-hours" id="dispo-hours"></div></div>
+      <div class="fr">
+        <label>Fermetures exceptionnelles</label>
+        <div class="dispo-closures-list" id="dispo-closures-list"></div>
+        <div class="dispo-add-row">
+          <div><label class="fr-l" for="dispo-new-date">Du</label><input type="date" id="dispo-new-date"/></div>
+          <div><label class="fr-l" for="dispo-new-fin">Au <span class="fr-opt">inclus</span></label><input type="date" id="dispo-new-fin"/></div>
+          <div class="dispo-motif"><label class="fr-l" for="dispo-new-label">Motif <span class="fr-opt">facultatif</span></label><input type="text" id="dispo-new-label" placeholder="Vacances" autocomplete="off"/></div>
+          <button type="button" class="btn-s" onclick="addDispoClosure()">Ajouter</button>
+        </div>
       </div>
     </div>
-
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px">
-      <button class="btn-d" onclick="resetRdvDispo()">↺ Réinitialiser</button>
-      <div style="display:flex;gap:10px">
-        <button class="btn-s" onclick="closeRdvDispoModal()">Annuler</button>
-        <button class="btn-g" onclick="saveRdvDispoFromModal()">💾 Enregistrer</button>
-      </div>
+    <div class="fen-p">
+      <button class="btn-s" onclick="resetRdvDispo()">Réinitialiser</button>
+      <span class="fen-sp"></span>
+      <button class="btn-s" onclick="closeRdvDispoModal()">Annuler</button>
+      <button class="btn-p" onclick="saveRdvDispoFromModal()">Enregistrer</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL ENVOI EMAIL -->
-<div class="rdv-modal" id="sent-mail-modal" onclick="if(event.target===this)$('sent-mail-modal').classList.remove('open')" style="z-index:330;align-items:flex-start;overflow-y:auto">
-  <div class="rdv-box rdv-box-wide" style="margin:20px auto">
-    <div class="rdv-box-title" id="sent-mail-subject">Email</div>
-    <div id="sent-mail-meta" style="font-size:12.5px;color:var(--text-dim);margin-bottom:12px;line-height:1.6"></div>
-    <iframe id="sent-mail-frame" sandbox="" title="Contenu de l'email" style="width:100%;height:60vh;border:1px solid var(--border);border-radius:8px;background:#fff"></iframe>
-    <div style="display:flex;justify-content:flex-end;margin-top:14px">
-      <button class="btn-s" onclick="$('sent-mail-modal').classList.remove('open')">Fermer</button>
-    </div>
+<!-- E-mail envoyé (lecture) -->
+<div class="fen fen-h" id="sent-mail-modal" onclick="if(event.target===this)$('sent-mail-modal').classList.remove('open')">
+  <div class="fen-b fen-l" role="dialog" aria-modal="true" aria-labelledby="sent-mail-subject">
+    <div class="fen-t"><div><h2 id="sent-mail-subject">E-mail</h2><div id="sent-mail-meta" class="fen-sous"></div></div><button class="ibtn" data-fermer onclick="$('sent-mail-modal').classList.remove('open')" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c"><iframe id="sent-mail-frame" class="mail-frame" sandbox="" title="Contenu de l'e-mail"></iframe></div>
   </div>
 </div>
 
-<div class="rdv-modal" id="send-email-modal" onclick="if(event.target===this)$('send-email-modal').classList.remove('open')" style="z-index:330;align-items:flex-start;overflow-y:auto">
-  <div class="rdv-box" style="max-width:520px;margin:20px auto">
-    <div class="rdv-box-title">📧 Envoyer par email</div>
-    <div id="send-last-info" style="display:none;font-size:12px;color:var(--text-muted);margin-bottom:10px"></div>
-
-    <div class="fr" id="send-doc-row" style="display:none">
-      <label>Document à envoyer</label>
-      <select id="send-doc-select" onchange="onSendDocChange()"></select>
-    </div>
-
-    <div class="fr">
-      <label>Email du client</label>
-      <input id="send-to-email" type="email" placeholder="client@email.fr" autocomplete="off"/>
-    </div>
-    <div class="fr">
-      <label>Objet</label>
-      <input id="send-subject" type="text" placeholder="Objet du mail"/>
-    </div>
-    <div class="fr">
-      <label>Message personnalisé (optionnel)</label>
-      <textarea id="send-message" rows="4" placeholder="Bonjour,
-
-Veuillez trouver ci-joint votre devis.
-
-Cordialement, AREPROG"></textarea>
-    </div>
-
-    <div class="fr">
-      <label>Contenu automatique inclus dans le mail</label>
-      <div style="display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--text-dim);margin-top:4px">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="send-opt-recap" checked/> Récapitulatif (référence, montant, validité)</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="send-opt-pj" checked/> Mention « document en pièce jointe »</label>
-        <label id="send-opt-paie-row" style="display:none;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="send-opt-paie" checked/> Bouton « Payer par carte » (reste dû ou acompte demandé, paiement en ligne Stripe)</label>
-        <label id="send-opt-avis-row" style="display:none;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="send-opt-avis" checked/> Bloc « Laisser un avis Google » (facture)</label>
+<!-- Envoi d'un document par e-mail -->
+<div class="fen fen-h" id="send-email-modal">
+  <div class="fen-b" role="dialog" aria-modal="true" aria-labelledby="send-h">
+    <div class="fen-t"><div><h2 id="send-h">Envoyer par e-mail</h2><div id="send-last-info" class="fen-sous" style="display:none"></div></div><button class="ibtn" data-fermer onclick="$('send-email-modal').classList.remove('open')" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="fr" id="send-doc-row" style="display:none">
+        <label for="send-doc-select">Document</label>
+        <select id="send-doc-select" onchange="onSendDocChange()"></select>
       </div>
+      <div class="fr"><label for="send-to-email">Destinataire</label><input id="send-to-email" type="email" autocomplete="off"/></div>
+      <div class="fr"><label for="send-subject">Objet</label><input id="send-subject" type="text"/></div>
+      <div class="fr"><label for="send-message">Message</label><textarea id="send-message" rows="6"></textarea></div>
+      <details class="repli">
+        <summary>Contenu ajouté automatiquement et photos</summary>
+        <label class="case"><input type="checkbox" id="send-opt-recap" checked/> <span>Récapitulatif : référence, montant, validité</span></label>
+        <label class="case"><input type="checkbox" id="send-opt-pj" checked/> <span>Mention « document en pièce jointe »</span></label>
+        <label class="case" id="send-opt-paie-row" style="display:none"><input type="checkbox" id="send-opt-paie" checked/> <span>Bouton « Payer par carte »</span></label>
+        <label class="case" id="send-opt-avis-row" style="display:none"><input type="checkbox" id="send-opt-avis" checked/> <span>Bloc « Laisser un avis Google »</span></label>
+        <div class="fr" style="margin-top:12px">
+          <label>Photos à joindre</label>
+          <div id="send-photo-existing" class="veh-media"></div>
+          <div id="send-photo-adhoc" class="veh-media"></div>
+          <div class="ligne-b"><label class="btn-s btn-sm"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg><span>Ajouter une photo</span><input type="file" class="sr-only" accept="image/*" multiple onchange="addSendAdHocPhotos(this)"/></label><span id="send-photo-status" class="etat"></span></div>
+        </div>
+      </details>
+      <div id="send-email-status" class="etat-bloc" style="display:none"></div>
     </div>
-
-    <div class="fr">
-      <label>Photos à joindre (optionnel)</label>
-      <div id="send-photo-existing" class="veh-media" style="margin-bottom:6px"></div>
-      <div id="send-photo-adhoc" class="veh-media" style="margin-bottom:6px"></div>
-      <label class="veh-upload" style="font-size:11px;padding:6px 10px">📷 Ajouter une photo pour cet envoi<input type="file" accept="image/*" multiple style="display:none" onchange="addSendAdHocPhotos(this)"/></label>
-      <span id="send-photo-status" style="font-size:11px;margin-left:8px"></span>
-    </div>
-
-    <div id="send-email-status" style="display:none;padding:10px 14px;border-radius:8px;font-size:13px;margin-top:10px"></div>
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+    <div class="fen-p">
       <button class="btn-s" onclick="$('send-email-modal').classList.remove('open')">Annuler</button>
-      <button class="btn-g" id="send-email-confirm-btn" onclick="confirmSendEmail()">📧 Envoyer</button>
+      <button class="btn-p" id="send-email-confirm-btn" onclick="confirmSendEmail()"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg><span>Envoyer</span></button>
     </div>
   </div>
 </div>
 
-<!-- MODAL DEMANDE D'AVIS GOOGLE -->
-<div class="rdv-modal" id="avis-modal" onclick="if(event.target===this)$('avis-modal').classList.remove('open')" style="z-index:330">
-  <div class="rdv-box" style="max-width:420px">
-    <div class="rdv-box-title">⭐ Demander un avis Google</div>
-    <div id="avis-last-info" style="display:none;font-size:12px;color:var(--text-muted);margin-bottom:10px"></div>
-    <div class="fr">
-      <label>Email du client</label>
-      <input id="avis-to-email" type="email" placeholder="client@email.fr" autocomplete="off"/>
+<!-- Demande d'avis Google -->
+<div class="fen fen-h" id="avis-modal">
+  <div class="fen-b fen-s1" role="dialog" aria-modal="true" aria-labelledby="avis-h">
+    <div class="fen-t"><div><h2 id="avis-h">Demander un avis Google</h2><div id="avis-last-info" class="fen-sous" style="display:none"></div></div><button class="ibtn" data-fermer onclick="$('avis-modal').classList.remove('open')" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="fr"><label for="avis-to-email">Destinataire</label><input id="avis-to-email" type="email" autocomplete="off"/></div>
+      <div class="fr"><label for="avis-message">Message</label><textarea id="avis-message" rows="6"></textarea></div>
+      <div id="avis-status" class="etat-bloc" style="display:none"></div>
     </div>
-    <div class="fr">
-      <label>Message personnalisé (optionnel)</label>
-      <textarea id="avis-message" rows="5"></textarea>
-    </div>
-    <div id="avis-status" style="display:none;padding:10px 14px;border-radius:8px;font-size:13px;margin-top:10px"></div>
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+    <div class="fen-p">
       <button class="btn-s" onclick="$('avis-modal').classList.remove('open')">Annuler</button>
-      <button class="btn-g" id="avis-confirm-btn" onclick="confirmSendAvis()">⭐ Envoyer</button>
+      <button class="btn-p" id="avis-confirm-btn" onclick="confirmSendAvis()">Envoyer</button>
     </div>
   </div>
 </div>
 
-<!-- NOTIFICATION BANNER -->
-<div class="notif-banner" id="notif-banner">
-  <div class="notif-icon" id="notif-icon">🔔</div>
-  <div class="notif-body">
-    <div class="notif-title" id="notif-title">Rappel</div>
-    <div class="notif-msg" id="notif-msg"></div>
-  </div>
-  <button class="notif-close" onclick="closeNotifBanner()">×</button>
-</div>
-
-<!-- MODAL HISTORIQUE CLIENT -->
-<div class="client-history-modal" id="client-history-modal" onclick="if(event.target===this)$('client-history-modal').classList.remove('open')">
-  <div class="client-history-box">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-      <div class="sh-title" id="client-history-title">Historique client</div>
-      <button class="btn-s" onclick="$('client-history-modal').classList.remove('open')">✕ Fermer</button>
+<!-- Raccourcis clavier -->
+<div class="fen fen-h" id="shortcuts-modal" onclick="if(event.target===this)$('shortcuts-modal').classList.remove('open')">
+  <div class="fen-b fen-s1" role="dialog" aria-modal="true" aria-labelledby="rac-h">
+    <div class="fen-t"><h2 id="rac-h">Raccourcis clavier</h2><button class="ibtn" data-fermer onclick="$('shortcuts-modal').classList.remove('open')" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
+      <div class="shortcut-row"><span>Rechercher</span><span><kbd class="kbd">Ctrl</kbd> <kbd class="kbd">K</kbd></span></div>
+      <div class="shortcut-row"><span>Nouveau devis</span><span><kbd class="kbd">N</kbd></span></div>
+      <div class="shortcut-row"><span>Enregistrer le document</span><span><kbd class="kbd">Ctrl</kbd> <kbd class="kbd">S</kbd></span></div>
+      <div class="shortcut-row"><span>Aperçu et impression</span><span><kbd class="kbd">Ctrl</kbd> <kbd class="kbd">P</kbd></span></div>
+      <div class="shortcut-row"><span>Envoyer le document</span><span><kbd class="kbd">Ctrl</kbd> <kbd class="kbd">E</kbd></span></div>
+      <div class="shortcut-row"><span>Accueil</span><span><kbd class="kbd">G</kbd> puis <kbd class="kbd">H</kbd></span></div>
+      <div class="shortcut-row"><span>Agenda</span><span><kbd class="kbd">G</kbd> puis <kbd class="kbd">A</kbd></span></div>
+      <div class="shortcut-row"><span>Dossiers</span><span><kbd class="kbd">G</kbd> puis <kbd class="kbd">D</kbd></span></div>
+      <div class="shortcut-row"><span>Clients</span><span><kbd class="kbd">G</kbd> puis <kbd class="kbd">C</kbd></span></div>
+      <div class="shortcut-row"><span>Factures</span><span><kbd class="kbd">G</kbd> puis <kbd class="kbd">F</kbd></span></div>
+      <div class="shortcut-row"><span>Fermer</span><span><kbd class="kbd">Échap</kbd></span></div>
     </div>
-    <div id="client-history-content"></div>
-  </div>
-</div>
-
-<!-- MODAL RACCOURCIS CLAVIER -->
-<div class="shortcuts-modal" id="shortcuts-modal" onclick="if(event.target===this)$('shortcuts-modal').classList.remove('open')">
-  <div class="shortcuts-box">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-      <div style="font-family:var(--fh);font-size:18px;font-weight:700">⌨️ Raccourcis clavier</div>
-      <button class="btn-s" onclick="$('shortcuts-modal').classList.remove('open')">✕</button>
-    </div>
-    <div class="shortcut-row"><span class="shortcut-desc">Nouveau devis</span><div class="shortcut-keys"><span class="kbd">N</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Sauvegarder</span><div class="shortcut-keys"><span class="kbd">Ctrl</span>+<span class="kbd">S</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Aperçu / Imprimer</span><div class="shortcut-keys"><span class="kbd">Ctrl</span>+<span class="kbd">P</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Envoyer par email</span><div class="shortcut-keys"><span class="kbd">Ctrl</span>+<span class="kbd">E</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Ajouter une ligne</span><div class="shortcut-keys"><span class="kbd">Ctrl</span>+<span class="kbd">+</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Dashboard</span><div class="shortcut-keys"><span class="kbd">G</span><span class="kbd">D</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Mes documents</span><div class="shortcut-keys"><span class="kbd">G</span><span class="kbd">L</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Agenda</span><div class="shortcut-keys"><span class="kbd">G</span><span class="kbd">A</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Recherche rapide</span><div class="shortcut-keys"><span class="kbd">Ctrl/⌘</span>+<span class="kbd">K</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Fermer / Annuler</span><div class="shortcut-keys"><span class="kbd">Echap</span></div></div>
-    <div class="shortcut-row"><span class="shortcut-desc">Ce panneau</span><div class="shortcut-keys"><span class="kbd">?</span></div></div>
   </div>
 </div>
 
-<!-- MODAL FICHE VÉHICULE (achat / revente) -->
-<div class="veh-modal" id="veh-modal" onclick="if(event.target===this)closeVehModal()">
-  <div class="veh-box">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <div class="veh-box-title" id="veh-modal-title">Nouveau véhicule</div>
-      <button class="btn-s" onclick="closeVehModal()">✕</button>
-    </div>
-
-    <!-- Identité -->
-    <div class="veh-sec" style="border-top:none;padding-top:14px">
-      <div class="veh-sec-title">🚗 Identité</div>
+<!-- Véhicule du parc (achat / revente) -->
+<div class="fen" id="veh-modal">
+  <div class="fen-b fen-xl" role="dialog" aria-modal="true" aria-labelledby="veh-modal-title">
+    <div class="fen-t"><h2 id="veh-modal-title">Nouveau véhicule</h2><button class="ibtn" data-fermer onclick="closeVehModal()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="fen-c">
       <div class="veh-fg">
-        <div class="fr"><label>Marque *</label><input id="v-brand" type="text" placeholder="FIAT" style="text-transform:uppercase"/></div>
-        <div class="fr"><label>Modèle *</label><input id="v-model" type="text" placeholder="500" style="text-transform:uppercase"/></div>
-        <div class="fr"><label>Année</label><input id="v-year" type="number" min="1950" max="2100" step="1" placeholder="2013"/></div>
+        <div class="fr"><label for="v-brand">Marque</label><input id="v-brand" type="text" style="text-transform:uppercase"/></div>
+        <div class="fr"><label for="v-model">Modèle</label><input id="v-model" type="text" style="text-transform:uppercase"/></div>
+        <div class="fr"><label for="v-year">Année</label><input id="v-year" type="number" min="1950" max="2100" step="1"/></div>
       </div>
       <div class="veh-fg">
-        <div class="fr"><label>Immatriculation</label><input id="v-plate" type="text" placeholder="AA-123-BB" style="text-transform:uppercase"/></div>
-        <div class="fr"><label>VIN</label><input id="v-vin" type="text" placeholder="ZFA312..." style="text-transform:uppercase"/></div>
-        <div class="fr"><label>Kilométrage</label><input id="v-mileage" type="number" min="0" step="1" placeholder="119000"/></div>
+        <div class="fr"><label for="v-plate">Immatriculation</label><input id="v-plate" type="text" style="text-transform:uppercase"/></div>
+        <div class="fr"><label for="v-vin">VIN</label><input id="v-vin" type="text" style="text-transform:uppercase"/></div>
+        <div class="fr"><label for="v-mileage">Kilométrage</label><input id="v-mileage" type="number" min="0" step="1"/></div>
       </div>
-    </div>
 
-    <!-- Achat / Vente -->
-    <div class="veh-sec">
-      <div class="veh-sec-title">💰 Achat &amp; revente</div>
-      <div class="veh-fg">
-        <div class="fr"><label>Statut</label>
-          <select id="v-status" onchange="onVehStatusChange()">
-            <option value="en_stock">📦 En stock</option>
-            <option value="en_reparation">🔧 En réparation</option>
-            <option value="a_vendre">🏷️ À vendre</option>
-            <option value="vendu">✅ Vendu</option>
-          </select>
+      <div class="fen-s">
+        <h3 class="fen-st">Achat et revente</h3>
+        <div class="veh-fg">
+          <div class="fr"><label for="v-status">Statut</label>
+            <select id="v-status" onchange="onVehStatusChange()">
+              <option value="en_stock">En stock</option>
+              <option value="en_reparation">En réparation</option>
+              <option value="a_vendre">À vendre</option>
+              <option value="vendu">Vendu</option>
+            </select>
+          </div>
+          <div class="fr"><label for="v-purchase-date">Date d'achat</label><input id="v-purchase-date" type="date"/></div>
+          <div class="fr"><label for="v-purchase-price">Prix d'achat (€)</label><input id="v-purchase-price" type="number" min="0" step="0.01" oninput="refreshVehRecap()"/></div>
         </div>
-        <div class="fr"><label>Date d'achat</label><input id="v-purchase-date" type="date"/></div>
-        <div class="fr"><label>Prix d'achat (€)</label><input id="v-purchase-price" type="number" min="0" step="0.01" placeholder="0" oninput="refreshVehRecap()"/></div>
+        <div class="fr2">
+          <div class="fr"><label for="v-sale-date">Date de vente</label><input id="v-sale-date" type="date" oninput="refreshVehRecap()"/></div>
+          <div class="fr"><label for="v-sale-price">Prix de vente (€)</label><input id="v-sale-price" type="number" min="0" step="0.01" oninput="refreshVehRecap()"/></div>
+        </div>
       </div>
-      <div class="veh-fg2">
-        <div class="fr"><label>Date de vente</label><input id="v-sale-date" type="date" oninput="refreshVehRecap()"/></div>
-        <div class="fr"><label>Prix de vente (€)</label><input id="v-sale-price" type="number" min="0" step="0.01" placeholder="—" oninput="refreshVehRecap()"/></div>
+
+      <div class="fen-s">
+        <div class="card-tete"><h3 class="fen-st">Frais engagés</h3><button class="btn-s btn-sm" onclick="addExpRow()">Ajouter un frais</button></div>
+        <div id="veh-exp-list"></div>
+        <div class="exp-total"><span>Total des frais</span><b id="veh-exp-total">0,00 €</b></div>
       </div>
-    </div>
 
-    <!-- Frais -->
-    <div class="veh-sec">
-      <div class="veh-sec-title">
-        <span>🧾 Frais engagés</span>
-        <button class="btn-s btn-sm" onclick="addExpRow()">+ Ajouter un frais</button>
+      <div class="fen-s">
+        <h3 class="fen-st">Photos <span id="veh-photo-status" class="etat" role="status"></span></h3>
+        <div class="veh-media" id="veh-photo-list"></div>
+        <label class="btn-s"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg><span>Ajouter des photos</span><input type="file" class="sr-only" id="v-photo-input" accept="image/*" multiple onchange="uploadVehPhotos(this)"/></label>
       </div>
-      <div id="veh-exp-list"></div>
-      <div class="exp-total"><span>Total des frais</span><b id="veh-exp-total">0,00 €</b></div>
-    </div>
 
-    <!-- Photos -->
-    <div class="veh-sec">
-      <div class="veh-sec-title"><span>📷 Photos</span><span id="veh-photo-status" style="font-weight:400;text-transform:none;letter-spacing:0"></span></div>
-      <div class="veh-media" id="veh-photo-list" style="margin-bottom:10px"></div>
-      <label class="veh-upload">
-        + Ajouter des photos
-        <input type="file" id="v-photo-input" accept="image/*" multiple style="display:none" onchange="uploadVehPhotos(this)"/>
-      </label>
-    </div>
+      <div class="fen-s">
+        <h3 class="fen-st">Documents <span id="veh-doc-status" class="etat" role="status"></span></h3>
+        <div id="veh-doc-list"></div>
+        <div class="ligne-b">
+          <select id="v-doc-type" aria-label="Type de document">
+            <option value="carte_grise">Carte grise</option>
+            <option value="ct">Contrôle technique</option>
+            <option value="facture_achat">Facture d'achat</option>
+            <option value="facture_vente">Facture de vente</option>
+            <option value="cession">Certificat de cession</option>
+            <option value="autre" selected>Autre</option>
+          </select>
+          <label class="btn-s"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg><span>Ajouter un document</span><input type="file" class="sr-only" id="v-doc-input" accept="application/pdf,image/*" multiple onchange="uploadVehDocs(this)"/></label>
+        </div>
+      </div>
 
-    <!-- Documents -->
-    <div class="veh-sec">
-      <div class="veh-sec-title"><span>📄 Documents</span><span id="veh-doc-status" style="font-weight:400;text-transform:none;letter-spacing:0"></span></div>
-      <div id="veh-doc-list" style="margin-bottom:10px"></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <select id="v-doc-type" style="padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:12px">
-          <option value="carte_grise">Carte grise</option>
-          <option value="ct">Contrôle technique</option>
-          <option value="facture_achat">Facture d'achat</option>
-          <option value="facture_vente">Facture de vente</option>
-          <option value="cession">Certificat de cession</option>
-          <option value="autre" selected>Autre</option>
-        </select>
-        <label class="veh-upload">
-          + Ajouter un document
-          <input type="file" id="v-doc-input" accept="application/pdf,image/*" multiple style="display:none" onchange="uploadVehDocs(this)"/>
-        </label>
+      <div class="fen-s"><div class="fr"><label for="v-notes">Notes</label><textarea id="v-notes" rows="3"></textarea></div></div>
+
+      <div class="veh-recap">
+        <div class="veh-recap-row"><span>Prix d'achat</span><b id="vr-achat">0,00 €</b></div>
+        <div class="veh-recap-row"><span>Total des frais</span><b id="vr-frais">0,00 €</b></div>
+        <div class="veh-recap-row"><span>Prix de revient</span><b id="vr-revient">0,00 €</b></div>
+        <div class="veh-recap-row"><span>Prix de vente</span><b id="vr-vente">—</b></div>
+        <div class="veh-recap-row big"><span id="vr-marge-lbl">Marge nette</span><b id="vr-marge">—</b></div>
+        <div class="veh-recap-row"><span>Rentabilité</span><b id="vr-marge-pct">—</b></div>
       </div>
     </div>
-
-    <!-- Notes -->
-    <div class="veh-sec">
-      <div class="veh-sec-title">📝 Notes</div>
-      <textarea id="v-notes" rows="3" placeholder="Historique, points à surveiller, négociation…" style="resize:vertical;font-family:inherit;font-size:13px;background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px 12px;width:100%;outline:none"></textarea>
-    </div>
-
-    <!-- Récap -->
-    <div class="veh-recap">
-      <div class="veh-recap-row"><span>Prix d'achat</span><b id="vr-achat">0,00 €</b></div>
-      <div class="veh-recap-row"><span>Total frais</span><b id="vr-frais" style="color:var(--orange)">0,00 €</b></div>
-      <div class="veh-recap-row"><span>Prix de revient</span><b id="vr-revient">0,00 €</b></div>
-      <div class="veh-recap-row"><span>Prix de vente</span><b id="vr-vente">—</b></div>
-      <div class="veh-recap-row big"><span id="vr-marge-lbl">Marge nette</span><b id="vr-marge">—</b></div>
-      <div class="veh-recap-row" style="padding-top:0"><span>Rentabilité</span><b id="vr-marge-pct">—</b></div>
-    </div>
-
-    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:20px;flex-wrap:wrap">
-      <button class="btn-s" id="veh-delete-btn" onclick="deleteVehicule()" style="color:var(--red);border-color:rgba(239,68,68,.4)">🗑 Supprimer</button>
-      <div style="display:flex;gap:8px;margin-left:auto">
-        <button class="btn-s" onclick="closeVehModal()">Annuler</button>
-        <button class="btn-p" onclick="saveVehFromModal()">✓ Enregistrer</button>
-      </div>
+    <div class="fen-p">
+      <button class="btn-s btn-rouge" id="veh-delete-btn" onclick="deleteVehicule()">Supprimer</button>
+      <span class="fen-sp"></span>
+      <button class="btn-s" onclick="closeVehModal()">Annuler</button>
+      <button class="btn-p" onclick="saveVehFromModal()">Enregistrer</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL APERÇU -->
+<!-- APERÇU D'UN DOCUMENT -->
 <div id="modal" onclick="if(event.target===this)closeModal()">
   <div class="modal-wrap">
     <div class="modal-toolbar">
-      <button class="btn-p" id="modal-print-btn" onclick="printFromModal()">🖨️ Imprimer / PDF</button>
-      <button class="btn-p" id="send-email-btn" onclick="sendDocByEmail()" style="background:#25d366">📧 Envoyer par email</button>
-      <button class="btn-s" onclick="closeModal()">✕ Fermer</button>
+      <button class="btn-s" id="modal-print-btn" onclick="printFromModal()"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg><span>Imprimer / PDF</span></button>
+      <button class="btn-p" id="send-email-btn" onclick="sendDocByEmail()"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg><span>Envoyer par e-mail</span></button>
+      <button class="ibtn" data-fermer onclick="closeModal()" aria-label="Fermer l'aperçu"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div class="modal-inner">
       <div class="preview-body" id="preview"></div>
@@ -1620,47 +1234,26 @@ Cordialement, AREPROG"></textarea>
   </div>
 </div>
 
-<!-- MOBILE : feuille « Plus » (Communication, Réglages) -->
-<div class="more-sheet" id="more-sheet" hidden onclick="if(event.target===this)closeMoreSheet()">
-  <div class="more-box" role="dialog" aria-modal="true" aria-labelledby="more-title">
-    <div class="more-head">
-      <div class="more-title" id="more-title">Plus</div>
-      <button class="tb-icon-btn" onclick="closeMoreSheet()" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
-    </div>
-    <div class="more-group">
-      <div class="more-group-title"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Communication</div>
-      <button class="ms-item" data-tab="mail" onclick="closeMoreSheet();navGo(this)">Mail</button>
-      <button class="ms-item" data-tab="envoyes" onclick="closeMoreSheet();navGo(this)">Envoyés</button>
-      <button class="ms-item" data-tab="mailsauto" onclick="closeMoreSheet();navGo(this)">Mails auto</button>
-    </div>
-    <div class="more-group">
-      <div class="more-group-title"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Réglages</div>
-      <button class="ms-item" data-tab="services" onclick="closeMoreSheet();navGo(this)">Catalogue</button>
-      <button class="ms-item" data-tab="template" onclick="closeMoreSheet();navGo(this)">Template</button>
-      <button class="ms-item" data-tab="codage" onclick="closeMoreSheet();navGo(this)">Options codage</button>
-      <button class="ms-item" data-tab="stats" onclick="closeMoreSheet();navGo(this)">Stats</button>
-    </div>
-  </div>
-</div>
-
-<!-- RECHERCHE RAPIDE (Ctrl/⌘+K) — réutilise la recherche globale -->
+<!-- RECHERCHE RAPIDE (Ctrl/⌘+K), même moteur que l'écran Recherche -->
 <div class="qs-modal" id="qs-modal" hidden onclick="if(event.target===this)closeQuickSearch()">
   <div class="qs-box" role="dialog" aria-modal="true" aria-label="Recherche rapide">
     <div class="qs-head">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input id="qs-input" type="text" role="combobox" aria-expanded="true" aria-controls="qs-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"
-        placeholder="Client, véhicule, n° de document, montant… ou une rubrique" oninput="qsRender()"/>
-      <button class="qs-esc" onclick="closeQuickSearch()" aria-label="Fermer la recherche">Échap</button>
+        placeholder="Client, plaque, n° de document, montant… ou un écran" oninput="qsRender()"/>
+      <button class="qs-esc" onclick="closeQuickSearch()" aria-label="Fermer la recherche"><kbd class="kbd">Échap</kbd><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div class="qs-list" id="qs-list" role="listbox" aria-label="Résultats"></div>
     <div class="qs-foot">
-      <span class="qs-hint"><kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Entrée</kbd> ouvrir · <kbd>Échap</kbd> fermer</span>
-      <button class="qs-all" id="qs-all" onclick="qsVoirTout()">Voir tous les résultats <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <span class="qs-hint"><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> naviguer · <kbd class="kbd">Entrée</kbd> ouvrir</span>
+      <button class="lien" id="qs-all" onclick="qsVoirTout()">Voir tous les résultats</button>
     </div>
   </div>
 </div>
 
-<script src="/gestion.js?v=202612222"></script>
+<script src="/gestion-ui.js?v=202612223"></script>
+<script src="/gestion.js?v=202612223"></script>
+<script src="/gestion-ecrans.js?v=202612223"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {

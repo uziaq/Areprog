@@ -3,17 +3,23 @@
 
 // Incrémenter à chaque changement de stratégie : l'activation purge les
 // anciens caches, y compris les réponses erronées qu'ils contenaient.
-var CACHE_NAME = 'areprog-v4';
-var OFFLINE_URLS = [
+var CACHE_NAME = 'areprog-v5';
+// Page du back-office et fichiers qu'elle charge
+var GESTION_ASSETS = [
   '/gestion',
-  '/gestion.html',
   '/gestion.css',
+  '/gestion-ui.js',
   '/gestion.js',
+  '/gestion-ecrans.js',
   '/codages-data.js',
+  '/boutique-data.js',
+  '/reparation-data.js',
+];
+var OFFLINE_URLS = GESTION_ASSETS.concat([
   '/favicon-32x32.png',
   '/favicon-512.png',
   '/logo-nav.png',
-];
+]);
 
 // Installation — pré-cacher les ressources essentielles
 self.addEventListener('install', function(e) {
@@ -22,7 +28,7 @@ self.addEventListener('install', function(e) {
       // fetch individuel pour éviter qu'une 404 bloque toute l'installation
       return Promise.all(
         OFFLINE_URLS.map(function(url) {
-          return fetch(url).then(function(r) {
+          return fetch(url, { cache: 'reload' }).then(function(r) {
             if (r.ok) return cache.put(url, r);
           }).catch(function() {
             console.warn('[SW] Impossible de cacher:', url);
@@ -63,46 +69,21 @@ self.addEventListener('fetch', function(e) {
     return;
   }
 
-  // Back-office (/gestion, sa feuille de style, ses scripts) : Network First,
-  // fallback cache. Les fichiers portent un ?v= : le fallback l'ignore.
-  var GESTION_ASSETS = ['/gestion.css', '/gestion.js', '/codages-data.js'];
-  if (GESTION_ASSETS.indexOf(url.pathname) !== -1) {
+  // Back-office : réseau d'abord, copie hors ligne sinon. Les fichiers portent
+  // un ?v= : la copie est rangée sous le chemin seul, pour n'en garder qu'une,
+  // la dernière. La page et ses scripts sont ainsi toujours de la même version.
+  var cle = url.pathname === '/gestion.html' ? '/gestion' : url.pathname;
+  if (url.origin === self.location.origin && GESTION_ASSETS.indexOf(cle) !== -1) {
     e.respondWith(
       fetch(e.request)
         .then(function(response) {
-          if (response && response.ok) {
+          if (response && response.ok && !response.redirected) {
             var clone = response.clone();
-            caches.open(CACHE_NAME).then(function(cache) {
-              cache.put(e.request, clone);
-            });
+            caches.open(CACHE_NAME).then(function(cache) { cache.put(cle, clone); });
           }
           return response;
         })
-        .catch(function() {
-          return caches.match(e.request, { ignoreSearch: true });
-        })
-    );
-    return;
-  }
-
-  // Pour la page /gestion : Network First, fallback cache
-  if (url.pathname === '/gestion' || url.pathname === '/gestion.html') {
-    e.respondWith(
-      fetch(e.request)
-        .then(function(response) {
-          var clone = response.clone();
-          caches.open(CACHE_NAME).then(function(cache) {
-            cache.put(e.request, clone);
-          });
-          return response;
-        })
-        .catch(function() {
-          // caches.match() renvoie toujours une Promise : un `||` ne
-          // basculerait jamais sur la seconde clé.
-          return caches.match('/gestion.html').then(function(hit) {
-            return hit || caches.match('/gestion');
-          });
-        })
+        .catch(function() { return caches.match(cle); })
     );
     return;
   }
