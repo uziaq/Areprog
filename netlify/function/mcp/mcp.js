@@ -41,6 +41,8 @@ const { checkRateLimit } = require('../_lib/rate-limit');
 const { buildDocPdf } = require('./pdf');
 const PAY = require('../_lib/paiement');
 const SUIVI = require('../_lib/suivi');
+const { genNum } = require('../_lib/boutique');
+const { parisToISO } = require('../_lib/heure-paris');
 
 const BASE = 'https://areprog.fr';
 const RESOURCE = BASE + '/mcp';
@@ -362,23 +364,6 @@ function todayParis(offsetDays) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d);
 }
 
-// "2026-10-18" + "14:30" (heure de Paris) → ISO UTC, comme le fireISO calculé
-// par le navigateur dans gestion.js (utilisé par rdv-rappels).
-function parisToISO(date, heure) {
-  const [y, m, d] = date.split('-').map(Number);
-  const [hh, mm] = heure.split(':').map(Number);
-  const wanted = Date.UTC(y, m - 1, d, hh, mm);
-  let guess = wanted;
-  for (let i = 0; i < 2; i++) {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Europe/Paris', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-    }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
-    const asParis = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
-    guess += wanted - asParis;
-  }
-  return new Date(guess).toISOString();
-}
-
 function isDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z')); }
 function isHeure(s) { return typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s); }
 function str(v, max) { return typeof v === 'string' ? v.trim().slice(0, max || 500) : (v == null ? '' : String(v).slice(0, max || 500)); }
@@ -430,17 +415,6 @@ async function findClient(id) {
   if (id == null || id === '') return null;
   const snap = await db().collection('clients').doc(String(id)).get();
   return snap.exists ? snap.data() : null;
-}
-
-// Même logique que genNum() dans gestion.js (compteur annuel), en sautant
-// un numéro déjà pris au besoin.
-function genNum(prefix, docs) {
-  const y = todayParis().slice(0, 4);
-  const pre = prefix + '-' + y;
-  const taken = new Set(docs.map((d) => d.num));
-  let n = docs.filter((d) => d.num && d.num.startsWith(pre)).length + 1;
-  while (taken.has(pre + '-' + String(n).padStart(3, '0'))) n++;
-  return pre + '-' + String(n).padStart(3, '0');
 }
 
 function resumeDoc(d) {

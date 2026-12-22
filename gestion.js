@@ -125,7 +125,7 @@ function setSyncStatus(ok, msg) {
   if (!dot || !lbl) return;
   var n = nbEnAttente();
   dot.className = 'sync-dot ' + (ok ? (n ? 'loading' : 'ok') : 'err');
-  lbl.textContent = msg || (ok ? 'Synchronisé' : 'Hors ligne');
+  lbl.textContent = msg || (!ok ? 'Hors ligne' : n ? 'Envoi en attente' : 'Synchronisé');
   if (last) last.textContent = n ? n + (n > 1 ? ' modifications à envoyer' : ' modification à envoyer')
     : ok ? 'à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
 }
@@ -203,8 +203,12 @@ function noterAttente(col, id, champs) {
   var n = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
   c[id] = { champs: champs, n: n };
   localStorage.setItem('ar_attente', JSON.stringify(a));
+  // Réseau lent ou coupé : au bout de trois secondes, le menu le dit
+  clearTimeout(_attenteLongue);
+  _attenteLongue = setTimeout(function() { if (nbEnAttente()) setSyncStatus(syncOk); }, 3000);
   return n;
 }
+var _attenteLongue = null;
 
 function finAttente(col, id, n) {
   var a = lireAttente();
@@ -620,7 +624,7 @@ var PRESTA_FICHES = [
     realise: ['Contrôle moteur et lecture des défauts', 'Sauvegarde du fichier d\'origine', 'Cartographie orientée rendement et couple bas régime', 'Essai routier'],
     inclus: ['Retour à l\'origine gratuit 2 ans'],
     garantie: ['2 ans sur la cartographie', 'Gain selon conduite et usage'] },
-  { key: 'tcu', titre: 'Reprogrammation boîte de vitesses (TCU)', match: /\btcu\b|reprog\w*\s+(de\s+)?(la\s+)?boite/,
+  { key: 'tcu', titre: 'Reprogrammation boîte de vitesses (TCU)', match: /\btcu\b|reprog\w*\s+(de\s+)?(la\s+)?boite/, logiciel: true,
     realise: ['Diagnostic boîte et contrôle des adaptations', 'Sauvegarde du logiciel d\'origine', 'Recalibrage (passages, limiteurs de couple, pressions)', 'Essai routier'],
     inclus: ['Retour à l\'origine gratuit 2 ans'],
     garantie: ['2 ans sur le logiciel installé'] },
@@ -628,19 +632,19 @@ var PRESTA_FICHES = [
     realise: ['Réécriture du fichier constructeur', 'Effacement des défauts et contrôle'],
     inclus: ['Offert si reprogrammation AREPROG sous garantie'],
     garantie: ['Logiciel constructeur d\'origine restauré'] },
-  { key: 'egr', titre: 'Désactivation EGR', match: /\begr\b/, decharge: true,
+  { key: 'egr', titre: 'Désactivation EGR', match: /\begr\b/, logiciel: true, decharge: true,
     realise: ['Contrôle de la vanne et lecture des défauts', 'Sauvegarde du fichier d\'origine', 'Désactivation logicielle (vanne laissée en place)', 'Effacement des défauts et essai'],
     inclus: ['Aucune modification physique', 'Retour à l\'origine possible'],
     garantie: ['2 ans : pas de voyant ni mode dégradé lié à l\'EGR'] },
-  { key: 'fap', titre: 'Désactivation FAP / DPF', match: /\bfap\b|\bdpf\b/, decharge: true,
+  { key: 'fap', titre: 'Désactivation FAP / DPF', match: /\bfap\b|\bdpf\b/, logiciel: true, decharge: true,
     realise: ['Contrôle colmatage et capteurs de pression', 'Sauvegarde du fichier d\'origine', 'Désactivation logicielle de la gestion FAP', 'Effacement des défauts et essai'],
     inclus: ['Diagnostic du système', 'Retrait physique du filtre seulement si indiqué au document'],
     garantie: ['2 ans : pas de voyant ni mode dégradé lié au FAP'] },
-  { key: 'adblue', titre: 'Désactivation AdBlue / SCR', match: /adblue|\bscr\b/, decharge: true,
+  { key: 'adblue', titre: 'Désactivation AdBlue / SCR', match: /adblue|\bscr\b/, logiciel: true, decharge: true,
     realise: ['Lecture des défauts AdBlue / SCR', 'Sauvegarde du fichier d\'origine', 'Désactivation logicielle de la gestion SCR', 'Effacement des défauts et essai'],
     inclus: ['Aucune modification physique', 'Retour à l\'origine possible'],
     garantie: ['2 ans : pas de compte à rebours ni blocage démarrage'] },
-  { key: 'swirl', titre: 'Désactivation volets d\'admission (Swirl)', match: /swirl|volets?\s+d.?admission/,
+  { key: 'swirl', titre: 'Désactivation volets d\'admission (Swirl)', match: /swirl|volets?\s+d.?admission/, logiciel: true,
     realise: ['Contrôle des volets et lecture des défauts', 'Sauvegarde du fichier d\'origine', 'Désactivation logicielle des volets', 'Essai'],
     inclus: ['Retour à l\'origine possible'],
     garantie: ['2 ans sur le logiciel installé'] },
@@ -652,7 +656,7 @@ var PRESTA_FICHES = [
     realise: ['Lecture de tous les calculateurs', 'Analyse des défauts et valeurs en temps réel', 'Tests selon le symptôme', 'Compte rendu au client'],
     inclus: ['Effacement des défauts', 'Codages / calibrations si indiqués au document'],
     garantie: ['Constat des défauts présents le jour de l\'intervention'] },
-  { key: 'options', titre: 'Options logicielles', match: /pop\s*(&|and|et)?\s*bang|popcorn|dsg\s*farts|crepitement|launch\s*control|octane|exhaust\s*flaps|clapets|start\s*(&|and|et)?\s*stop|vmax|driving\s*mode|sport\s*display/,
+  { key: 'options', titre: 'Options logicielles', match: /pop\s*(&|and|et)?\s*bang|popcorn|dsg\s*farts|crepitement|launch\s*control|octane|exhaust\s*flaps|clapets|start\s*(&|and|et)?\s*stop|vmax|driving\s*mode|sport\s*display/, logiciel: true,
     realise: ['Sauvegarde du fichier d\'origine', 'Activation de la fonction demandée', 'Essai et validation'],
     inclus: ['Réglage selon préférences', 'Retour à l\'origine possible'],
     garantie: ['2 ans sur le logiciel installé', 'Effets sonores : sollicitent davantage l\'échappement'] },
@@ -663,6 +667,13 @@ var DECHARGE_TEXTE = 'Prestation(s) de désactivation (EGR / FAP / AdBlue) : le 
 function _normLabel(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
+
+// « Remplacement vanne EGR » ou « Diagnostic AdBlue » n'a rien d'une
+// désactivation : ni fiche logicielle, ni mention d'usage hors voie publique.
+// (Même règle dans netlify/function/mcp/pdf.js.)
+var REPARATION_RE = /remplac|changement|echange|repar|nettoy|decalamin|regener|diagnos|controle|\bpose\b|montage|fourniture|\bpieces?\b|\bjoints?\b|\bsondes?\b|\bcapteurs?\b|\bpompes?\b|reservoir|injecteur|\bplein\b|\bneu(f|ve)\b/;
+var LOGICIEL_RE = /\boff\b|desactiv|supprim|suppression|\bdelete\b|neutralis|\bstage\b|reprog|logiciel/;
+function _estReparation(norm) { return REPARATION_RE.test(norm) && !LOGICIEL_RE.test(norm); }
 
 // Fiches à imprimer pour les lignes du document, dédoublonnées (un pack
 // « Stage 1 + EGR + FAP » donne les fiches Stage 1, EGR et FAP une seule fois).
@@ -679,7 +690,8 @@ function getFichesForLines(lines) {
         if (it.l === l.label && ((it.realise && it.realise.length) || (it.inclus && it.inclus.length) || (it.garantie && it.garantie.length))) { custom = it; break; }
       }
     }
-    var matched = PRESTA_FICHES.filter(function(f) { return f.match.test(norm); });
+    var rep = _estReparation(norm);
+    var matched = PRESTA_FICHES.filter(function(f) { return f.match.test(norm) && !(rep && f.logiciel); });
     var decharge = matched.some(function(f) { return f.decharge; });
     if (custom) {
       var k = 'cat:' + custom.l;

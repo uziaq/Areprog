@@ -95,12 +95,15 @@ function lignesFacture(b) {
   return lignes;
 }
 
+// Numéro suivant : le plus grand de l'année + 1, comme genNum() dans gestion.js.
+// (Compter les documents redonnait un numéro déjà utilisé après une suppression.)
 function genNum(prefix, docs) {
-  const pre = prefix + '-' + todayParis().slice(0, 4);
-  const taken = new Set(docs.map((d) => d.num));
-  let n = docs.filter((d) => d.num && d.num.startsWith(pre)).length + 1;
-  while (taken.has(pre + '-' + String(n).padStart(3, '0'))) n++;
-  return pre + '-' + String(n).padStart(3, '0');
+  const pre = prefix + '-' + todayParis().slice(0, 4) + '-';
+  const max = docs.reduce((m, d) => {
+    const n = String(d.num || '').startsWith(pre) ? parseInt(String(d.num).slice(pre.length), 10) : 0;
+    return n > m ? n : m;
+  }, 0);
+  return pre + String(max + 1).padStart(3, '0');
 }
 
 // Client du carnet (retrouvé par e-mail, sinon créé), comme le connecteur Claude.

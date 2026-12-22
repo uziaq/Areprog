@@ -13,6 +13,13 @@ const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 // Copie de DECHARGE_TEXTE (gestion.js) — à garder synchronisée.
 const DECHARGE_TEXTE = 'Prestation(s) de désactivation (EGR / FAP / AdBlue) : le client déclare avoir été informé que la désactivation d\'un dispositif antipollution rend le véhicule non conforme à son homologation pour la circulation sur la voie publique. Cette prestation est réalisée à sa demande, pour un usage hors voie publique (circuit, compétition, export). Le client en assume seul l\'utilisation et les conséquences réglementaires, et dégage AREPROG de toute responsabilité à ce titre.';
 const DECHARGE_RE = /\begr\b|\bfap\b|\bdpf\b|adblue|\bscr\b/;
+// « Remplacement vanne EGR » est une réparation, pas une désactivation (même règle dans gestion.js).
+const REPARATION_RE = /remplac|changement|echange|repar|nettoy|decalamin|regener|diagnos|controle|\bpose\b|montage|fourniture|\bpieces?\b|\bjoints?\b|\bsondes?\b|\bcapteurs?\b|\bpompes?\b|reservoir|injecteur|\bplein\b|\bneu(f|ve)\b/;
+const LOGICIEL_RE = /\boff\b|desactiv|supprim|suppression|\bdelete\b|neutralis|\bstage\b|reprog|logiciel/;
+function estDesactivation(label) {
+  const n = normLabel(label);
+  return DECHARGE_RE.test(n) && !(REPARATION_RE.test(n) && !LOGICIEL_RE.test(n));
+}
 
 const A4 = [595.28, 841.89];
 const M = 40; // marge
@@ -202,7 +209,7 @@ async function buildDocPdf(doc, tpl) {
   }
 
   // ── Mention d'usage EGR / FAP / AdBlue ──
-  if ((doc.type === 'devis' || doc.type === 'facture') && (doc.lines || []).some((l) => DECHARGE_RE.test(normLabel(l.label)))) {
+  if ((doc.type === 'devis' || doc.type === 'facture') && (doc.lines || []).some((l) => estDesactivation(l.label))) {
     const dl = wrap('Mention d\'usage — ' + DECHARGE_TEXTE, font, 8, A4[0] - 2 * M - 16);
     const ac = doc.accordUsage || {};
     const sig = ac.ok ? ['Accord du client enregistré' + (ac.date ? ' le ' + dateFr(ac.date) : '') + (ac.mode ? ' — ' + ac.mode : '')] : ['Lu et approuvé — Date :                                Signature du client :'];

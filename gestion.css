@@ -421,10 +421,11 @@ body.pan-ouvert{overflow:hidden}
 .menu-bas .menu-i .ic{width:21px;height:21px}
 .menu-titre{padding:8px 12px 10px;font-weight:600;font-size:15px}
 @keyframes monte{from{transform:translateY(24px)}}
+@keyframes descend{from{transform:translateY(-16px);opacity:0}}
 
-/* Messages */
-.toasts{position:fixed;inset:auto 20px 20px auto;z-index:600;width:380px;max-width:calc(100vw - 28px);margin:0;padding:0;border:none;background:none;overflow:visible;display:flex;flex-direction:column;gap:8px;pointer-events:none;color:var(--text)}
-.toast{display:flex;align-items:flex-start;gap:10px;padding:11px 8px 11px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-2);pointer-events:auto;animation:monte .18s ease;transition:opacity .15s}
+/* Messages : en haut, pour ne jamais cacher un bouton d'action (barres du bas, pieds de fenêtre) */
+.toasts{position:fixed;inset:calc(10px + env(safe-area-inset-top)) auto auto calc(50% + var(--side-l)/2);transform:translateX(-50%);z-index:600;width:380px;max-width:calc(100vw - 28px);margin:0;padding:0;border:none;background:none;overflow:visible;display:flex;flex-direction:column;gap:8px;pointer-events:none;color:var(--text)}
+.toast{display:flex;align-items:flex-start;gap:10px;padding:11px 8px 11px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-2);pointer-events:auto;animation:descend .18s ease;transition:opacity .15s}
 .toast.part{opacity:0}
 .toast>.ic{width:20px;height:20px;margin-top:1px;color:var(--blue)}
 .toast-ok>.ic{color:var(--green)}
@@ -454,7 +455,7 @@ body.pan-ouvert{overflow:hidden}
   .pan-corps{padding:16px 16px 24px}
   .pan-pied{padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
   .pan-pied .btn-p{flex:1 1 auto;margin-left:0}
-  .toasts{inset:auto 14px calc(var(--bn-h) + 12px + env(safe-area-inset-bottom)) 14px;width:auto}
+  .toasts{left:50%}
 }
 
 /* ── 8. ACCUEIL ──────────────────────────────────────────────────────── */

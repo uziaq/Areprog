@@ -1155,15 +1155,15 @@ function remplirFormDemande(ref) {
   mettre('f-csiret', r.siret);
   mettre('f-ctva', r.tva);
   if (d.marque || d.modele || d.immat) {
-    ['f-vm', 'f-vmo', 'f-vmot', 'f-van', 'f-vim', 'f-vin', 'f-vkm'].forEach(function(id) { $(id).value = ''; });
+    ['f-vm', 'f-vmo', 'f-vmot', 'f-van', 'f-vim', 'f-vkm'].forEach(function(id) { $(id).value = ''; });
     mettre('f-vm', d.marque); mettre('f-vmo', d.modele); mettre('f-vmot', d.moteur); mettre('f-van', d.annee);
-    mettre('f-vim', d.immat); mettre('f-vkm', d.km); mettre('f-vin', r.vin);
+    mettre('f-vim', d.immat); mettre('f-vkm', d.km);
   }
   var brouillon = (d.devisDraft && d.devisDraft.lignes) || [];
   if (brouillon.length) lines = brouillon.map(function(l) {
     return { id: Date.now() + Math.random(), label: l.label || '', qte: l.qte || 1, pu: l.pu || 0, desc: l.desc || '', ref: l.ref || '', remise: l.remise || 0, remiseType: l.remiseType === 'eur' ? 'eur' : 'pct' };
   });
-  $('f-nint').value = [d.prestations.length && 'Demandé sur le site : ' + d.prestations.join(', '), d.message && 'Message du client : ' + d.message, r.symptomes && 'Symptômes : ' + r.symptomes, r.codes && 'Codes défaut : ' + r.codes].filter(Boolean).join('\n');
+  $('f-nint').value = [d.prestations.length && 'Demandé sur le site : ' + d.prestations.join(', '), d.message && 'Message du client : ' + d.message, r.symptomes && 'Symptômes : ' + r.symptomes, r.codes && 'Codes défaut : ' + r.codes, r.vin && 'VIN : ' + r.vin].filter(Boolean).join('\n');
   renderLines();
   calcTotaux();
   formClientMontrer(true);
@@ -1429,7 +1429,7 @@ function calculerAFaire() {
     }
   });
   rdvs.filter(function(r) { return r.statut === 'a_confirmer' && r.date >= auj; }).forEach(function(r) {
-    ajouter('clients', { ecran: 'agenda', urgent: joursDepuis(r.date) >= -2, le: 0, icone: 'calendar', titre: 'Rendez-vous demandé : ' + (r.clientNom || r.title), sous: jourLisible(r.date) + (r.heure ? ' à ' + r.heure : ''),
+    ajouter('clients', { ecran: 'agenda', urgent: joursDepuis(r.date) >= -2, avant: true, le: joursDepuis(r.date), icone: 'calendar', titre: 'Rendez-vous demandé : ' + (r.clientNom || r.title), sous: jourLisible(r.date) + (r.heure ? ' à ' + r.heure : ''),
       action: { texte: 'Confirmer', clic: 'confirmerRdv(\'' + escHtml(r.id) + '\')' }, ouvrir: 'ouvrirRdv(\'' + escHtml(r.id) + '\')' });
   });
   docs.filter(function(d) { return d.envoiPropose; }).forEach(function(d) {
@@ -1477,7 +1477,8 @@ function calculerAFaire() {
       ajouter('ventes', x);
     }
   });
-  return l.sort(function(a, b) { return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || (b.le || 0) - (a.le || 0); });
+  // Les urgences, puis les rendez-vous demandés (le créneau attend), puis le plus ancien
+  return l.sort(function(a, b) { return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || (b.avant ? 1 : 0) - (a.avant ? 1 : 0) || (b.le || 0) - (a.le || 0); });
 }
 
 function ligneAFaire(x) {
