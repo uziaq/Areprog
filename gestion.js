@@ -1091,7 +1091,7 @@ function initLineAutocomplete(inputEl, lid, field) {
 
 function addLine(data) {
   data = data || {};
-  lines.push({ id: Date.now() + Math.random(), label: data.label || '', qte: data.qte || 1, pu: data.pu || 0, desc: data.desc || '', ref: data.ref || '', remise: data.remise || 0, remiseType: data.remiseType === 'eur' ? 'eur' : 'pct' });
+  lines.push({ id: Date.now() + Math.random(), label: data.label || '', qte: data.qte || 1, pu: data.pu || 0, desc: data.desc || '', ref: data.ref || '', remise: data.remise || 0, remiseType: data.remiseType === 'eur' ? 'eur' : 'pct', offert: !!data.offert, aValider: !!data.aValider });
   renderLines();
 }
 
@@ -1121,21 +1121,16 @@ async function genererDevisIA() {
     var data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Échec de la génération.');
 
+    lines = lines.filter(function(l) { return l.label || l.pu; }); // ligne vide d'un nouveau devis
     (data.lignes || []).forEach(function(l) {
-      addLine({
-        label: l.label,
-        qte: l.qte,
-        pu: l.pu,
-        ref: l.ref || '',
-        desc: l.aValider ? ('⚠ Estimation IA à vérifier' + (l.desc ? ' — ' + l.desc : '')) : (l.desc || '')
-      });
+      addLine({ label: l.label, qte: l.qte, pu: l.pu, ref: l.ref || '', desc: l.desc || '', aValider: !!l.aValider });
     });
 
-    var v = data.vehicule || {};
-    if (v.marque && !$('f-vm').value) $('f-vm').value = v.marque;
-    if (v.modele && !$('f-vmo').value) $('f-vmo').value = v.modele;
-    if (v.motorisation && !$('f-vmot').value) $('f-vmot').value = v.motorisation;
-    if (v.annee && !$('f-van').value) $('f-van').value = v.annee;
+    // Coordonnées et véhicule lus dans le message : on complète, sans écraser une saisie.
+    var c = data.client || {}, v = data.vehicule || {};
+    [['f-cnom', c.nom], ['f-ctel', c.telephone], ['f-cemail', c.email], ['f-cadr', c.adresse], ['f-cville', c.ville],
+     ['f-vm', v.marque], ['f-vmo', v.modele], ['f-vmot', v.motorisation], ['f-van', v.annee], ['f-vim', v.immatriculation], ['f-vkm', v.kilometrage]]
+      .forEach(function(x) { if (x[1] && !$(x[0]).value) $(x[0]).value = x[1]; });
 
     var nb = (data.lignes || []).length;
     var nbAValider = (data.lignes || []).filter(function(l){ return l.aValider; }).length;
