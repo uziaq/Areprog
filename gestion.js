@@ -1598,21 +1598,29 @@ function docEncaisse(d) {
   return docReglements(d).reduce(function(s, p) { return s + (p.montant || 0); }, 0);
 }
 
-function docResteDu(d) {
+// Part de la facture qu'aucun paiement enregistré n'explique
+function docSansDetail(d) {
   return Math.max(0, Math.round(((d.ttc || 0) - docEncaisse(d)) * 100) / 100);
 }
+// Une facture marquée « payée » ne doit plus rien, même si son paiement n'a pas
+// été détaillé (les anciennes, d'avant le suivi des paiements).
+// Même règle côté serveur : _lib/paiement.js et mcp.js.
+function docResteDu(d) { return d.statut === 'payé' ? 0 : docSansDetail(d); }
+function docRecu(d) { return docEncaisse(d) + (d.statut === 'payé' ? docSansDetail(d) : 0); }
 
-function openPaiementModal(docId) {
+// `duJour` : la facture vient d'être marquée payée, le règlement est d'aujourd'hui.
+// Sinon, un paiement jamais détaillé reste daté du jour de la facture.
+function openPaiementModal(docId, duJour) {
   var doc = loadDocs().find(function(d) { return d.id === docId; });
   if (!doc) return;
   _paieDocId = docId;
   $('paie-titre').textContent = [doc.num || 'Facture', doc.cn].filter(Boolean).join(' · ');
-  $('paie-date').value = today();
+  $('paie-date').value = doc.statut === 'payé' && doc.date && docSansDetail(doc) > 0.005 && duJour !== true ? doc.date : today();
   $('paie-mode').value = 'Carte bancaire';
   $('paie-ref').value = '';
   $('paie-note').value = '';
   renderPaiementModal(doc);
-  $('paie-montant').value = docResteDu(doc).toFixed(2);
+  $('paie-montant').value = docSansDetail(doc).toFixed(2);
   $('paiement-modal').classList.add('open');
 }
 
@@ -1663,23 +1671,23 @@ function closePaiementModal() {
 }
 
 function renderPaiementModal(doc) {
-  var reste = docResteDu(doc), regl = docReglements(doc);
+  var reste = docResteDu(doc), regl = docReglements(doc), flou = doc.statut === 'payé' ? docSansDetail(doc) : 0;
   $('paie-ttc').textContent = fmt(doc.ttc);
-  $('paie-encaisse').textContent = fmt(docEncaisse(doc));
+  $('paie-encaisse').textContent = fmt(docRecu(doc));
   $('paie-reste').textContent = fmt(reste);
   $('paie-reste').className = reste > 0.005 ? 'is-att' : 'is-ok';
   $('paie-lien-btn').style.display = reste > 0.005 && doc.statut !== 'annulé' ? '' : 'none';
   $('paie-list').innerHTML = regl.map(function(p) {
     return '<div class="paie-l"><div><b class="num">' + fmt(p.montant) + '</b> · ' + escHtml(p.mode || 'Mode non précisé') + '<div class="lig-s">' + escHtml([fmtDate(p.date), p.ref, p.note].filter(Boolean).join(' · ')) + '</div></div>'
       + (p.acompte ? '' : '<button type="button" class="ibtn ibtn-s is-rouge" onclick="deletePaiement(\'' + escHtml(String(p.id)) + '\')" aria-label="Supprimer ce paiement" title="Supprimer ce paiement">' + icone('trash') + '</button>') + '</div>';
-  }).join('');
+  }).join('') + (flou > 0.005 ? '<p class="fr-aide paie-flou">' + (regl.length ? fmt(flou) + ' payés sans détail.' : 'Payée sans détail.') + ' Précisez la date et le mode pour retrouver ce paiement sur votre relevé.</p>' : '');
 }
 
 // Enregistre la facture modifiée par la fenêtre des paiements
 function _savePaiementDoc(docs, idx) {
   saveDocs(docs);
   renderPaiementModal(docs[idx]);
-  $('paie-montant').value = docResteDu(docs[idx]).toFixed(2);
+  $('paie-montant').value = docSansDetail(docs[idx]).toFixed(2);
   rafraichir();
 }
 
@@ -1693,13 +1701,13 @@ function ajouterPaiement() {
   var doc = docs[idx];
   doc.paiements = (doc.paiements || []).concat([{ id: 'p' + Date.now(), date: $('paie-date').value, montant: montant, mode: $('paie-mode').value,
     ref: $('paie-ref').value.trim(), note: $('paie-note').value.trim(), pointe: false }]);
-  var regle = docResteDu(doc) <= 0.005;
+  var regle = docSansDetail(doc) <= 0.005;
   if (doc.statut !== 'annulé' && regle) doc.statut = 'payé';
   else if (doc.statut === 'créé') doc.statut = 'envoyé'; // un règlement partiel : la facture n'est plus un brouillon
   _savePaiementDoc(docs, idx);
   $('paie-ref').value = '';
   $('paie-note').value = '';
-  toast('Paiement de ' + fmt(montant) + ' enregistré', 'ok', { detail: (doc.num || '') + (regle ? ' · facture réglée' : ' · reste ' + fmt(docResteDu(doc))) });
+  toast('Paiement de ' + fmt(montant) + ' enregistré', 'ok', { detail: (doc.num || '') + (regle ? ' · facture réglée' : ' · reste ' + fmt(docSansDetail(doc)) + (doc.statut === 'payé' ? ' à préciser' : '')) });
   if (regle) closePaiementModal();
 }
 
@@ -1710,7 +1718,7 @@ async function deletePaiement(pid) {
   if (idx < 0) return;
   var doc = docs[idx];
   doc.paiements = (doc.paiements || []).filter(function(p) { return String(p.id) !== pid; });
-  if (doc.statut === 'payé' && docResteDu(doc) > 0.005) doc.statut = 'envoyé';
+  if (doc.statut === 'payé' && docSansDetail(doc) > 0.005) doc.statut = 'envoyé';
   _savePaiementDoc(docs, idx);
 }
 
@@ -2996,7 +3004,7 @@ function caDesRdvs(rdvs, allDocs) {
   docs.forEach(function(d) {
     res.ttc += d.ttc || 0;
     res.ht  += d.ht  || 0;
-    if (d.type === 'facture') res.paye += docEncaisse(d);
+    if (d.type === 'facture') res.paye += docRecu(d);
   });
   return res;
 }
@@ -3972,7 +3980,7 @@ function quickSetStatus(docId, statut) {
   rafraichir();
   // Facture passée « payée » sans règlement : on ouvre la saisie du paiement,
   // pour pouvoir le retrouver ensuite sur le relevé.
-  if (statut === 'payé' && d.type === 'facture' && docResteDu(d) > 0.005) { openPaiementModal(docId); return; }
+  if (statut === 'payé' && d.type === 'facture' && docSansDetail(d) > 0.005) { openPaiementModal(docId, true); return; }
   toast((d.num || 'Document') + ' : ' + libelleStatut(statut, d.type).toLowerCase(), 'ok', { action: { texte: 'Annuler', fn: function() {
     var l = loadDocs(), x = l.find(function(y) { return y.id === docId; });
     if (x) { x.statut = avant; saveDocs(l); rafraichir(); }

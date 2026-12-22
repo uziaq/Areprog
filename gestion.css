@@ -543,6 +543,8 @@ body.pan-ouvert{overflow:hidden}
 .paie-l{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .paie-l:last-child{margin-bottom:16px}
 .paie-l:first-child{border-top:none;padding-top:0}
+.paie-flou{margin:0 0 16px}
+.paie-l+.paie-flou{border-top:1px solid var(--line);padding-top:8px}
 #paie-reste.is-att{color:var(--amber)}
 .liste-pied{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 4px 0;color:var(--muted);font-size:13.5px}
 .liste-pied b{color:var(--text);font-variant-numeric:tabular-nums}
@@ -553,6 +555,8 @@ body.pan-ouvert{overflow:hidden}
 }
 @media(max-width:900px){
   .lig-tete{display:none}
+  .lig-tete+.lig{border-top:none;border-radius:var(--radius) var(--radius) 0 0}
+  .lig-tete+.lig:last-child{border-radius:var(--radius)}
   .lig{gap:3px 12px;padding:11px 6px 11px 14px}
   .lig-doc{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'qui montant' 'num etat' 'act act'}
   .lig-doc>.lig-num{grid-area:num;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;align-self:start}
@@ -570,7 +574,7 @@ body.pan-ouvert{overflow:hidden}
   .lig-paie>:nth-child(3){order:5;grid-column:1/-1}
   .lig-paie>:nth-child(4){order:2;padding-right:8px}
   .lig-paie>:nth-child(5){order:4;justify-content:flex-end;padding-right:8px}
-  .lig-paie:not(.lig-tete)>.lig-a::before{content:'Pointé';font-size:13px;color:var(--muted)}
+  .lig-paie:not(.lig-tete)>.lig-a:not(.lig-vide)::before{content:'Pointé';font-size:13px;color:var(--muted)}
 }
 
 /* ── 10. FORMULAIRE DEVIS / FACTURE ──────────────────────────────────── */
@@ -726,7 +730,11 @@ body.pan-ouvert{overflow:hidden}
 .lig-stock .lig-s{white-space:normal}
 .lig-pro30{grid-template-columns:minmax(0,1fr) 190px 210px 44px;cursor:default;padding-right:16px}
 .lig-stock:hover,.lig-pro30:hover{background:none!important}
-.lig-compte{grid-template-columns:minmax(0,1fr) 190px 190px;padding-right:16px}
+.lig-compte{grid-template-columns:minmax(0,1fr) 150px 190px 170px;padding-right:16px}
+.lig-cx{color:var(--text2)}
+.lig-cx::first-letter{text-transform:uppercase}
+.lig-cx>span{display:none}
+.lig-compte>.lig-fin{text-align:right}
 .lig-client{grid-template-columns:minmax(0,1.1fr) minmax(0,1.1fr) minmax(130px,.6fr) 112px 68px}
 .lig-veh{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)}
 .lig-veh .lig-s{display:inline}
@@ -860,7 +868,8 @@ html[data-theme="dark"] .etoiles{color:var(--amber)}
   .lig-pro30>.pro30-p{grid-column:1/-1;justify-content:flex-start;margin-top:5px}
   .lig-compte{grid-template-columns:minmax(0,1fr) auto;padding-right:14px}
   .lig-compte>.lig-qui{grid-column:1/-1}
-  .lig-compte>.lig-fin{text-align:right}
+  .lig-compte>.lig-cx{grid-column:1/-1;order:1;margin-top:0}
+  .lig-cx>span{display:inline}
   .lig-client{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'qui act' 'veh veh' 'quand montant'}
   .lig-client>.lig-qui{grid-area:qui}
   .lig-client>.lig-a{grid-area:act;margin:-4px 0}
@@ -890,6 +899,7 @@ html[data-theme="dark"] .etoiles{color:var(--amber)}
 /* ── 12. CLIENTS ─────────────────────────────────────────────────────── */
 .sh-sous{margin-top:3px;color:var(--muted);line-height:1.5}
 .kpis-s .kpi-v{font-size:20px}
+.kpis-2{grid-template-columns:1fr 1fr}
 .fc{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 .fc-g,.fc-d{display:flex;flex-direction:column;gap:16px;min-width:0}
 .fc .card{margin-bottom:0}

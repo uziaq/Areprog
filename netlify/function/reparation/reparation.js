@@ -216,6 +216,18 @@ async function session(event) {
   return { id: p.c, c };
 }
 
+// Dernière venue du client dans son espace, affichée dans la gestion (Comptes
+// clients). Une session dure 30 jours : une visite compte autant que la saisie du
+// mot de passe, mais une seule écriture par quart d'heure. Jamais bloquant.
+const VISITE_MS = 15 * 60 * 1000;
+async function noterConnexion(id) {
+  try { await comptes().doc(id).update({ derniereConnexion: new Date().toISOString() }); } catch (e) { console.warn('reparation : dernière connexion non notée —', e.message); }
+}
+async function noterVisite(s) {
+  if (Date.now() - Date.parse(s.c.derniereConnexion || '') < VISITE_MS) return;
+  await noterConnexion(s.id);
+}
+
 const NON_CONNECTE = { status: 401, body: { error: 'Session expirée : reconnectez-vous à votre espace client.', session: false } };
 
 function mailBienvenue(c) {
@@ -243,7 +255,7 @@ async function inscription(body, event) {
   const id = C.idCompte(email);
   const compte = {
     ...co, email, type, siret, societe: type === 'pro' ? co.societe : '', tva: type === 'pro' ? co.tva : '',
-    mdp: await C.hacher(mdp),
+    mdp: await C.hacher(mdp), derniereConnexion: new Date().toISOString(),
     createdAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
   try {
@@ -287,6 +299,7 @@ async function connexion(body) {
   const c = snap.data();
   if (!(await C.verifier(mdp, c.mdp))) return refus;
   if (c.bloque) return { status: 403, body: { error: 'Cet espace client est suspendu. Contactez-nous au 06 67 92 46 30.' } };
+  await noterConnexion(id);
   return { status: 200, body: { ok: true, jeton: C.jetonSession(id, c.mdp), compte: C.publicCompte(id, c) } };
 }
 
@@ -337,7 +350,7 @@ async function reinit(body) {
   const snap = await ref.get();
   if (!snap.exists || C.empreinte(snap.data().mdp) !== p.v || snap.data().bloque) return perime; // déjà utilisé (ou compte suspendu)
   const hash = await C.hacher(mdp);
-  await ref.update({ mdp: hash, mdpAChoisir: false, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  await ref.update({ mdp: hash, mdpAChoisir: false, derniereConnexion: new Date().toISOString(), updatedAt: admin.firestore.FieldValue.serverTimestamp() });
   const c = { ...snap.data(), mdp: hash };
   return { status: 200, body: { ok: true, jeton: C.jetonSession(p.c, hash), compte: C.publicCompte(p.c, c) } };
 }
@@ -1001,6 +1014,7 @@ exports.handler = async (event) => {
     else if (a === 'avis') res = await AV.deposer(db, body, mailAvisAtelier);
     else {
       const s = await session(event);
+      if (s) await noterVisite(s);
       if (!s) res = NON_CONNECTE;
       else if (a === 'moi') res = await moi(s);
       else if (a === 'profil') res = await profil(s, body);

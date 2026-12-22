@@ -5,8 +5,8 @@
 // coordonnées, le véhicule et les lignes du devis.
 //
 //   POST {message}  → {client, vehicule, lignes:[{label, qte, pu, desc, ref, aValider}]}
-//   GET             → {ok, source, code, message} : test de la liaison (bouton
-//                     « Tester l'IA » des Réglages), un appel minuscule à l'API.
+//   GET             → {ok, source, code, message} : bouton « Tester » des Réglages,
+//                     la même demande qu'un vrai devis, sur un message d'exemple.
 //
 // Les prix ne viennent jamais de l'IA pour ce qui est au catalogue
 // (config/catalogue) : elle ne donne que le numéro de la prestation, le libellé
@@ -15,17 +15,19 @@
 //
 // Env vars (Netlify dashboard) :
 //   FIREBASE_SERVICE_ACCOUNT : JSON du service account Firebase   (requis)
-//   ANTHROPIC_API_KEY        : clé API Anthropic personnelle      (optionnelle)
+//   ANTHROPIC_API_KEY        : clé API Anthropic personnelle      (secours, optionnelle)
 //
-// Sans clé personnelle, Netlify fournit la sienne (AI Gateway, décomptée des
-// crédits Netlify) : elle injecte ANTHROPIC_API_KEY **et** ANTHROPIC_BASE_URL.
-// Cette clé-là est refusée par api.anthropic.com : il faut toujours passer par
-// l'adresse fournie, ce que fait le SDK officiel tout seul.
+// L'IA est celle de Netlify (AI Gateway, décomptée des crédits Netlify) : à chaque
+// appel, Netlify pose NETLIFY_AI_GATEWAY_KEY et NETLIFY_AI_GATEWAY_URL dans
+// l'environnement. Il ne le fait que pour les fonctions au format moderne
+// (`export default`, d'où ce fichier .mjs) : dans l'ancien (`exports.handler`), la
+// fonction ne reçoit aucune clé. Et cette clé ne marche qu'avec l'adresse fournie,
+// jamais avec api.anthropic.com.
 
-const admin = require('firebase-admin');
-const { default: Anthropic } = require('@anthropic-ai/sdk');
-const { jsonSchemaOutputFormat } = require('@anthropic-ai/sdk/helpers/json-schema');
-const { checkRateLimit } = require('../_lib/rate-limit');
+import admin from 'firebase-admin';
+import Anthropic from '@anthropic-ai/sdk';
+import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
+import limiteur from '../_lib/rate-limit.js';
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 const ORIGINE_APERCU = /^https:\/\/deploy-preview-\d+--areprog\.netlify\.app$/;
@@ -95,9 +97,8 @@ function initAdmin() {
   ready = true;
 }
 
-async function requireAuth(event) {
-  const header = event.headers.authorization || event.headers.Authorization || '';
-  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+async function requireAuth(req) {
+  const match = /^Bearer\s+(.+)$/i.exec((req.headers.get('authorization') || '').trim());
   if (!match) return null;
   try {
     return await admin.auth().verifyIdToken(match[1]);
@@ -142,22 +143,27 @@ function catalogueTexte(items) {
   return lignes.join('\n');
 }
 
-// D'où vient la clé : « netlify » (AI Gateway), « cle » (clé personnelle) ou « aucune ».
+// D'où vient l'IA : « netlify » (AI Gateway), « cle » (clé personnelle) ou « aucune ».
+// Lu à chaque appel : la clé de Netlify est renouvelée d'un appel à l'autre.
 function sourceIA() {
-  if (!process.env.ANTHROPIC_API_KEY) return 'aucune';
-  return process.env.ANTHROPIC_BASE_URL ? 'netlify' : 'cle';
+  if (process.env.NETLIFY_AI_GATEWAY_KEY && process.env.NETLIFY_AI_GATEWAY_URL) return 'netlify';
+  return process.env.ANTHROPIC_API_KEY ? 'cle' : 'aucune';
 }
 
 function clientIA() {
   const opts = { timeout: 25000, maxRetries: 1 }; // la fonction doit répondre en moins de 60 s
-  // La passerelle de Netlify documente l'en-tête x-api-key ; le SDK envoie la clé en « Authorization ».
-  if (sourceIA() === 'netlify') opts.defaultHeaders = { 'x-api-key': process.env.ANTHROPIC_API_KEY };
+  if (sourceIA() === 'netlify') {
+    opts.apiKey = process.env.NETLIFY_AI_GATEWAY_KEY;
+    opts.baseURL = process.env.NETLIFY_AI_GATEWAY_URL;
+    // La passerelle documente l'en-tête x-api-key ; le SDK envoie la clé en « Authorization ».
+    opts.defaultHeaders = { 'x-api-key': opts.apiKey };
+  }
   return new Anthropic(opts);
 }
 
 const MESSAGES = {
   cle_absente: "L'IA n'est pas activée. Dans Netlify, ouvrez Team settings › AI enablement et activez-la (ou ajoutez votre propre clé Anthropic dans la variable ANTHROPIC_API_KEY).",
-  cle_refusee: 'Votre clé Anthropic est refusée : elle a expiré, a été supprimée ou est mal copiée. Dans Netlify, remplacez ANTHROPIC_API_KEY, ou supprimez-la pour utiliser l\'IA fournie par Netlify.',
+  cle_refusee: 'L\'IA de Netlify n\'est pas activée, et votre clé Anthropic est refusée. Dans Netlify, ouvrez Team settings › AI enablement et activez l\'IA (ou remplacez la clé ANTHROPIC_API_KEY).',
   passerelle: "Netlify a refusé la demande. Vérifiez que l'IA est activée (Team settings › AI enablement) et qu'il reste des crédits (Team settings › Billing).",
   credit: 'Le crédit de l\'IA est épuisé. Rechargez le compte utilisé (Anthropic ou Netlify), puis réessayez.',
   limite: 'L\'IA a reçu trop de demandes, ou le plafond du mois est atteint. Réessayez dans quelques minutes.',
@@ -241,8 +247,8 @@ function nettoyer(rep, items) {
   };
 }
 
-exports.handler = async function (event) {
-  const origin = event.headers.origin || event.headers.Origin || '';
+export default async (req, context) => {
+  const origin = req.headers.get('origin') || '';
   const permise = ALLOWED_ORIGINS.includes(origin) || ORIGINE_APERCU.test(origin);
   const cors = {
     'Content-Type': 'application/json',
@@ -251,26 +257,27 @@ exports.handler = async function (event) {
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   };
-  const out = (statusCode, body) => ({ statusCode, headers: cors, body: JSON.stringify(body) });
+  const out = (status, body) => new Response(JSON.stringify(body), { status, headers: cors });
 
-  if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: cors, body: '' };
-  if (event.httpMethod !== 'POST' && event.httpMethod !== 'GET') return out(405, { error: 'Method Not Allowed' });
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (req.method !== 'POST' && req.method !== 'GET') return out(405, { error: 'Method Not Allowed' });
   if (origin && !permise) return out(403, { error: 'Origine non autorisée' });
 
   try {
     initAdmin();
-    const caller = await requireAuth(event);
+    const caller = await requireAuth(req);
     if (!caller) return out(401, { error: 'Votre session a expiré. Reconnectez-vous.' });
 
-    const rl = await checkRateLimit(admin.firestore(), event, 'devis-ia', { max: 30, windowMs: 10 * 60 * 1000 });
+    const appel = { headers: { 'x-nf-client-connection-ip': (context && context.ip) || '' } };
+    const rl = await limiteur.checkRateLimit(admin.firestore(), appel, 'devis-ia', { max: 30, windowMs: 10 * 60 * 1000 });
     if (rl.limited) return out(429, { error: 'Trop de demandes à la suite. Réessayez dans quelques minutes.' });
 
     const source = sourceIA();
 
-    if (event.httpMethod === 'GET') {
+    if (req.method === 'GET') {
       if (source === 'aucune') return out(200, { ok: false, source, code: 'cle_absente', message: MESSAGES.cle_absente });
       try {
-        await clientIA().messages.create({ model: MODEL, max_tokens: 8, messages: [{ role: 'user', content: 'Réponds seulement : OK' }] });
+        await interroger('Bonjour, un diagnostic pour ma Golf 7 de 2016 svp. Julie', new Map());
         return out(200, { ok: true, source });
       } catch (e) {
         const err = lireErreur(e);
@@ -280,7 +287,7 @@ exports.handler = async function (event) {
     }
 
     let body = {};
-    try { body = JSON.parse(event.body || '{}'); } catch (e) { return out(400, { error: 'JSON invalide' }); }
+    try { body = JSON.parse((await req.text()) || '{}') || {}; } catch (e) { return out(400, { error: 'JSON invalide' }); }
     const message = court(body.message, MAX_MESSAGE_LEN);
     if (!message) return out(400, { error: 'Collez d\'abord le message du client.' });
     if (source === 'aucune') return out(503, { error: MESSAGES.cle_absente, code: 'cle_absente' });

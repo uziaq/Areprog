@@ -5,7 +5,8 @@
 // Firebase Auth de l'administrateur (même contrôle que `livraison`).
 //
 //   POST {action:'liste'}                     tous les comptes (sans le hash du mot de passe)
-//                                             + nombre de dossiers / en cours
+//                                             + nombre de dossiers / en cours, dernière connexion,
+//                                             ou à défaut `connuLe` (compte d'avant son enregistrement)
 //   POST {action:'compte', id}                un compte + tous ses dossiers (leads)
 //   POST {action:'creer', carnetId, inviter, …coordonnées}
 //                                             ouvre un compte pour un client du carnet ; il choisit
@@ -54,7 +55,7 @@ function vueCompte(id, c) {
   return {
     ...C.publicCompte(id, c),
     carnetId: c.carnetId || '', mdpAChoisir: !!c.mdpAChoisir, inviteLe: c.inviteLe || null,
-    bloque: !!c.bloque, creeLe: iso(c.createdAt), majLe: iso(c.updatedAt),
+    bloque: !!c.bloque, creeLe: iso(c.createdAt), majLe: iso(c.updatedAt), derniereConnexion: c.derniereConnexion || null,
     conditionsPro: c.conditionsPro ? { sansAcompte: !!c.conditionsPro.sansAcompte, factureMensuelle: !!c.conditionsPro.factureMensuelle, majLe: c.conditionsPro.majLe || null, majPar: c.conditionsPro.majPar || '' } : null,
   };
 }
@@ -70,15 +71,27 @@ async function liste() {
   ls.forEach((x) => {
     const r = x.get('reparation') || {};
     if (!r.compteId) return;
-    const s = stats[r.compteId] || (stats[r.compteId] = { dossiers: 0, enCours: 0, dernier: null });
+    const s = stats[r.compteId] || (stats[r.compteId] = { dossiers: 0, enCours: 0, dernier: null, enLigne: null });
+    const q = iso(x.get('createdAt'));
+    // Demande ou commande passée par le client lui-même : il était connecté ce jour-là.
+    if (q && !r.creePar && (!s.enLigne || q > s.enLigne)) s.enLigne = q;
     if (r.etape === 'attente_paiement') return; // commande boutique jamais payée
     s.dossiers++;
     if (!TERMINEES.includes(r.etape || 'enregistree')) s.enCours++;
-    const q = iso(x.get('createdAt'));
     if (q && (!s.dernier || q > s.dernier)) s.dernier = q;
   });
-  const out = cs.docs.map((x) => ({ ...vueCompte(x.id, x.data()), ...(stats[x.id] || { dossiers: 0, enCours: 0, dernier: null }) }));
-  out.sort((a, b) => String(b.dernier || b.creeLe || '').localeCompare(String(a.dernier || a.creeLe || '')));
+  const plusRecent = (...dates) => dates.filter(Boolean).sort().pop() || null;
+  const out = cs.docs.map((x) => {
+    const v = vueCompte(x.id, x.data());
+    const { dossiers, enCours, dernier, enLigne } = stats[x.id] || { dossiers: 0, enCours: 0, dernier: null, enLigne: null };
+    // Compte ouvert par le client lui-même : connecté au moins le jour de l'inscription.
+    // Ouvert par l'atelier : le mot de passe a été choisi après l'envoi de l'invitation.
+    const venu = !x.get('creePar') ? v.creeLe : v.mdpAChoisir ? null : v.inviteLe || v.creeLe;
+    return { ...v, dossiers, enCours, dernier, connuLe: plusRecent(enLigne, venu) };
+  });
+  // Le client venu le plus récemment en premier ; ceux qui ne sont jamais venus à la fin
+  const venue = (c) => c.derniereConnexion || c.connuLe || '';
+  out.sort((a, b) => venue(b).localeCompare(venue(a)) || String(b.creeLe || '').localeCompare(String(a.creeLe || '')));
   return { status: 200, body: { ok: true, comptes: out } };
 }
 
