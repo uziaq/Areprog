@@ -207,3 +207,23 @@
   .prestation-check-label { font-size: .85rem; }
   .prestation-check-sub { font-size: .74rem; }
 }
+
+/* ── Renvoi vers la demande de réparation de boîtier ── */
+.rep-renvoi {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; flex-wrap: wrap;
+  padding: 1rem 1.2rem; margin-bottom: 1.8rem;
+  background: var(--blue-dim, rgba(13,91,175,.10));
+  border: 1px solid var(--blue); border-radius: var(--radius);
+}
+.rep-renvoi > div { flex: 1 1 260px; }
+.rep-renvoi strong { display: block; color: var(--text); }
+.rep-renvoi span { font-size: .9rem; line-height: 1.5; color: var(--text); }
+.rep-renvoi-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.1rem;
+  background: var(--blue); color: #fff; border-radius: var(--radius);
+  font-weight: 600; text-decoration: none;
+}
+.rep-renvoi-btn:hover { background: var(--blue-700); color: #fff; }
+.rep-renvoi-msg { margin: .8rem 0 0; }
+.rep-renvoi[hidden], .form-success-next [hidden] { display: none; }
+@media (max-width: 600px) { .rep-renvoi-btn { width: 100%; } }

@@ -272,7 +272,26 @@ function waUrl() {
     : "Bonjour AREPROG, je souhaite un renseignement / un devis pour mon véhicule : ";
   return `https://wa.me/${SITE.wa}?text=${encodeURIComponent(msg)}`;
 }
+/* Univers Réparation : la demande se fait sur /reparation/demande (dossier, prix,
+   fiche d'envoi), jamais par le formulaire de contact. Renvoie null ailleurs. */
+const REPARATION_ARTICLES = {
+  '/blog/bsi-hs-symptomes': 'bsi-peugeot-citroen',
+  '/blog/calculateur-moteur-hs-symptomes': '',
+};
+function reparationUrl() {
+  const demande = '/reparation/demande';
+  if (CURRENT_PATH === demande) return '#rd-form';   // ne pas recharger un formulaire en cours
+  let slug = REPARATION_ARTICLES[CURRENT_PATH];
+  if (slug === undefined) {
+    if (CURRENT_PATH !== '/reparation' && !CURRENT_PATH.startsWith('/reparation/')) return null;
+    slug = CURRENT_PATH.split('/')[2] || '';
+    if (['compte', 'pro', 'avis'].includes(slug)) slug = '';
+  }
+  return demande + (slug ? '?b=' + encodeURIComponent(slug) : '');
+}
 function devisUrl() {
+  const rep = reparationUrl();
+  if (rep) return rep;
   const svc = (document.body && document.body.dataset.service || '').trim();
   return svc ? '/contact?service=' + encodeURIComponent(svc) : '/contact';
 }
@@ -306,7 +325,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ── Liens contextuels Devis / WhatsApp
-  document.querySelectorAll('[data-devis]').forEach(a => { a.href = devisUrl(); });
+  const enReparation = !!reparationUrl();
+  document.querySelectorAll('[data-devis]').forEach(a => {
+    a.href = devisUrl();
+    if (enReparation) a.lastChild.textContent = 'Faire réparer';
+  });
   document.querySelectorAll('[data-wa]').forEach(a => { a.href = waUrl(); });
 
   // ── Cible du lien d'évitement

@@ -36,7 +36,7 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="shared.css?v=20261211"/>
-  <link rel="stylesheet" href="contact.css?v=20261207"/>
+  <link rel="stylesheet" href="contact.css?v=20261222"/>
   <link rel="stylesheet" href="/vehicule-select.css?v=20261206"/>
 </head>
 <body data-page="contact">
@@ -121,6 +121,15 @@
         </div>
 
         <form id="form-wrap" novalidate>
+
+          <!-- Réparation de boîtier : la demande se fait sur /reparation/demande -->
+          <div class="rep-renvoi">
+            <div>
+              <strong>Calculateur ou boîtier électronique en panne ?</strong>
+              <span>Moteur, ABS, BSI, compteur, antidémarrage… Ouvrez un dossier de réparation : prix affiché, fiche d'envoi et suivi en ligne.</span>
+            </div>
+            <a href="/reparation/demande" class="rep-renvoi-btn" data-vers-reparation>Demander une réparation →</a>
+          </div>
 
           <!-- Rempli par ?service= (lien depuis une page prestation ou les tarifs) -->
           <div class="vp-service-banner" id="service-banner" role="status" hidden>
@@ -271,6 +280,16 @@
           <div class="form-group" style="margin-top:1.2rem">
             <label class="form-label" for="f-message">Votre message <span class="form-label-opt">— facultatif</span></label>
             <textarea class="form-textarea" id="f-message" placeholder="Un voyant allumé, une modification déjà faite, une question… dites-nous tout."></textarea>
+            <!-- Affiché quand le message parle d'un calculateur / boîtier -->
+            <div role="status" aria-live="polite">
+              <div class="rep-renvoi rep-renvoi-msg" id="rep-detecte" hidden>
+                <div>
+                  <strong>Il s'agit d'un boîtier à réparer ?</strong>
+                  <span>Le formulaire de réparation est plus rapide : votre véhicule et votre message y sont repris.</span>
+                </div>
+                <a href="/reparation/demande" class="rep-renvoi-btn" data-vers-reparation>Continuer en réparation →</a>
+              </div>
+            </div>
           </div>
 
           <!-- ÉTAPE 3 — Coordonnées -->
@@ -355,6 +374,7 @@
             <div class="form-success-step pending">📋 Devis personnalisé sous 24h</div>
           </div>
           <div class="form-success-next">
+            <a href="/reparation/demande" class="btn btn-primary" id="success-rep" data-vers-reparation hidden>Ouvrir mon dossier de réparation →</a>
             <a href="/rdv" class="btn btn-primary" id="success-rdv">Choisir un créneau à l'atelier →</a>
             <a href="/faq" class="btn btn-outline">Lire les questions fréquentes</a>
           </div>
@@ -439,7 +459,7 @@
     <span>06 67 92 46 30<span class="mobile-call-bar-sub">Devis gratuit · Réponse sous 24h</span></span>
   </a>
 
-  <script src="nav.js?v=20261213"></script>
+  <script src="nav.js?v=20261222"></script>
   <script src="whatsapp-widget.js?v=20261207"></script>
   <script src="/vehicules-data.js?v=20261209"></script>
   <script src="/vehicule-select.js?v=20261207"></script>
@@ -458,6 +478,31 @@
         picker: document.querySelector('[data-vehicule-picker]'),
       });
     }
+
+    // ── Réparation de boîtier : orienter vers /reparation/demande ──
+    // Anciens liens ?service=bcm2|cas3 : directement sur le bon formulaire.
+    const REP_SERVICES = { bcm2: 'bcm2-audi', cas3: 'cas3-bmw-mini' };
+    const repSlug = REP_SERVICES[new URLSearchParams(location.search).get('service')];
+    if (repSlug) location.replace('/reparation/demande?b=' + repSlug);
+
+    // Simple suggestion, jamais bloquante. « boîtier » seul ne suffit pas (boîtier E85) :
+    // il faut un nom de module, ou un mot de panne à côté de « boîtier » / « compteur ».
+    function parleDeReparation(texte) {
+      const t = texte.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (/\b(calculateurs?|ecu|bsi|bsm|bcm ?2?|cas ?[23]|frm ?[23]?|elv|ezs|immo ?off|virtual cockpit)\b|\b(bloc|module|calculo) abs\b/.test(t)) return true;
+      return /\b(boitiers?|compteurs?|combine)\b/.test(t) && /\b(repar\w*|hs|en panne|grille|mort)\b/.test(t);
+    }
+    const champMessage = document.getElementById('f-message');
+    // ?service=deblocage pré-remplit « déblocage calculateur » : ce n'est pas une réparation.
+    const messageInitial = champMessage.value;
+    const enReparation = () => parleDeReparation(champMessage.value.replace(messageInitial, ''));
+    champMessage.addEventListener('input', () => {
+      document.getElementById('rep-detecte').hidden = !enReparation();
+    });
+    // Le véhicule suit déjà (vehicule-select.js) ; le message suit par sessionStorage.
+    document.querySelectorAll('[data-vers-reparation]').forEach(a => a.addEventListener('click', () => {
+      try { sessionStorage.setItem('areprog_panne', champMessage.value.trim()); } catch (e) { /* navigation privée */ }
+    }));
 
     const progressFields = ['f-marque','f-modele','f-prenom','f-tel'];
 
@@ -582,6 +627,10 @@
           const service = new URLSearchParams(location.search).get('service');
           const lienRdv = document.getElementById('success-rdv');
           if (lienRdv && service) lienRdv.href = '/rdv?service=' + encodeURIComponent(service);
+          if (enReparation()) {
+            document.getElementById('success-rep').hidden = false;
+            lienRdv.hidden = true;
+          }
           document.getElementById('form-wrap').style.display = 'none';
           document.getElementById('form-success').classList.add('visible');
           document.getElementById('form-success').scrollIntoView({ behavior: 'smooth', block: 'center' });
