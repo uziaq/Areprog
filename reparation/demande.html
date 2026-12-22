@@ -372,12 +372,18 @@
     var pre = params.get('b') && REP.trouver(params.get('b'));
     if (pre) choisir(pre);
     if (params.get('ref')) $('f-ref').value = params.get('ref');
+    // Message déjà écrit sur /contact (renvoi « Demander une réparation »).
+    try {
+      var panne = sessionStorage.getItem('areprog_panne');
+      if (panne && !$('f-symptomes').value) $('f-symptomes').value = panne.slice(0, 1500);
+      sessionStorage.removeItem('areprog_panne');
+    } catch (e) { /* navigation privée */ }
     blocCompte(); recap();
     // Le sélecteur véhicule remplit les champs après coup : on resynchronise le récapitulatif.
     setTimeout(recap, 0);
   })();
   </script>
-  <script src="/nav.js?v=20261213"></script>
+  <script src="/nav.js?v=20261222"></script>
   <script src="/whatsapp-widget.js?v=20261207"></script>
 </body>
 </html>
