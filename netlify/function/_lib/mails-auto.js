@@ -42,6 +42,8 @@ const TYPES = [
     quand: 'Création d\'un compte client (particulier ou pro).', source: 'Espace client' },
   { id: 'compte-pro-atelier', groupe: 'Espace client', titre: 'Nouveau compte pro', dest: 'atelier',
     quand: 'Un professionnel ouvre un compte (SIRET vérifié).', source: 'Espace client' },
+  { id: 'compte-invitation', groupe: 'Espace client', titre: 'Invitation — compte ouvert par l\'atelier', dest: 'client', essentiel: true,
+    quand: 'Compte créé depuis la gestion (Réparations › Comptes clients) : lien pour choisir son mot de passe. Désactivé, le client n\'est pas prévenu.', source: 'Gestion' },
   { id: 'compte-reinit', groupe: 'Espace client', titre: 'Lien de nouveau mot de passe', dest: 'client', essentiel: true,
     quand: 'Le client clique « mot de passe oublié ». Désactivé, il ne peut plus récupérer son compte.', source: 'Espace client' },
   { id: 'reparation-client', groupe: 'Réparation', titre: 'Demande de prise en charge (fiche PDF)', dest: 'client',

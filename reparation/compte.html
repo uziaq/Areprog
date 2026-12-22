@@ -44,7 +44,7 @@
 
       <!-- Nouveau mot de passe -->
       <section id="v-reinit" class="rc-carte rc-etroit" hidden>
-        <h1 class="rc-h1">Nouveau mot de passe</h1>
+        <h1 class="rc-h1" id="r-titre">Nouveau mot de passe</h1>
         <form id="f-reinit" novalidate>
           <div class="rc-fg"><label for="r-mdp">Nouveau mot de passe <i aria-hidden="true">*</i></label>
             <div class="rc-mdp"><input id="r-mdp" class="rc-input" type="password" autocomplete="new-password" minlength="8" maxlength="200" required/><button type="button" class="rc-voir" aria-label="Afficher le mot de passe">Voir</button></div>
@@ -348,6 +348,7 @@
       }, function (e) { $('r-err').textContent = e.message; });
     });
 
+    if (params.get('reinit') && params.get('bienvenue')) $('r-titre').textContent = 'Bienvenue : choisissez votre mot de passe';
     if (params.get('reinit')) montrer('v-reinit');
     else if (R.connecte()) espace();
     else accueil();

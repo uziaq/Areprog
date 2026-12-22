@@ -8,6 +8,8 @@
 //   Firestore `comptesClients/{id}` — id = sha256(e-mail en minuscules)[0..32]
 //     { email, type: 'part'|'pro', prenom, nom, tel, adresse, cp, ville, pays,
 //       societe, siret, tva, mdp: 'scrypt$<sel>$<hash>', createdAt, updatedAt }
+//     ouvert depuis la gestion : + { carnetId, creePar, inviteLe, mdpAChoisir: true }
+//     (mot de passe aléatoire inconnu de tous jusqu'à ce que le client choisisse le sien)
 //   Jeton de session : base64url(JSON {c, v, exp, p}) + '.' + HMAC-SHA256.
 //     v = empreinte du mot de passe courant : changer de mot de passe
 //     révoque toutes les sessions et les liens de réinitialisation.
@@ -21,6 +23,7 @@ const crypto = require('crypto');
 const COLLECTION = 'comptesClients';
 const SESSION_MS = 30 * 24 * 3600 * 1000;
 const RESET_MS = 60 * 60 * 1000;
+const INVITATION_MS = 7 * 24 * 3600 * 1000; // compte ouvert depuis la gestion
 const MDP_MIN = 8;
 
 let cleCache = null;
@@ -80,7 +83,7 @@ function lireJeton(jeton, usage) {
 }
 
 const jetonSession = (id, mdpHash) => signer({ c: id, v: empreinte(mdpHash), exp: Date.now() + SESSION_MS, p: 'session' });
-const jetonReset = (id, mdpHash) => signer({ c: id, v: empreinte(mdpHash), exp: Date.now() + RESET_MS, p: 'reset' });
+const jetonReset = (id, mdpHash, duree = RESET_MS) => signer({ c: id, v: empreinte(mdpHash), exp: Date.now() + duree, p: 'reset' });
 // Lien personnel de dépôt d'avis (cf. avis.js) : lié au dossier, pas au compte.
 const AVIS_MS = 120 * 24 * 3600 * 1000;
 const jetonAvis = (leadId) => signer({ l: String(leadId), exp: Date.now() + AVIS_MS, p: 'avis' });
@@ -109,5 +112,5 @@ function publicCompte(id, c) {
 }
 
 module.exports = {
-  COLLECTION, MDP_MIN, idCompte, hacher, verifier, empreinte, jetonSession, jetonReset, jetonAvis, lireJeton, siretValide, publicCompte, cle,
+  COLLECTION, MDP_MIN, INVITATION_MS, idCompte, hacher, verifier, empreinte, jetonSession, jetonReset, jetonAvis, lireJeton, siretValide, publicCompte, cle,
 };
