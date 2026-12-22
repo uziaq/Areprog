@@ -650,6 +650,11 @@ body.pan-ouvert{overflow:hidden}
 .fb-actions{display:flex;align-items:center;gap:8px}
 #t-form{padding-bottom:0}
 .main:has(#t-form.on){padding-bottom:0}
+/* Document court : la barre du total reste en bas de l'écran, toujours au même endroit */
+@media(min-width:901px){
+  #t-form.on{display:flex;flex-direction:column;min-height:calc(100vh - var(--tb-hh) - 26px)}
+  .form-barre{margin-top:auto}
+}
 .catch{list-style:none}
 .catch-g{padding:14px 0 4px;font-size:13px;color:var(--muted)}
 .catch-g:first-child{padding-top:0}

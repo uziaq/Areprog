@@ -675,10 +675,11 @@ function formLiens() {
   if (dem) lien((_complementActuel ? 'Devis complémentaire du dossier ' : dem.reparation ? 'Dossier ' : 'Demande du site ') + (dem.dossier || dem.nom), 'ouvrirDossier(\'' + escHtml(ref) + '\')');
   if (d && d.refDevis) { var dv = docs.find(function(x) { return x.type === 'devis' && x.num === d.refDevis; }); if (dv) lien('Créée depuis le devis ' + dv.num, 'ouvrirDoc(' + dv.id + ')'); }
   if (d && d.type === 'devis') { var f = indexFactures(docs)[d.num]; if (f) lien('Facturé : ' + f.num, 'ouvrirDoc(' + f.id + ')'); }
+  var ic = l.length && !(d && d.envoiPropose) ? 'link' : 'send';
   if (d && d.envoiPropose) l.push('<span>Un envoi préparé par Claude attend votre accord.</span><button type="button" class="btn-s btn-sm" onclick="ouvrirEnvoiPropose(' + d.id + ')">Vérifier et envoyer</button>');
   else if (d && d.lastEmailAt) l.push('<span>Envoyé' + (d.type === 'facture' ? 'e' : '') + ' le ' + dateHeure(d.lastEmailAt) + (d.lastEmailTo ? ' à ' + escHtml(d.lastEmailTo) : '') + '</span>');
   el.hidden = !l.length;
-  el.innerHTML = icone(d && d.envoiPropose ? 'send' : 'link') + l.join('<span aria-hidden="true">·</span>');
+  el.innerHTML = icone(ic) + l.join('<span aria-hidden="true">·</span>');
 }
 
 // Étape suivante logique du document ouvert

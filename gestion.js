@@ -952,6 +952,7 @@ function formTitre() {
 // À appeler une fois le formulaire rempli : ce qui est affiché devient la référence
 function formPret(modifie) {
   _formRef = modifie ? '' : getFormHash();
+  $('fc-pro').open = $('form-plus').open = false; // rouverts plus bas s'ils contiennent quelque chose
   formClientMontrer(true);
   formDepart();
   formAccord();
