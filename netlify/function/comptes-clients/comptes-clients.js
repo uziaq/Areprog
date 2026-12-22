@@ -85,7 +85,9 @@ async function liste() {
     const v = vueCompte(x.id, x.data());
     const { dossiers, enCours, dernier, enLigne } = stats[x.id] || { dossiers: 0, enCours: 0, dernier: null, enLigne: null };
     // Compte ouvert par le client lui-même : connecté au moins le jour de l'inscription.
-    return { ...v, dossiers, enCours, dernier, connuLe: plusRecent(enLigne, x.get('creePar') ? null : v.creeLe) };
+    // Ouvert par l'atelier : le mot de passe a été choisi après l'envoi de l'invitation.
+    const venu = !x.get('creePar') ? v.creeLe : v.mdpAChoisir ? null : v.inviteLe || v.creeLe;
+    return { ...v, dossiers, enCours, dernier, connuLe: plusRecent(enLigne, venu) };
   });
   // Le client venu le plus récemment en premier ; ceux qui ne sont jamais venus à la fin
   const venue = (c) => c.derniereConnexion || c.connuLe || '';
