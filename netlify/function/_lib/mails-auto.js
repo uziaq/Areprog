@@ -47,7 +47,7 @@ const TYPES = [
   { id: 'compte-reinit', groupe: 'Espace client', titre: 'Lien de nouveau mot de passe', dest: 'client', essentiel: true,
     quand: 'Le client clique « mot de passe oublié ». Désactivé, il ne peut plus récupérer son compte.', source: 'Espace client' },
   { id: 'reparation-client', groupe: 'Réparation', titre: 'Demande de prise en charge (fiche PDF)', dest: 'client',
-    quand: 'Un client confie un boîtier : n° de dossier, fiche de prise en charge jointe.', source: 'Confier un boîtier' },
+    quand: 'Un client confie un boîtier, ou l\'atelier crée la demande pour lui : n° de dossier, fiche de prise en charge jointe.', source: 'Confier un boîtier, gestion' },
   { id: 'reparation-atelier', groupe: 'Réparation', titre: 'Nouvelle réparation', dest: 'atelier',
     quand: 'Même moment : détails du dossier et fiche PDF.', source: 'Confier un boîtier' },
   { id: 'acompte-client', groupe: 'Réparation', titre: 'Acompte reçu + étiquette d\'envoi', dest: 'client', essentiel: true,
