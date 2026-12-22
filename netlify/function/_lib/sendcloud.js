@@ -101,6 +101,10 @@ function adresseClient(lead, sens) {
 // Compatibilité : destinataire d'une étiquette de retour.
 const destinataire = (lead) => adresseClient(lead, 'retour');
 
+// Coordonnées de l'atelier sur l'étiquette : certains modes les exigent, et le
+// transporteur s'en sert pour annoncer la livraison.
+const ATELIER = { tel: '0667924630', email: 'contact@areprog.fr' };
+
 // Adresse de réception de l'atelier, lue dans ADRESSE_ENVOI_CALCULATEUR :
 // la ligne « 64200 Biarritz » donne CP + ville, celle d'avant la rue, la première le nom.
 function adresseReceptionEnv() {
@@ -109,7 +113,7 @@ function adresseReceptionEnv() {
   if (i < 1) return null;
   const m = /^(\d{5})\s+(.+)$/.exec(lignes[i]);
   const nom = i >= 2 ? lignes[0] : 'AREPROG';
-  const out = adresseSendcloud({ nom, adresse: lignes[i - 1], cp: m[1], ville: m[2] });
+  const out = adresseSendcloud({ nom, adresse: lignes[i - 1], cp: m[1], ville: m[2] }, ATELIER);
   if (out && i >= 3) out.address_line_2 = lignes.slice(1, i - 1).join(', ').slice(0, 75);
   if (out) out.company_name = 'AREPROG';
   return out;
@@ -149,7 +153,47 @@ async function adresseAtelier() {
   return out;
 }
 
-// Options d'expédition FR → FR avec leur prix pour un poids.
+// ── Modes d'envoi ──
+// Sendcloud renvoie tout ce qui est actif sur le compte : tailles, assurances, points
+// relais, livraisons à l'armée ou outre-mer… On retire ce que la gestion ne sait pas
+// créer, puis on met en avant (`simple`) trois modes courants au plus, au nom clair.
+
+// Où déposer le colis. Un transporteur absent d'ici n'est jamais mis en avant : on ne
+// saurait pas dire au client où aller.
+const DEPOTS = {
+  colissimo: 'À déposer dans un bureau de poste',
+  chronopost: 'À déposer dans un bureau de poste ou un relais Pickup',
+  mondial_relay: 'À déposer dans un Point Relais',
+  dpd: 'À déposer dans un relais Pickup',
+  ups: 'À déposer dans un point relais UPS',
+  gls: 'À déposer dans un relais GLS',
+};
+const reseau = (code) => Object.keys(DEPOTS).find((t) => String(code || '').startsWith(t)) || '';
+const depot = (code) => DEPOTS[reseau(code)] || '';
+
+// Arrivée dans un point relais ou un casier : Sendcloud exige de dire lequel
+// (`to_service_point`), et personne ne le choisit ici. L'étiquette serait refusée.
+const EN_RELAIS = /service_?point|locker/i;
+const enRelais = (code) => EN_RELAIS.test(String(code || ''));
+
+function realisable(o) {
+  const f = o.functionalities || {}, exige = o.requirements || {};
+  return !!o.code && !/^sendcloud:/.test(o.code) // étiquette d'essai, sans transporteur
+    && !f.returns // réservé à l'API des retours, refusé par /shipments
+    && !enRelais(o.code) && !EN_RELAIS.test(f.last_mile || '') && !exige.is_service_point_required
+    && !(exige.fields || []).some((c) => ['length', 'width', 'height'].includes(c)); // dimensions jamais demandées
+}
+
+// Colis ordinaire livré à une adresse en France métropolitaine
+function courant(o, prix) {
+  const f = o.functionalities || {};
+  const vaut = (v, attendu) => v == null || v === attendu;
+  return prix > 0 && !!reseau(o.code) && !f.labelless // QR code : nos e-mails parlent d'une étiquette à coller
+    && vaut(f.last_mile, 'home_delivery') && vaut(f.form_factor, 'parcel') && vaut(f.service_area, 'domestic')
+    && !/arm[ée]e|overseas|outre|international/i.test(o.name || '');
+}
+
+// Options d'expédition FR → FR avec leur prix pour un poids, de la moins chère à la plus chère.
 async function options(poids) {
   const r = await sendcloud('POST', '/shipping-options', {
     from_country_code: 'FR', to_country_code: 'FR',
@@ -157,16 +201,36 @@ async function options(poids) {
     calculate_quotes: true,
   });
   if (!r.ok) { const e = new Error(messageErreur(r)); e.status = 502; throw e; }
-  return ((r.json && r.json.data) || []).map((o) => {
+  const liste = ((r.json && r.json.data) || []).filter(realisable).map((o) => {
     const q = (o.quotes || [])[0];
-    const prix = q && q.price && q.price.total ? parseFloat(q.price.total.value) : null;
+    const total = q && q.price && q.price.total ? parseFloat(q.price.total.value) : null;
+    const prix = Number.isFinite(total) ? total : null;
     return {
-      code: o.code, nom: o.name || o.code,
-      transporteur: (o.carrier && (o.carrier.name || o.carrier.code)) || '',
-      contrat: o.contract && o.contract.id ? o.contract.id : null,
-      prix: Number.isFinite(prix) ? prix : null,
+      courant: courant(o, prix), signature: !!(o.functionalities || {}).signature || /signature/i.test(o.code),
+      mode: {
+        code: o.code, nom: o.name || o.code,
+        transporteur: (o.carrier && (o.carrier.name || o.carrier.code)) || '',
+        contrat: o.contract && o.contract.id ? o.contract.id : null,
+        prix, depot: depot(o.code),
+      },
     };
-  }).filter((o) => o.code).sort((a, b) => (a.prix == null) - (b.prix == null) || (a.prix || 0) - (b.prix || 0));
+  }).sort((a, b) => (a.mode.prix == null) - (b.mode.prix == null) || (a.mode.prix || 0) - (b.mode.prix || 0))
+    .filter((x, i, l) => l.findIndex((y) => y.mode.code === x.mode.code) === i); // même mode sous deux contrats
+
+  // En avant : le moins cher de deux transporteurs, et le moins cher contre signature
+  const vus = [];
+  const simples = liste.filter((x) => {
+    if (!x.courant) return false;
+    const cle = x.signature ? 'signature' : reseau(x.mode.code);
+    if (vus.includes(cle) || (!x.signature && vus.filter((v) => v !== 'signature').length >= 2)) return false;
+    vus.push(cle);
+    return true;
+  });
+  for (const x of simples) {
+    x.mode.simple = true;
+    x.mode.nom = (x.mode.transporteur || x.mode.nom) + (x.signature ? ' contre signature' : '');
+  }
+  return liste.map((x) => x.mode);
 }
 
 async function telechargerEtiquette(parcelId, lien) {
@@ -192,6 +256,7 @@ async function creerEtiquette(db, leadId, o) {
   const code = String(o.code || '').trim().slice(0, 200);
   const poids = poidsValide(o.poids);
   if (!leadId || !code || !poids) return { status: 400, body: { error: 'Dossier, option d\'expédition et poids requis' } };
+  if (enRelais(code)) return { status: 400, body: { error: 'Ce mode arrive dans un point relais ou un casier, pas à l\'adresse voulue. Choisissez-en un autre.' } };
   const ref = db.collection('leads').doc(leadId);
   const snap = await ref.get();
   if (!snap.exists) return { status: 404, body: { error: 'Dossier introuvable' } };
@@ -217,13 +282,19 @@ async function creerEtiquette(db, leadId, o) {
     reference: String(dossier + suffixe).slice(0, 50),
     // Unique par étiquette : une 2e tentative identique renvoie l'expédition existante (409).
     external_reference_id: String(dossier) + suffixe + (o.nouvelle ? '-' + Date.now().toString(36) : ''),
-    parcels: [{ weight: { value: poids, unit: 'kg' } }],
+    parcels: [{ weight: { value: String(poids), unit: 'kg' } }],
   };
+  const refusee = (x) => !!x && [x, ...(x.parcels || [])].some((y) => y.status && y.status.code === 'ANNOUNCEMENT_FAILED');
   let res = await sendcloud('POST', '/shipments/announce', envoi);
+  // L'expédition existante avait été refusée par le transporteur : elle ne servira
+  // jamais, on en crée une autre sous une nouvelle référence.
+  if (res.status === 409 && refusee(res.json && res.json.data)) {
+    envoi.external_reference_id += '-' + Date.now().toString(36);
+    res = await sendcloud('POST', '/shipments/announce', envoi);
+  }
   if (res.status === 409 && res.json && res.json.data) res = { ...res, ok: true };
   const d = res.json && res.json.data;
-  const echec = d && ((d.status && d.status.code === 'ANNOUNCEMENT_FAILED') || (d.parcels || []).some((p) => p.status && p.status.code === 'ANNOUNCEMENT_FAILED'));
-  if (!res.ok || !d || echec) return { status: 502, body: { error: messageErreur(res) } };
+  if (!res.ok || !d || refusee(d)) return { status: 502, body: { error: messageErreur(res) } };
 
   const p = (d.parcels || [])[0] || {};
   const suivi = p.tracking_number || d.tracking_number || '';
@@ -256,5 +327,5 @@ function estClos(statutId) { return STATUTS_CLOS.includes(Number(statutId)); }
 module.exports = {
   estLivre, estClos,
   API, actif, sendcloud, messageErreur, decouperAdresse, telephone, poidsValide, adresseClient, destinataire,
-  adresseReceptionEnv, adresseAtelier, idAdresseExpediteur, options, telechargerEtiquette, creerEtiquette, champs, lire,
+  adresseReceptionEnv, adresseAtelier, idAdresseExpediteur, options, depot, enRelais, telechargerEtiquette, creerEtiquette, champs, lire,
 };
