@@ -73,6 +73,73 @@ async function authedFetch(url, options) {
   return fetch(url, Object.assign({}, opts, { headers: headers }));
 }
 
+// ── Fichiers privés (photos, vidéos, documents) ─────────────────────────────
+// Un fichier n'a pas d'adresse publique : il s'ouvre par un lien temporaire demandé à
+// upload-vehicule. L'élément porte data-fichier="<chemin>" (attrFichier) ; dès qu'il est
+// dans la page, son lien est posé tout seul, en href ou en image de fond.
+var LIEN_MARGE_MS = 10 * 60 * 1000; // renouvelé dix minutes avant sa fin
+var _liens = {};                    // chemin → { url, fin }
+var _liensEnCours = false;
+
+function attrFichier(f) { return ' data-fichier="' + escHtml(f.path) + '"'; }
+
+function appelFichiers(corps) {
+  return authedFetch('/.netlify/functions/upload-vehicule', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify(corps),
+  }).then(function(r) {
+    return r.json().catch(function(){ return {}; }).then(function(j) {
+      if (!r.ok) throw new Error(j.error || 'Envoi impossible (erreur ' + r.status + ')');
+      return j;
+    });
+  });
+}
+
+function suivreFichiers() {
+  new MutationObserver(poserLiens).observe(document.body, { childList: true, subtree: true });
+  setInterval(poserLiens, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) poserLiens(); });
+}
+
+function lienValable(chemin) { var l = _liens[chemin]; return l && l.fin > Date.now() ? l.url : ''; }
+
+function poserLiens() {
+  var limite = Date.now() + LIEN_MARGE_MS, manque = {};
+  document.querySelectorAll('[data-fichier]').forEach(function(el) {
+    var c = el.getAttribute('data-fichier'), url = lienValable(c);
+    if (c && !(_liens[c] && _liens[c].fin > limite)) manque[c] = true;
+    if (!url || el._lien === url) return;
+    el._lien = url;
+    if (el.tagName === 'A') el.href = url;
+    if (el.matches('.veh-thumb, .veh-cover') && !el.style.backgroundImage) el.style.backgroundImage = 'url("' + url + '")';
+  });
+  var chemins = Object.keys(manque).slice(0, 200);
+  if (!chemins.length || _liensEnCours) return;
+  _liensEnCours = true;
+  appelFichiers({ action: 'liens', chemins: chemins }).then(function(j) {
+    chemins.forEach(function(c) { _liens[c] = { url: j.liens[c] || '', fin: j.fin }; });
+    _liensEnCours = false;
+    poserLiens();
+  }).catch(function(e) {
+    console.warn('Liens des fichiers :', e);
+    setTimeout(function() { _liensEnCours = false; poserLiens(); }, 30000); // hors ligne : on réessaie
+  });
+}
+
+function ouvrirFichier(f) {
+  var url = lienValable(f.path);
+  if (url) window.open(url, '_blank', 'noopener');
+  else toast('Le fichier arrive', 'info', { detail: 'Réessayez dans un instant.' });
+}
+
+// Contenu (base64) d'un fichier coché, pour le joindre à un e-mail
+function contenuFichier(coche) {
+  return appelFichiers({ action: 'contenu', chemin: coche.dataset.chemin }).then(function(j) { return j.contenu; }, function(e) {
+    throw new Error('« ' + coche.dataset.name + ' » : ' + messageErreur(e));
+  });
+}
+
 // Au chargement : session encore valide → connecter directement
 document.addEventListener('DOMContentLoaded', function() {
   appliquerTheme();
@@ -252,6 +319,8 @@ var _syncEnCours = false;
 
 var _syncReprise = null;
 
+var _accesRefuse = false;   // déjà signalé
+
 // `apres` est appelé une fois, que la connexion ait réussi ou non
 function lancerSync(apres) {
   if (_syncPrete || _syncEnCours) return;
@@ -269,7 +338,13 @@ function lancerSync(apres) {
       cols.forEach(ecouterListe);
       rafraichir();
     })
-    .catch(function(e) { console.warn('Synchronisation :', e); setSyncStatus(false); })
+    .catch(function(e) {
+      console.warn('Synchronisation :', e);
+      var refus = e.code === 'permission-denied';
+      setSyncStatus(false, refus ? 'Accès refusé' : '');
+      if (refus && !_accesRefuse) toast('Ce compte n\'a pas accès aux données', 'erreur', { detail: 'Vérifiez l\'adresse utilisée, ou l\'identifiant inscrit dans les règles Firestore.' });
+      _accesRefuse = refus;
+    })
     .then(function() {
       _syncEnCours = false;
       if (!_syncPrete) { clearTimeout(_syncReprise); _syncReprise = setTimeout(lancerSync, 20000); }
@@ -350,7 +425,7 @@ function renderVehRowPhotos(row) {
   var el = row.querySelector('.vr-photo-list');
   if (!el) return;
   el.innerHTML = (row._photos || []).map(function(p, i) {
-    return '<div class="veh-thumb" style="background-image:url(\'' + escHtml(p.url) + '\')">'
+    return '<div class="veh-thumb"' + attrFichier(p) + '>'
       + '<div class="veh-thumb-acts">'
         + '<button type="button" onclick="openClientVehPhoto(this,' + i + ')">Ouvrir</button>'
         + '<button type="button" onclick="removeClientVehPhoto(this,' + i + ')">Retirer</button>'
@@ -374,7 +449,7 @@ async function envoyerFichiers(input, zone, mots, un) {
 
 function openClientVehPhoto(btn, i) {
   var row = btn.closest('.veh-row');
-  if (row && row._photos[i]) window.open(row._photos[i].url, '_blank', 'noopener');
+  if (row && row._photos[i]) ouvrirFichier(row._photos[i]);
 }
 
 function removeClientVehPhoto(btn, i) {
@@ -394,7 +469,7 @@ function uploadClientVehPhotos(input) {
     if (!UPLOAD_EXT[ct]) throw new Error('Format non accepté : ' + (f.name || 'photo'));
     var name = safeUploadName(f.name || 'photo', UPLOAD_EXT[ct]);
     var res = await uploadVehFile({ fileBase64: img ? img.base64 : await fileToBase64(f), contentType: ct, kind: 'photo', vehiculeId: row.dataset.vehId, filename: name });
-    row._photos.push({ url: res.url, path: res.path, name: name });
+    row._photos.push({ path: res.path, name: name });
     renderVehRowPhotos(row);
   });
 }
@@ -411,7 +486,7 @@ function renderVehRowVideos(row) {
   if (!el) return;
   el.innerHTML = (row._videos || []).map(function(v, i) {
     return '<div class="veh-doc">'
-      + '<a href="' + escHtml(v.url) + '" target="_blank" rel="noopener">' + escHtml(v.name || 'Vidéo') + '</a>'
+      + '<a' + attrFichier(v) + ' target="_blank" rel="noopener">' + escHtml(v.name || 'Vidéo') + '</a>'
       + '<button type="button" class="ibtn ibtn-s is-rouge" onclick="removeClientVehVideo(this,' + i + ')" aria-label="Retirer cette vidéo">' + icone('x') + '</button>'
       + '</div>';
   }).join('');
@@ -432,7 +507,7 @@ function uploadClientVehVideos(input) {
     if (f.size > MAX_VIDEO_UPLOAD_BYTES) throw new Error((f.name || 'La vidéo') + ' dépasse 4 Mo : raccourcissez-la avant de l\'envoyer.');
     var name = safeUploadName(f.name || 'video', UPLOAD_VIDEO_EXT[ct]);
     var res = await uploadVehFile({ fileBase64: await fileToBase64(f), contentType: ct, kind: 'video', vehiculeId: row.dataset.vehId, filename: name });
-    row._videos.push({ url: res.url, path: res.path, name: name });
+    row._videos.push({ path: res.path, name: name });
     renderVehRowVideos(row);
   });
 }
@@ -450,7 +525,7 @@ function renderAcDocs() {
   if (!el) return;
   el.innerHTML = acDocs.map(function(d, i) {
     return '<div class="veh-doc">'
-      + '<a href="' + escHtml(d.url) + '" target="_blank" rel="noopener">' + escHtml(d.name || 'fichier') + '</a>'
+      + '<a' + attrFichier(d) + ' target="_blank" rel="noopener">' + escHtml(d.name || 'fichier') + '</a>'
       + '<span class="etat">' + escHtml(CLIENT_DOC_TYPES[d.type] || 'Autre') + '</span>'
       + '<button type="button" class="ibtn ibtn-s is-rouge" onclick="removeAcDoc(' + i + ')" aria-label="Retirer ce fichier">' + icone('x') + '</button>'
       + '</div>';
@@ -469,7 +544,7 @@ function uploadClientDocs(input) {
     var ct   = prep.contentType;
     var name = safeUploadName(f.name || 'fichier', UPLOAD_EXT[ct]);
     var res = await uploadVehFile({ fileBase64: prep.base64, contentType: ct, kind: 'document', entity: 'client', vehiculeId: String(acDraftId), filename: name });
-    acDocs.push({ url: res.url, path: res.path, name: name, type: type });
+    acDocs.push({ path: res.path, name: name, type: type });
     renderAcDocs();
   });
 }
@@ -848,6 +923,7 @@ function initApp() {
   initKeyboardShortcuts();
   initHistorique();
   initFirebase();
+  suivreFichiers();
   showTab('today');
   lancerSync(function() {
     ouvrirEnvoiDepuisUrl();
@@ -3597,8 +3673,8 @@ function populateSendEmailModal(doc) {
 
 function renderSendExistingPhotos(doc) {
   $('send-photo-existing').innerHTML = findVehiclePhotosForDoc(doc).map(function(p) {
-    return '<label class="veh-thumb veh-choix" style="background-image:url(\'' + escHtml(p.url) + '\')" title="' + escHtml(p.name || '') + '">'
-      + '<input type="checkbox" class="send-photo-cb" data-url="' + escHtml(p.url) + '" data-name="' + escHtml(p.name || 'photo.jpg') + '" aria-label="Joindre ' + escHtml(p.name || 'cette photo') + '"/></label>';
+    return '<label class="veh-thumb veh-choix"' + attrFichier(p) + ' title="' + escHtml(p.name || '') + '">'
+      + '<input type="checkbox" class="send-photo-cb" data-chemin="' + escHtml(p.path) + '" data-name="' + escHtml(p.name || 'photo.jpg') + '" aria-label="Joindre ' + escHtml(p.name || 'cette photo') + '"/></label>';
   }).join('');
 }
 
@@ -3686,15 +3762,6 @@ function buildDocEmailHtml(doc, tpl, type, message, opts) {
   + '</div>';
 }
 
-// Télécharge une photo déjà hébergée (Firebase Storage) et la renvoie en
-// base64, pour pouvoir la joindre à l'email au même titre que le PDF.
-function urlToBase64(url) {
-  return fetch(url).then(function(r) {
-    if (!r.ok) throw new Error('Téléchargement d\'une photo jointe échoué');
-    return r.blob();
-  }).then(function(blob) { return fileToBase64(blob); });
-}
-
 async function confirmSendEmail() {
   var toEmail = $('send-to-email').value.trim(), subject = $('send-subject').value.trim();
   if (!/^\S+@\S+\.\S+$/.test(toEmail)) { etatBloc('send-email-status', 'ko', 'Indiquez une adresse e-mail valide.'); $('send-to-email').focus(); return; }
@@ -3713,7 +3780,7 @@ async function confirmSendEmail() {
     var cochees = Array.prototype.slice.call(document.querySelectorAll('#send-photo-existing .send-photo-cb:checked'));
     if (cochees.length) texteBouton(btn, 'Préparation des photos…');
     for (var i = 0; i < cochees.length; i++) {
-      attachments.push({ filename: cochees[i].dataset.name || ('photo-' + (i + 1) + '.jpg'), content: await urlToBase64(cochees[i].dataset.url) });
+      attachments.push({ filename: cochees[i].dataset.name || ('photo-' + (i + 1) + '.jpg'), content: await contenuFichier(cochees[i]) });
     }
     _sendAdHocPhotos.forEach(function(p) { attachments.push({ filename: p.name, content: p.base64 }); });
     if (attachments.reduce(function(s, a){ return s + a.content.length; }, 0) > 5 * 1024 * 1024) throw new Error('Le PDF et les photos sont trop lourds pour un seul e-mail. Retirez une photo, puis réessayez.');
@@ -4689,7 +4756,7 @@ function mailLatestDevis(cl) { return docsDuClient(cl).find(function(d) { return
 function renderMailFiles() {
   var cl = _mailClient, bloc = function(t, l) { return l.length ? '<h3 class="fen-st">' + t + '</h3><div class="pile-s">' + l.join('') + '</div>' : ''; };
   var fichier = function(f, ic, type) {
-    return '<label class="veh-doc"><input type="checkbox" class="mail-file-cb" data-url="' + escHtml(f.url) + '" data-name="' + escHtml(f.name || 'fichier') + '"/>' + icone(ic) + '<span class="res-t">' + escHtml(f.name || 'Fichier') + '</span>' + (type ? '<span class="etat">' + escHtml(type) + '</span>' : '') + '</label>';
+    return '<label class="veh-doc"><input type="checkbox" class="mail-file-cb" data-chemin="' + escHtml(f.path) + '" data-name="' + escHtml(f.name || 'fichier') + '"/>' + icone(ic) + '<span class="res-t">' + escHtml(f.name || 'Fichier') + '</span>' + (type ? '<span class="etat">' + escHtml(type) + '</span>' : '') + '</label>';
   };
   var h = bloc('Documents du client', (cl.documents || []).map(function(d) { return fichier(d, 'file', CLIENT_DOC_TYPES[d.type] || 'Autre'); }));
   vehsDe(cl).forEach(function(v, i) {
@@ -4697,7 +4764,7 @@ function renderMailFiles() {
     if (!photos.length && !(v.videos || []).length) return;
     h += '<h3 class="fen-st">' + escHtml(vehLabelShort(v) || 'Véhicule ' + (i + 1)) + '</h3>'
       + (photos.length ? '<div class="veh-media">' + photos.map(function(p) {
-        return '<label class="veh-thumb" style="background-image:url(\'' + escHtml(p.url) + '\')"><input type="checkbox" class="mail-file-cb" aria-label="' + escHtml(p.name || 'Photo') + '" data-url="' + escHtml(p.url) + '" data-name="' + escHtml(p.name || 'photo.jpg') + '"/></label>';
+        return '<label class="veh-thumb"' + attrFichier(p) + '><input type="checkbox" class="mail-file-cb" aria-label="' + escHtml(p.name || 'Photo') + '" data-chemin="' + escHtml(p.path) + '" data-name="' + escHtml(p.name || 'photo.jpg') + '"/></label>';
       }).join('') + '</div>' : '') + (v.videos || []).map(function(x) { return fichier(x, 'photo'); }).join('');
   });
   h += bloc('Devis et factures', docsDuClient(cl).slice(0, 12).map(function(d) {
@@ -4762,8 +4829,7 @@ async function confirmSendMail() {
     var pj = [], total = 0;
     for (var i = 0; i < coches.length; i++) {
       occuper(btn, 'Fichier ' + (i + 1) + ' sur ' + coches.length + '…');
-      var x = { filename: safeAttachName(coches[i].dataset.name), content: await urlToBase64(coches[i].dataset.url) };
-      if (x.content.length > 4 * MO) throw new Error('« ' + coches[i].dataset.name + ' » est trop lourd pour un e-mail (3 Mo au maximum).');
+      var x = { filename: safeAttachName(coches[i].dataset.name), content: await contenuFichier(coches[i]) };
       total += x.content.length;
       if (total > 5 * MO) throw new Error('Les fichiers dépassent la taille d\'un e-mail. Décochez-en quelques-uns.');
       pj.push(x);
@@ -4915,8 +4981,7 @@ function vehLabel(v) {
 }
 function vehCover(v) {
   var ph = v.photos || [];
-  var c = ph.find(function(p){ return p.cover; }) || ph[0];
-  return c ? c.url : '';
+  return ph.find(function(p){ return p.cover; }) || ph[0] || null;
 }
 
 // ── Rendu du parc ────────────────────────────────────────────
@@ -4952,7 +5017,7 @@ function vehCard(v) {
   var st = VEH_ST[v.status] ? v.status : 'en_stock', cover = vehCover(v), marge = vehMarge(v), n = (v.photos || []).length;
   var ligne = function(t, x) { return '<span class="veh-line"><span>' + t + '</span><b>' + x + '</b></span>'; };
   return '<button type="button" class="veh-card" onclick="openVehModal(\'' + escHtml(v.id) + '\')">'
-    + '<span class="veh-cover"' + (cover ? ' style="background-image:url(\'' + escHtml(cover) + '\')"' : '') + '>' + (cover ? '' : icone('car')) + '<span class="vst vst-' + st + '">' + VEH_ST[st].l + '</span>' + (n > 1 ? '<span class="veh-cover-count">' + n + ' photos</span>' : '') + '</span>'
+    + '<span class="veh-cover"' + (cover ? attrFichier(cover) : '') + '>' + (cover ? '' : icone('car')) + '<span class="vst vst-' + st + '">' + VEH_ST[st].l + '</span>' + (n > 1 ? '<span class="veh-cover-count">' + n + ' photos</span>' : '') + '</span>'
     + '<span class="veh-card-body"><span class="veh-title">' + escHtml(vehLabel(v)) + '</span>'
     + '<span class="veh-sub">' + escHtml([v.year, v.plate, fmtKm(v.mileage)].filter(Boolean).join(' · ') || '—') + '</span>'
     + '<span class="veh-lines">' + ligne('Achat' + (v.purchase_date ? ', le ' + fmtDate(v.purchase_date) : ''), fmt(parseFloat(v.purchase_price) || 0)) + ligne('Frais (' + (v.expenses || []).length + ')', fmt(vehFrais(v))) + ligne('Prix de revient', fmt(vehRevient(v)))
@@ -5141,16 +5206,11 @@ async function prepareDocUpload(file) {
   throw new Error('Format non accepté : ' + label + ' (PDF ou image)');
 }
 
+// La fiche ne garde que le chemin (path) ; le lien reçu ne sert qu'à l'affichage immédiat
 function uploadVehFile(payload) {
-  return authedFetch('/.netlify/functions/upload-vehicule', {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify(payload),
-  }).then(function(r) {
-    return r.json().catch(function(){ return {}; }).then(function(j) {
-      if (!r.ok) throw new Error(j.error || 'Upload échoué (' + r.status + ')');
-      return j;
-    });
+  return appelFichiers(payload).then(function(j) {
+    _liens[j.path] = { url: j.url, fin: j.fin };
+    return j;
   });
 }
 
@@ -5160,7 +5220,7 @@ function uploadVehPhotos(input) {
     if (!UPLOAD_EXT[ct]) throw new Error('Format non accepté : ' + (f.name || 'photo'));
     var name = safeUploadName(f.name || 'photo', UPLOAD_EXT[ct]);
     var res = await uploadVehFile({ fileBase64: img ? img.base64 : await fileToBase64(f), contentType: ct, kind: 'photo', vehiculeId: String(vehModalId), filename: name });
-    vehPhotos.push({ url: res.url, path: res.path, name: name, cover: !vehPhotos.length });
+    vehPhotos.push({ path: res.path, name: name, cover: !vehPhotos.length });
     renderVehPhotos();
   });
 }
@@ -5170,14 +5230,14 @@ function uploadVehDocs(input) {
   return envoyerFichiers(input, $('veh-doc-status'), ['document ajouté', 'documents ajoutés'], async function(f) {
     var prep = await prepareDocUpload(f), name = safeUploadName(f.name || 'document', UPLOAD_EXT[prep.contentType]);
     var res = await uploadVehFile({ fileBase64: prep.base64, contentType: prep.contentType, kind: 'document', vehiculeId: String(vehModalId), filename: name });
-    vehDocs.push({ url: res.url, path: res.path, name: name, type: type });
+    vehDocs.push({ path: res.path, name: name, type: type });
     renderVehDocs();
   });
 }
 
 function renderVehPhotos() {
   $('veh-photo-list').innerHTML = vehPhotos.map(function(p, i) {
-    return '<div class="veh-thumb' + (p.cover ? ' cover' : '') + '" style="background-image:url(\'' + escHtml(p.url) + '\')"><div class="veh-thumb-acts">'
+    return '<div class="veh-thumb' + (p.cover ? ' cover' : '') + '"' + attrFichier(p) + '><div class="veh-thumb-acts">'
       + '<button type="button" onclick="setVehCover(' + i + ')" aria-pressed="' + !!p.cover + '" aria-label="Photo principale" title="Photo principale">' + icone('star') + '</button>'
       + '<button type="button" onclick="openVehPhoto(' + i + ')" aria-label="Ouvrir la photo" title="Ouvrir">' + icone('external') + '</button>'
       + '<button type="button" onclick="removeVehPhoto(' + i + ')" aria-label="Retirer la photo" title="Retirer">' + icone('trash') + '</button></div></div>';
@@ -5185,7 +5245,7 @@ function renderVehPhotos() {
 }
 
 function openVehPhoto(i) {
-  if (vehPhotos[i]) window.open(vehPhotos[i].url, '_blank', 'noopener');
+  if (vehPhotos[i]) ouvrirFichier(vehPhotos[i]);
 }
 
 function setVehCover(i) {
@@ -5202,7 +5262,7 @@ function removeVehPhoto(i) {
 
 function renderVehDocs() {
   $('veh-doc-list').innerHTML = vehDocs.map(function(d, i) {
-    return '<div class="veh-doc"><a href="' + escHtml(d.url) + '" target="_blank" rel="noopener">' + escHtml(d.name || 'Document') + '</a><span class="etat">' + escHtml(DOC_TYPES[d.type] || 'Autre') + '</span>'
+    return '<div class="veh-doc"><a' + attrFichier(d) + ' target="_blank" rel="noopener">' + escHtml(d.name || 'Document') + '</a><span class="etat">' + escHtml(DOC_TYPES[d.type] || 'Autre') + '</span>'
       + '<button type="button" class="ibtn ibtn-s is-rouge" onclick="removeVehDoc(' + i + ')" aria-label="Retirer ce document">' + icone('x') + '</button></div>';
   }).join('');
 }

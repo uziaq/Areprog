@@ -25,7 +25,7 @@ const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   rep: '20261215147',
   css: '202612152',
   data: '202612152',
-  compte: '20261209',
+  compte: '20261224',
   vsel: '20261211',
   nav: '20261222',
   wa: '20261207',

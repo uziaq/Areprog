@@ -2509,8 +2509,13 @@ function ccMaj(id, champs) {
 }
 
 function chercherComptes(q) { _comptesQ = q; paintReparations(); }
+// Vrai si la liste est là ; sinon écrit « Chargement… » ou l'erreur
+function comptesPrets(el) {
+  if (!_comptes) el.innerHTML = _comptesErreur ? vide('alert', 'Comptes indisponibles', escHtml(_comptesErreur), '<button type="button" class="btn-s" onclick="chargerComptes()">Réessayer</button>') : '<p class="vide">Chargement…</p>';
+  return !!_comptes;
+}
 function paintComptes(el) {
-  if (!_comptes) { el.innerHTML = _comptesErreur ? vide('alert', 'Comptes indisponibles', escHtml(_comptesErreur), '<button type="button" class="btn-s" onclick="chargerComptes()">Réessayer</button>') : '<p class="vide">Chargement…</p>'; return; }
+  if (!comptesPrets(el)) return;
   var ok = chercheur(_comptesQ), l = _comptes.filter(function(c) { return ok(c.email, c.prenom, c.nom, c.societe, c.siret, c.tel, c.ville, c.cp); });
   el.innerHTML = l.length ? '<div class="ligs"><div class="lig lig-compte lig-tete" aria-hidden="true"><span>Client</span><span>État</span><span>Dernière connexion</span><span class="lig-fin">Dossiers</span></div>' + l.map(function(c) {
     var d = ccDossiers(c.id), cours = d.filter(function(x) { return !repFini(x); }).length;
@@ -2836,6 +2841,7 @@ function saisieDans(el) {
 function ouvrirBoutique() {
   $('btq-outils').innerHTML = _boutique.vue === 'commandes' ? '<div class="barre-outils">' + champRecherche('btq-q', _boutique.q, 'Client, n° de commande, référence…', 'chercherCommandes') + boutonsForme() + '</div><div id="btq-filtres"></div>' : '';
   $('btq-body').innerHTML = '';
+  if (_boutique.vue === 'pros' && !_comptesCharge) chargerComptes();
   paintBoutique();
 }
 function chercherCommandes(q) { _boutique.q = q; paintBoutique(); }
@@ -2912,22 +2918,17 @@ function btqRetards30j() {
 }
 
 function paintProsBoutique(el) {
-  var pros = _demandes.filter(function(d) { return d.source === 'compte-pro'; }), defaut = BOUTIQUE.CONFIG.PLAFOND_ENCOURS_HT || 1500;
+  if (!comptesPrets(el)) return;
+  var pros = _comptes.filter(function(c) { return c.type === 'pro'; }), defaut = BOUTIQUE.CONFIG.PLAFOND_ENCOURS_HT || 1500;
   if (!pros.length) { el.innerHTML = vide('building', 'Aucun compte pro', 'Les garages ouvrent leur compte depuis le site.'); return; }
-  Promise.all(pros.map(idComptePro)).then(function(ids) {
-    if (_boutique.vue !== 'pros' || saisieDans(el)) return;
-    var vus = {};
-    el.innerHTML = '<p class="tab-intro">Tous les comptes pro ont le tarif revendeur (' + BOUTIQUE.CONFIG.REMISE_PRO + ' % de remise sur le HT). Un garage de confiance peut en plus commander sur facture, payable à 30 jours, tant que ses factures non réglées restent sous le plafond.</p>'
-      + '<div class="ligs">' + pros.map(function(d, i) {
-        var id = ids[i], p = d.pro || {}, r = id && _btqConfig.comptes30j[id], nom = p.societe || d.nom || 'Compte pro', enc = r ? btqEncoursHT(id) : 0, plafond = r && r.plafondHT > 0 ? r.plafondHT : defaut;
-        if (!id || vus[id]) return '';
-        vus[id] = true;
-        return '<div class="lig lig-pro30" data-societe="' + escHtml(nom) + '"><div class="lig-qui"><div class="lig-t">' + escHtml(nom) + '</div><div class="lig-s">' + escHtml([d.nom, d.ville, p.siret && 'SIRET ' + p.siret].filter(Boolean).join(' · ')) + '</div></div>'
-          + '<div class="lig-etat">' + (r ? '<span class="st ' + (enc > plafond ? 'st-ko">Plafond dépassé' : 'st-ok">30 jours') + '</span><div class="lig-s">' + fmt(enc) + ' HT en cours</div>' : '<span class="st st-off">Carte uniquement</span>') + '</div>'
-          + '<label class="pro30-p"' + (r ? '' : ' hidden') + '>Plafond HT <input type="number" min="0" step="100" inputmode="numeric" value="' + plafond + '" onchange="majPro30j(\'' + id + '\',this.value,this)"/></label>'
-          + '<label class="tgl"><input type="checkbox"' + (r ? ' checked' : '') + ' aria-label="Paiement à 30 jours pour ' + escHtml(nom) + '" onchange="majPro30j(\'' + id + '\',this.checked?' + plafond + ':null,this)"/><span></span></label></div>';
-      }).join('') + '</div>';
-  });
+  el.innerHTML = '<p class="tab-intro">Tous les comptes pro ont le tarif revendeur (' + BOUTIQUE.CONFIG.REMISE_PRO + ' % de remise sur le HT). Un garage de confiance peut en plus commander sur facture, payable à 30 jours, tant que ses factures non réglées restent sous le plafond.</p>'
+    + '<div class="ligs">' + pros.map(function(c) {
+      var id = escHtml(c.id), r = _btqConfig.comptes30j[c.id], nom = ccNom(c), enc = r ? btqEncoursHT(c.id) : 0, plafond = r && r.plafondHT > 0 ? r.plafondHT : defaut;
+      return '<div class="lig lig-pro30" data-societe="' + escHtml(nom) + '"><div class="lig-qui"><div class="lig-t">' + escHtml(nom) + '</div><div class="lig-s">' + escHtml([c.prenom + ' ' + c.nom, c.ville, c.siret && 'SIRET ' + c.siret].filter(Boolean).join(' · ')) + '</div></div>'
+        + '<div class="lig-etat">' + (r ? '<span class="st ' + (enc > plafond ? 'st-ko">Plafond dépassé' : 'st-ok">30 jours') + '</span><div class="lig-s">' + fmt(enc) + ' HT en cours</div>' : '<span class="st st-off">Carte uniquement</span>') + '</div>'
+        + '<label class="pro30-p"' + (r ? '' : ' hidden') + '>Plafond HT <input type="number" min="0" step="100" inputmode="numeric" value="' + plafond + '" onchange="majPro30j(\'' + id + '\',this.value,this)"/></label>'
+        + '<label class="tgl"><input type="checkbox"' + (r ? ' checked' : '') + ' aria-label="Paiement à 30 jours pour ' + escHtml(nom) + '" onchange="majPro30j(\'' + id + '\',this.checked?' + plafond + ':null,this)"/><span></span></label></div>';
+    }).join('') + '</div>';
 }
 function majPro30j(id, plafond, champ) {
   var avant = _btqConfig.comptes30j[id];
@@ -3245,12 +3246,12 @@ function clientInfos(cl) {
     + carte('Véhicules', modifier('Ajouter'), vehs.length ? vehs.map(function(v, i) {
       return '<div class="fc-veh"><div class="fc-veh-t">' + icone('car') + '<div class="res-c"><b>' + escHtml(nomVeh(v) || 'Véhicule') + '</b>' + (v.vim ? ' <span class="plaque">' + escHtml(v.vim.toUpperCase()) + '</span>' : '') + '</div><button type="button" class="btn-s btn-sm" onclick="selectClientAndGo(' + cl.id + ',\'devis\',' + i + ')">Devis</button></div>'
         + (v.notes ? '<p class="note-int">' + escHtml(v.notes).replace(/\n/g, '<br>') + '</p>' : '')
-        + ((v.photos || []).length ? '<div class="veh-media">' + v.photos.map(function(p) { return '<a class="veh-thumb" href="' + escHtml(p.url) + '" target="_blank" rel="noopener" aria-label="Ouvrir la photo" style="background-image:url(\'' + escHtml(p.url) + '\')"></a>'; }).join('') + '</div>' : '')
-        + (v.videos || []).map(function(x) { return '<div class="veh-doc"><a href="' + escHtml(x.url) + '" target="_blank" rel="noopener">' + escHtml(x.name || 'Vidéo') + '</a></div>'; }).join('') + '</div>';
+        + ((v.photos || []).length ? '<div class="veh-media">' + v.photos.map(function(p) { return '<a class="veh-thumb"' + attrFichier(p) + ' target="_blank" rel="noopener" aria-label="Ouvrir la photo"></a>'; }).join('') + '</div>' : '')
+        + (v.videos || []).map(function(x) { return '<div class="veh-doc"><a' + attrFichier(x) + ' target="_blank" rel="noopener">' + escHtml(x.name || 'Vidéo') + '</a></div>'; }).join('') + '</div>';
     }).join('') : '<p class="vide">Aucun véhicule enregistré.</p>')
     + carte('Notes', '<span class="etat" id="cl-note-etat" role="status"></span>', '<textarea class="fc-note" rows="3" aria-label="Notes sur ce client" placeholder="Visibles par vous seul" onchange="noterClient(' + cl.id + ',this.value)">' + escHtml(cl.notes) + '</textarea>')
     + carte('Fichiers', modifier('Ajouter'), docs.length ? docs.map(function(d) {
-      return '<div class="veh-doc"><a href="' + escHtml(d.url) + '" target="_blank" rel="noopener">' + escHtml(d.name || 'Fichier') + '</a><span class="etat">' + escHtml(CLIENT_DOC_TYPES[d.type] || 'Autre') + '</span></div>';
+      return '<div class="veh-doc"><a' + attrFichier(d) + ' target="_blank" rel="noopener">' + escHtml(d.name || 'Fichier') + '</a><span class="etat">' + escHtml(CLIENT_DOC_TYPES[d.type] || 'Autre') + '</span></div>';
     }).join('') : '<p class="vide">Carte grise, pièce d\'identité, devis signé…</p>');
 }
 function noterClient(id, texte) {
@@ -3424,7 +3425,8 @@ function exportCSV() {
 
 // ── 10. RÉGLAGES ──────────────────────────────────────────────────────
 // Tout ce qui se règle une fois, et les outils peu utilisés.
-var _iaTest = '';
+var _iaTest = '', _fermeture = '';
+function resultatReglage(ok, texte) { return '<p class="regl-r is-' + (ok ? 'ok' : 'ko') + '">' + icone(ok ? 'coche' : 'alert') + '<span>' + texte + '</span></p>'; }
 function renderReglages() {
   var user = firebase.auth().currentUser;
   var ligne = function(ic, titre, texte, clic, fin) {
@@ -3439,6 +3441,8 @@ function renderReglages() {
   ]) + groupe('Atelier', [
     ligne('calendar', 'Rendez-vous en ligne', 'Jours, horaires et fermetures proposés sur le site', 'openRdvDispoModal()'),
     ligne('bell', 'E-mails automatiques et notifications', 'Ce qui part tout seul, et les alertes sur vos appareils', 'showTab(\'mailsauto\')')
+  ]) + groupe('Sécurité', [
+    ligne('lock', 'Fichiers des clients', 'Fermer les anciens liens publics des photos, papiers et devis', 'fermerFichiers()', '<span class="btn-s btn-sm" id="ferm-b">Fermer</span>') + _fermeture
   ]) + groupe('Autres outils', [
     ligne('car', 'Parc auto', 'Achat et revente de véhicules', 'showTab(\'parc\')'),
     ligne('bolt', 'Options codage', 'Ce qui peut être activé, par marque et modèle', 'showTab(\'codage\')'),
@@ -3461,8 +3465,30 @@ async function testerIA() {
   try {
     var res = await authedFetch('/.netlify/functions/devis-ia'), j = await res.json().catch(function() { return {}; });
     if (!res.ok) throw new Error(j.error || 'Erreur ' + res.status);
-    _iaTest = j.ok ? '<p class="regl-r is-ok">' + icone('coche') + '<span>L\'assistant répond. Collez un message dans un nouveau devis pour l\'essayer.</span></p>'
-      : '<p class="regl-r is-ko">' + icone('alert') + '<span>' + escHtml(j.message || 'L\'assistant ne répond pas.') + (j.detail ? '<small>' + escHtml(j.detail) + '</small>' : '') + '</span></p>';
-  } catch (e) { _iaTest = '<p class="regl-r is-ko">' + icone('alert') + '<span>' + escHtml(messageErreur(e, 'Le test n\'a pas abouti.')) + '</span></p>'; }
+    _iaTest = resultatReglage(j.ok, j.ok ? 'L\'assistant répond. Collez un message dans un nouveau devis pour l\'essayer.'
+      : escHtml(j.message || 'L\'assistant ne répond pas.') + (j.detail ? '<small>' + escHtml(j.detail) + '</small>' : ''));
+  } catch (e) { _iaTest = resultatReglage(false, escHtml(messageErreur(e, 'Le test n\'a pas abouti.'))); }
+  if (ongletCourant() === 'reglages') renderReglages();
+}
+
+// Les fichiers d'avant le stockage privé gardent une adresse publique tant qu'elle n'a
+// pas été fermée ici. Le serveur s'arrête de lui-même si les liens temporaires ne marchent pas.
+async function fermerFichiers() {
+  if ($('ferm-b').classList.contains('is-off')) return;
+  if (!await confirmer('Fermer les anciens liens publics ?', {
+    texte: 'Les photos et les papiers des clients ne s\'ouvriront plus que depuis la gestion. Les devis et factures envoyés par lien avant le 9 août 2026 ne s\'ouvriront plus : un client qui en a besoin devra vous le redemander.',
+    ok: 'Fermer les liens'
+  })) return;
+  var total = 0, suite = '', dire = function(t) { var b = $('ferm-b'); if (b) { b.classList.add('is-off'); b.textContent = t; } };
+  dire('Vérification…');
+  try {
+    do {
+      var r = await appelFichiers({ action: 'fermer', suite: suite });
+      total += r.traites;
+      suite = r.suite;
+      dire(pluriel(total, 'fichier'));
+    } while (suite);
+    _fermeture = resultatReglage(true, total ? pluriel(total, 'fichier') + (total > 1 ? ' ne sont plus lisibles' : ' n\'est plus lisible') + ' par un lien public. Une ancienne copie peut encore s\'ouvrir pendant une heure.' : 'Aucun fichier dans le stockage.');
+  } catch (e) { _fermeture = resultatReglage(false, escHtml(messageErreur(e, 'La fermeture n\'a pas abouti.')) + (total ? '<small>' + pluriel(total, 'fichier') + ' déjà traité' + (total > 1 ? 's' : '') + '. Vous pouvez relancer.</small>' : '')); }
   if (ongletCourant() === 'reglages') renderReglages();
 }

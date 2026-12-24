@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// Règles de la base (Firestore) : ce qu'un navigateur peut lire et écrire.
+//
+// Mise en place : console Firebase › Firestore Database › Règles. Coller ce texte, mettre
+// l'UID du compte de la gestion (Authentication › Utilisateurs) à l'endroit indiqué, publier.
+// Ne pas écrire cet UID ici : le dépôt est public.
+//
+// Les fonctions du site passent par le compte de service : ces règles ne les concernent
+// pas. Une collection absente d'ici leur est réservée (comptesClients, emailsEnvoyes,
+// mailsAuto, paiementsEnLigne, mcpEnvois, rateLimits, pushAbonnements, pushConfig).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function gestion() {
+      return request.auth != null
+        && request.auth.uid in ['UID_DE_LA_GESTION'];
+    }
+    match /{collection}/{fiche} {
+      allow read, write: if gestion()
+        && collection in ['docs', 'clients', 'rdvs', 'vehicules', 'leads', 'config'];
+    }
+  }
+}

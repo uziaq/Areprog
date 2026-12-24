@@ -14,6 +14,7 @@
 
 const admin = require('firebase-admin');
 const MA = require('../_lib/mails-auto');
+const { verifierAcces } = require('../_lib/acces-gestion');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 const DEFAULT_FROM = 'AREPROG <contact@areprog.fr>';
@@ -42,18 +43,6 @@ function initAdmin() {
   ready = true;
 }
 
-async function requireAuth(event) {
-  const header = event.headers.authorization || event.headers.Authorization || '';
-  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
-  if (!match) return null;
-  try {
-    return await admin.auth().verifyIdToken(match[1]);
-  } catch (e) {
-    console.warn('send-email: jeton refusé —', e.code || e.message);
-    return null;
-  }
-}
-
 function emailValide(e) {
   return typeof e === 'string' && /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e);
 }
@@ -78,10 +67,8 @@ exports.handler = async function (event) {
   try {
     initAdmin();
 
-    const caller = await requireAuth(event);
-    if (!caller) {
-      return { statusCode: 401, headers: cors, body: JSON.stringify({ error: 'Authentification requise' }) };
-    }
+    const { user: caller, status, error } = await verifierAcces(admin.auth(), event.headers.authorization || event.headers.Authorization);
+    if (!caller) return { statusCode: status, headers: cors, body: JSON.stringify({ error }) };
 
     const body = JSON.parse(event.body || '{}');
     const to = body.to;

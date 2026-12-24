@@ -1067,7 +1067,7 @@ html[data-theme="dark"] .cal-event.perso{color:#c9b6ef}
 .regl-r small{display:block;font-size:13px;opacity:.85;overflow-wrap:anywhere}
 .regl-r.is-ok{background:var(--green-50);color:var(--green)}
 .regl-r.is-ko{background:var(--red-50);color:var(--red)}
-#ia-test.is-off{opacity:.55}
+.regl .is-off{opacity:.55}
 #reglages-body{max-width:760px}
 .shortcut-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--line)}
 .shortcut-row:first-child{border-top:none}

@@ -198,6 +198,7 @@
     $('form[data-vue="oubli"]').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var f = ev.currentTarget;
+      f.querySelector('.rc-ok').textContent = ''; // pas de « le lien vient de partir » à côté d'un refus
       envoyer(f, 'oubli', { email: val('oemail') }, function () { return premierVide(f); }).then(function (j) {
         if (j) f.querySelector('.rc-ok').textContent = 'Si un espace existe avec cet e-mail, le lien vient de partir. Pensez à vérifier les indésirables.';
       });

@@ -14,20 +14,23 @@
 //   POST {action:'demande', id, boitier, ref, vehicule, symptomes…, envoi, dejaRecu, prevenir}
 //                                             ouvre un dossier de réparation au nom du compte
 //   POST {action:'maj', id, …coordonnées}     modifie le compte (type, société/SIRET,
-//                                             e-mail : l'identifiant change, ses dossiers
-//                                             suivent, le client se reconnecte)
+//                                             e-mail : l'identifiant change, ses dossiers et
+//                                             ses 30 jours suivent, le client se reconnecte)
 //   POST {action:'bloquer', id, bloque}       suspend / réactive (connexion et sessions refusées)
 //   POST {action:'conditions', id, sansAcompte, factureMensuelle}
 //                                             conditions d'un compte pro : `conditionsPro =
 //                                             {sansAcompte, factureMensuelle, majLe, majPar}`
 //   POST {action:'reinit', id}                envoie au client un lien de nouveau mot de passe
 //                                             (l'invitation, s'il n'a pas encore choisi le sien)
-//   POST {action:'supprimer', id, email}      supprime le compte (ses dossiers restent)
+//   POST {action:'supprimer', id, email}      supprime le compte et son paiement à 30 jours
+//                                             (ses dossiers restent)
 
 const crypto = require('crypto');
 const admin = require('firebase-admin');
 const C = require('../reparation/compte');
 const R = require('../reparation/reparation')._admin;
+const BQ = require('../_lib/boutique');
+const { verifierAcces } = require('../_lib/acces-gestion');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 const texte = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
@@ -140,15 +143,18 @@ async function creer(body, par) {
     mdp: await C.hacher(crypto.randomBytes(32).toString('hex')), mdpAChoisir: true, inviteLe: null,
     creePar: par, createdAt: maintenant, updatedAt: maintenant,
   };
+  const lot = db().batch();
+  lot.create(comptes().doc(id), c);
+  BQ.regler30j(lot, db(), id, null);
   try {
-    await comptes().doc(id).create(c);
+    await lot.commit();
   } catch (e) {
     if (e.code === 6 || /already exists/i.test(e.message)) return { status: 409, body: { error: 'Un espace client existe déjà avec cet e-mail.', existe: id } };
     throw e;
   }
   if (c.type === 'pro') {
-    // Même fiche « compte-pro » qu'une inscription en ligne (la vue « Pros · 30 jours » la lit),
-    // déjà traitée puisque c'est l'atelier qui ouvre le compte.
+    // Même fiche « compte-pro » qu'une inscription en ligne, déjà traitée puisque c'est
+    // l'atelier qui ouvre le compte.
     try {
       await db().collection('leads').add({
         source: 'compte-pro', status: 'traite', compteId: id,
@@ -185,17 +191,19 @@ async function maj(body, par) {
     return { status: 200, body: { ok: true, compte: vueCompte(snap.id, apres) } };
   }
 
-  // Nouvel e-mail = nouvel identifiant (sha256 de l'e-mail) : on déplace le compte,
-  // puis ses dossiers. Ses sessions tombent : il se reconnecte avec le nouvel e-mail.
+  // Nouvel e-mail = nouvel identifiant (sha256 de l'e-mail) : on déplace le compte avec son
+  // paiement à 30 jours, puis ses dossiers. Ses sessions tombent : il se reconnecte avec le nouvel e-mail.
   const nouvelId = C.idCompte(email);
   if (ancien.mdpAChoisir) champs.inviteLe = null; // le lien déjà envoyé visait l'ancien identifiant
   const nouveau = comptes().doc(nouvelId);
   try {
     await db().runTransaction(async (t) => {
-      const existe = await t.get(nouveau);
+      const [existe, boutique] = await t.getAll(nouveau, db().collection('config').doc('boutique'));
       if (existe.exists) { const e = new Error('existe'); e.code = 'existe'; throw e; }
       t.create(nouveau, { ...ancien, ...champs });
       t.delete(snap.ref);
+      BQ.regler30j(t, db(), nouvelId, ((boutique.data() || {}).comptes30j || {})[snap.id]);
+      BQ.regler30j(t, db(), snap.id, null);
     });
   } catch (e) {
     if (e.code === 'existe') return { status: 409, body: { error: 'Un autre espace client utilise déjà cet e-mail.' } };
@@ -237,7 +245,7 @@ async function reinit(body) {
     if (!(await envoyerInvitation(snap.id, snap.data()))) return { status: 502, body: { error: 'e-mail non parti (voir l\'onglet Mails auto).' } };
     return { status: 200, body: { ok: true, email: snap.data().email, inviteLe: new Date().toISOString() } };
   }
-  await R.oubli({ email: snap.data().email });
+  await R.oubli({ email: snap.data().email }, true);
   return { status: 200, body: { ok: true, email: snap.data().email } };
 }
 
@@ -246,7 +254,10 @@ async function supprimer(body) {
   if (!snap) return { status: 404, body: { error: 'Compte introuvable' } };
   // Garde-fou : l'e-mail du compte, retapé, doit accompagner la demande.
   if (texte(body.email, 120).toLowerCase() !== snap.data().email) return { status: 400, body: { error: 'Confirmation incorrecte : retapez l\'e-mail exact du compte.' } };
-  await snap.ref.delete();
+  const lot = db().batch();
+  lot.delete(snap.ref);
+  BQ.regler30j(lot, db(), snap.id, null);
+  await lot.commit();
   return { status: 200, body: { ok: true } };
 }
 
@@ -266,10 +277,8 @@ exports.handler = async (event) => {
 
   try {
     initFirebase();
-    const m = /^Bearer\s+(.+)$/i.exec(String(event.headers.authorization || event.headers.Authorization || '').trim());
-    let user = null;
-    if (m) { try { user = await admin.auth().verifyIdToken(m[1]); } catch (e) { console.warn('comptes-clients : jeton refusé —', e.code || e.message); } }
-    if (!user) return out(401, { error: 'Authentification requise' });
+    const { user, status, error } = await verifierAcces(admin.auth(), event.headers.authorization || event.headers.Authorization);
+    if (!user) return out(status, { error });
 
     let body;
     try { body = JSON.parse(event.body || '{}'); } catch (e) { return out(400, { error: 'JSON invalide' }); }
