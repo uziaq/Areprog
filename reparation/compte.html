@@ -107,8 +107,8 @@
     var params = new URLSearchParams(location.search);
     var ouvert = params.get('dossier');
     var eur = function (n) { return n.toFixed(2).replace('.', ',') + '\u00a0€'; };
-    // Un n° de devis ou de facture ne se coupe pas à ses tirets
-    var numero = function (n) { return '<span style="white-space:nowrap">' + esc(n || '') + '</span>'; };
+    // Un n° de devis ou de facture ne se coupe pas à ses tirets (<bdi> : .rc-fact--ok met une coche devant chaque <span>)
+    var numero = function (n) { return '<bdi style="white-space:nowrap">' + esc(n || '') + '</bdi>'; };
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var date = function (iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
     var dateCourte = function (iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''; };
