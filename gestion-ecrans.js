@@ -1362,8 +1362,10 @@ function suiteDossier(d) {
   var rendre = function(enMain) {
     var solde = repSolde(refDemande(d));
     var terme = r.factureMensuelle || (btq && btq.paiementMode === '30j');
-    if (e !== 'non_reparee' && !terme && !(btq && btq.option !== 'clonage')) {
-      if (!solde.nb) return moi(btq ? 'Clonage à facturer' : 'Réparé, à facturer', fn('Facturer', 'facturerDossier(\'' + ref + '\')'));
+    // À 30 jours, le clonage se facture aussi au renvoi : seul son règlement n'est pas attendu
+    if (e !== 'non_reparee' && !r.factureMensuelle && !(btq && btq.option !== 'clonage')) {
+      // La facture du calculateur, payée à la commande, ne compte pas pour le clonage
+      if (!solde.factures.some(function(f) { return !btq || f.source !== 'boutique'; })) return moi(btq ? 'Clonage à facturer' : 'Réparé, à facturer', fn('Facturer', 'facturerDossier(\'' + ref + '\')'));
       if (complementManquant(d, solde.factures)) return moi('Devis complémentaire à facturer', fn('Facturer', 'facturerDossier(\'' + ref + '\')'));
     }
     if (solde.reste > 0.005 && !terme) {

@@ -38,7 +38,7 @@
 const crypto = require('crypto');
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
-const { buildDocPdf } = require('./pdf');
+const { buildDocPdf, chargerModele, nomFichier: pdfFilename } = require('./pdf');
 const PAY = require('../_lib/paiement');
 const SUIVI = require('../_lib/suivi');
 const { genNum } = require('../_lib/boutique');
@@ -59,14 +59,6 @@ const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 const REPLY_TO = 'arthur@areprog.fr'; // = NOTIF_EMAIL de gestion.js
 const GOOGLE_REVIEW_URL = 'https://g.page/r/CQNOwHcSQhflEBM/review'; // = gestion.js
 const ENVOI_TTL = 60 * 60; // validité du code de confirmation : 1 h
-// Repli si gestion.html n'a pas encore recopié son modèle dans config/template.
-const TPL_FALLBACK = {
-  nom: 'AREPROG', activite: 'Reprogrammation moteur en atelier',
-  tel: '06 67 92 46 30', email: 'contact@areprog.fr', web: 'areprog.fr', adresse: 'Atelier : Biarritz (64)',
-  legal: 'AREPROG SASU au capital de 500 € · Siège : 47 rue Vivienne 75002 Paris · RCS Paris 130 785 355 · SIRET 130 785 355 00012 · TVA intracom. FR01 130 785 355',
-  footer: 'AREPROG — Reprogrammation moteur en atelier · Biarritz · Pays Basque (64) · Landes (40)\n06 67 92 46 30 · areprog.fr · Garantie 2 ans sur chaque prestation · 100% réversible',
-  color: '#1E90FF', showVeh: true, showFooter: true, showLegal: true, showCgv: true, cgv: '', validite: 30,
-};
 const DOC_TYPES = ['devis', 'facture', 'ordre'];
 const DOC_PREFIX = { devis: 'DEV', facture: 'FAC', ordre: 'ODR' };
 const DOC_STATUTS = ['créé', 'envoyé', 'accepté', 'payé', 'annulé'];
@@ -489,12 +481,7 @@ function computeTotals(lines, remiseGlobale, tvaRate) {
   };
 }
 
-async function loadTemplate() {
-  const snap = await db().collection('config').doc('template').get();
-  const tpl = Object.assign({}, TPL_FALLBACK, snap.exists ? snap.data() : {});
-  if (!tpl.legal) tpl.legal = TPL_FALLBACK.legal;
-  return { tpl, synchro: snap.exists };
-}
+const loadTemplate = () => chargerModele(db());
 
 function eur(n) {
   const v = round2(n).toFixed(2).split('.');
@@ -552,12 +539,6 @@ function docEmailHtml(d, tpl, message, lienPaiement) {
       + '<a href="' + GOOGLE_REVIEW_URL + '" style="display:inline-block;background:' + color + ';color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px">★★★★★ Laisser un avis Google</a></div>' : '')
     + '</div><div style="background:#f9fafb;border-top:1px solid #eef0f2;padding:16px 28px;font-size:11px;color:#9ca3af;line-height:1.7">' + escHtml(tpl.footer || '').replace(/\n/g, '<br>') + '</div>'
     + '</div></div>';
-}
-
-function pdfFilename(d) {
-  const type = d.type === 'devis' ? 'Devis' : d.type === 'ordre' ? 'OrdreReparation' : 'Facture';
-  const nom = (d.cn || 'Client').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9 _-]/g, '').trim().replace(/\s+/g, '-');
-  return 'AREPROG_' + type + '_' + String(d.num || '').replace(/[^a-zA-Z0-9_-]/g, '-') + '_' + nom + '.pdf';
 }
 
 // Empreinte de tout ce qui part chez le client : si le document ou l'e-mail
@@ -1120,7 +1101,7 @@ const TOOLS = [
           destinataire: to,
           objet: envoi.sujet,
           message: envoi.message,
-          pieceJointe: pdfFilename(d) + (d.type === 'ordre' ? '' : ' (avec CGV en annexe)'),
+          pieceJointe: pdfFilename(d) + (d.type === 'ordre' || d.source === 'boutique' ? '' : ' (avec CGV en annexe)'),
           dejaEnvoye,
           modeleDocument: synchro ? 'modèle de gestion' : 'modèle par défaut (ouvrir gestion.html une fois pour synchroniser le vôtre)',
         },

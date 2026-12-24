@@ -160,7 +160,7 @@
           + (d.suiviUrl ? ' · <a href="' + esc(d.suiviUrl) + '" target="_blank" rel="noopener">Suivre le colis</a>' : '') + '</p>' : '')
         + complement(d)
         + acompte(d)
-        + factures(d.factures)
+        + factures(d.factures, d.dossier)
         + (d.retourAuPaiement && !close && !fini ? '<p class="rc-retour">Votre colis retour est prêt : il part dès le règlement du solde.</p>' : '')
         + (btq ? retour(d) : '')
         + (d.factureMensuelle && !(d.factures && d.factures.length) && (d.etape === 'prete' || fini)
@@ -298,16 +298,23 @@
         + '<b>' + (a.statut === 'publie' ? 'publié, merci !' : a.statut === 'refuse' ? 'non publié' : 'en relecture') + '</b></li></ul>';
     }
 
-    // Factures du dossier : bouton de paiement par carte tant qu'il reste un montant dû.
-    function factures(liste) {
+    // Factures du dossier : PDF à télécharger, et paiement par carte tant qu'il reste un montant dû.
+    function factures(liste, n) {
       if (!liste || !liste.length) return '';
       return '<ul class="rc-facts">' + liste.map(function (f) {
         var nom = (f.groupee ? 'Facture groupée ' : 'Facture ') + esc(f.num);
-        if (f.reste <= 0) return '<li class="rc-fact rc-fact--ok"><span>' + nom + ' réglée</span><b>' + esc(eur(f.ttc)) + ' TTC</b></li>';
+        var pdf = '<button type="button" class="btn btn-blue-outline rc-fact-pdf" data-dossier="' + esc(n) + '" data-num="' + esc(f.num) + '" aria-label="Télécharger la facture ' + esc(f.num) + ' (PDF)">Télécharger la facture</button>';
+        if (f.reste <= 0) return '<li class="rc-fact rc-fact--ok"><span>' + nom + ' réglée · <b>' + esc(eur(f.ttc)) + ' TTC</b></span>' + pdf + '</li>';
         return '<li class="rc-fact rc-fact--due"><span>' + nom + ' · reste à régler <b>' + esc(eur(f.reste)) + '</b></span>'
           + (f.lien ? '<a class="btn btn-primary" href="' + esc(f.lien) + '" rel="noopener">Payer ' + esc(eur(f.reste)) + ' par carte</a>'
-            : '<small>Règlement par virement ou à l\'atelier</small>') + '</li>';
+            : '<small>Règlement par virement ou à l\'atelier</small>') + pdf + '</li>';
       }).join('') + '</ul>';
+    }
+
+    function telechargerFacture(b) {
+      b.disabled = true;
+      R.api('facture', { dossier: b.getAttribute('data-dossier'), num: b.getAttribute('data-num') }).then(function (j) { b.disabled = false; pdfBase64(j.pdf, j.nom); },
+        function (e) { b.disabled = false; alerteSession(e); });
     }
 
     function dossiers(liste) {
@@ -323,6 +330,7 @@
       el.innerHTML = (enCours.length ? '<div class="rc-grille">' + enCours.map(carte).join('') + '</div>' : '')
         + (finis.length ? '<h3 class="rc-h3">Terminées</h3><div class="rc-grille">' + finis.map(carte).join('') + '</div>' : '');
       el.querySelectorAll('.rc-pdf').forEach(function (b) { b.addEventListener('click', function () { telecharger(b); }); });
+      el.querySelectorAll('.rc-fact-pdf').forEach(function (b) { b.addEventListener('click', function () { telechargerFacture(b); }); });
       el.querySelectorAll('.rc-rep').forEach(function (b) { b.addEventListener('click', function () { repondre(b); }); });
       el.querySelectorAll('.rc-retour-pdf').forEach(function (b) { b.addEventListener('click', function () { etiquetteRetour(b); }); });
       el.querySelectorAll('.rc-retour-form').forEach(function (f) { f.addEventListener('submit', function (ev) { ev.preventDefault(); envoyerRetour(f); }); });

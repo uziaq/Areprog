@@ -213,6 +213,9 @@ function tableauDevis(dv) {
     + '</table>';
 }
 
+// Une facture payée en ligne avant que l'atelier ne l'envoie n'était jamais remise au client.
+const ouFacture = (s) => (s.factures.length ? `<p>${s.factures.length > 1 ? 'Vos factures sont' : 'Votre facture est'} à télécharger dans votre espace client.</p>` : '');
+
 // ── E-mail de suivi ─────────────────────────────────────────────────────
 // Étapes sans e-mail : la création du dossier et le paiement d'une commande ont déjà le leur.
 const SANS_MAIL = ['enregistree', 'attente_paiement', 'payee'];
@@ -260,7 +263,8 @@ async function contenuMail(db, leadId, lead, etape) {
       + (s.reste > 0 ? `<p>Reste à régler avant le retour : <strong>${escape(eur(s.reste))}</strong>. Le boîtier repart en envoi suivi dès le paiement.</p>`
           + liens.map((x) => `<p>${bouton(x.url, `Payer ${escape(eur(P.resteDu(x.f)))} par carte`, '#0b7a52')} <span style="color:#666;font-size:12.5px">facture ${escape(x.f.num || '')}</span></p>`).join('')
         // Sans facture (refus par téléphone), les frais de diagnostic annoncés restent dus : ne pas écrire « rien à régler ».
-        : `<p>${s.aucune ? 'Nous' : 'Rien à régler : nous'} préparons le colis retour, vous recevez le n° de suivi dès l'expédition.</p>`);
+        : `<p>${s.aucune ? 'Nous' : 'Rien à régler : nous'} préparons le colis retour, vous recevez le n° de suivi dès l'expédition.</p>`)
+      + ouFacture(s);
   } else if (etape === 'prete' && !btq) {
     const s = await soldeDossier(db, leadId);
     const liens = [];
@@ -274,7 +278,8 @@ async function contenuMail(db, leadId, lead, etape) {
         ? `<p>Reste à régler : <strong>${escape(eur(s.reste))}</strong>. ${r.envoi === 'atelier' ? 'Vous pouvez régler en ligne ou à l\'atelier, au retrait.' : 'Le boîtier repart en envoi suivi <strong>dès le règlement</strong> : l\'étiquette retour est créée automatiquement au paiement.'}</p>`
           + liens.map((x) => `<p>${bouton(x.url, `Payer ${escape(eur(P.resteDu(x.f)))} par carte`, '#0b7a52')} <span style="color:#666;font-size:12.5px">facture ${escape(x.f.num || '')}</span></p>`).join('')
         : s.aucune ? '<p>La facture vous parvient très vite ; le boîtier repart dès son règlement.</p>'
-        : `<p>Votre facture est réglée : ${r.envoi === 'atelier' ? 'nous vous appelons pour le retrait à l\'atelier.' : 'le boîtier repart très vite en envoi suivi.'}</p>`);
+        : `<p>Votre facture est réglée : ${r.envoi === 'atelier' ? 'nous vous appelons pour le retrait à l\'atelier.' : 'le boîtier repart très vite en envoi suivi.'}</p>`)
+      + (r.factureMensuelle ? '' : ouFacture(s));
   } else if (etape === 'prete' && btq) {
     corps = '<p>Le clonage est terminé. Réglez la facture du clonage depuis votre espace client : vos deux calculateurs repartent dès le paiement.</p>';
   } else if (etape === 'preparation') {

@@ -1,5 +1,7 @@
 // PDF d'un devis / facture / ordre de réparation généré côté serveur, pour
-// les envois faits par Claude via le connecteur MCP (mcp.js). Version
+// les envois faits par Claude via le connecteur MCP (mcp.js) et les factures
+// remises au client sans passer par la gestion : pièce jointe des e-mails de la
+// boutique, téléchargement dans l'espace client (_lib/facture.js). Version
 // simplifiée du PDF de gestion.html (renderDocHTML + generatePdfBase64, qui
 // tournent dans le navigateur) : mêmes informations — en-tête et mentions
 // légales du modèle de document, client, véhicule, lignes, totaux, notes,
@@ -7,6 +9,10 @@
 //
 // Le modèle (nom, coordonnées, couleur, mentions, CGV) est lu dans
 // config/template, que gestion.js y recopie (saveTemplate / chargement).
+//
+// Vente de la boutique (doc.source 'boutique') : ses conditions sont celles que
+// le client a acceptées à la commande, pas l'annexe des prestations de l'atelier
+// (garantie 2 ans, réversibilité), qui ne concerne pas une pièce d'occasion.
 
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 
@@ -20,6 +26,31 @@ function estDesactivation(label) {
   const n = normLabel(label);
   return DECHARGE_RE.test(n) && !(REPARATION_RE.test(n) && !LOGICIEL_RE.test(n));
 }
+
+// Modèle de document (= TPL_DEFAULT / TPL_LEGAL_DEFAULT de gestion.js), si la
+// gestion ne l'a pas encore recopié dans Firestore.
+const MODELE_DEFAUT = {
+  nom: 'AREPROG', activite: 'Reprogrammation moteur en atelier',
+  tel: '06 67 92 46 30', email: 'contact@areprog.fr', web: 'areprog.fr', adresse: 'Atelier : Biarritz (64)',
+  legal: 'AREPROG SASU au capital de 500 € · Siège : 47 rue Vivienne 75002 Paris · RCS Paris 130 785 355 · SIRET 130 785 355 00012 · TVA intracom. FR01 130 785 355',
+  footer: 'AREPROG — Reprogrammation moteur en atelier · Biarritz · Pays Basque (64) · Landes (40)\n06 67 92 46 30 · areprog.fr · Garantie 2 ans sur chaque prestation · 100% réversible',
+  color: '#1E90FF', showVeh: true, showFooter: true, showLegal: true, showCgv: true, cgv: '', validite: 30,
+};
+// → { tpl, synchro } ; synchro : le modèle de la gestion a bien été lu.
+async function chargerModele(db) {
+  const snap = await db.collection('config').doc('template').get();
+  const tpl = Object.assign({}, MODELE_DEFAUT, snap.exists ? snap.data() : {});
+  if (!tpl.legal) tpl.legal = MODELE_DEFAUT.legal;
+  return { tpl, synchro: snap.exists };
+}
+
+function nomFichier(d) {
+  const type = d.type === 'devis' ? 'Devis' : d.type === 'ordre' ? 'OrdreReparation' : 'Facture';
+  const nom = (d.cn || 'Client').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9 _-]/g, '').trim().replace(/\s+/g, '-');
+  return 'AREPROG_' + type + '_' + String(d.num || '').replace(/[^a-zA-Z0-9_-]/g, '-') + '_' + nom + '.pdf';
+}
+
+const CGV_VENTE = 'Vente soumise aux conditions générales de vente acceptées à la commande (livraison, retours, garanties) : areprog.fr/conditions-generales-de-vente';
 
 const A4 = [595.28, 841.89];
 const M = 40; // marge
@@ -53,12 +84,16 @@ async function buildDocPdf(doc, tpl) {
   const grey = rgb(0.42, 0.45, 0.5);
   const black = rgb(0.07, 0.07, 0.07);
   const typeLabel = doc.type === 'facture' ? 'FACTURE' : doc.type === 'ordre' ? 'ORDRE DE RÉPARATION' : 'DEVIS';
+  const vente = doc.source === 'boutique';
+  // Pied de page du modèle, sans les promesses propres aux prestations sur une vente.
+  const pied = !vente ? tpl.footer : String(tpl.footer || '').split('\n')
+    .map((l) => l.split(' · ').filter((s) => !/garanti|r[ée]versible/i.test(s)).join(' · ')).filter((l) => l.trim()).join('\n');
 
   // Les polices standard PDF n'encodent que WinAnsi : on remplace ce qui
   // ne passe pas (emojis, symboles) plutôt que de faire échouer l'envoi.
   const okChar = new Map();
   function clean(s) {
-    return String(s == null ? '' : s).replace(/[‘’]/g, '\'').replace(/[“”]/g, '"').replace(/ | /g, ' ')
+    return String(s == null ? '' : s).replace(/[‘’]/g, '\'').replace(/[“”]/g, '"').replace(/ | /g, ' ').replace(/\u2212/g, '-')
       .split('').map((ch) => {
         if (ch === '\n') return ch;
         if (!okChar.has(ch)) { try { font.encodeText(ch); okChar.set(ch, true); } catch (e) { okChar.set(ch, false); } }
@@ -88,7 +123,7 @@ async function buildDocPdf(doc, tpl) {
   function text(t, x, size, f, color) { page.drawText(clean(t), { x, y, size, font: f || font, color: color || black }); }
   function footer() {
     const lines = [];
-    if (tpl.showFooter !== false && tpl.footer) lines.push(...wrap(tpl.footer, font, 7, A4[0] - 2 * M));
+    if (tpl.showFooter !== false && pied) lines.push(...wrap(pied, font, 7, A4[0] - 2 * M));
     if (tpl.showLegal !== false && tpl.legal) lines.push(...wrap(tpl.legal, font, 6.5, A4[0] - 2 * M));
     let fy = M - 10 + lines.length * 8.5;
     lines.forEach((l) => { page.drawText(l, { x: M, y: fy, size: 6.8, font, color: grey }); fy -= 8.5; });
@@ -171,13 +206,14 @@ async function buildDocPdf(doc, tpl) {
   }
   rows.push(['Total HT', eur(doc.ht)]);
   rows.push(['TVA (' + tvaRate + ' %)', eur(doc.tva)]);
-  ensure(rows.length * 15 + 30);
+  ensure(rows.length * 15 + 36);
   y -= 4;
   rows.forEach(([k, v]) => {
     page.drawText(clean(k), { x: A4[0] - M - 200, y, size: 9.5, font, color: grey });
     page.drawText(clean(v), { x: A4[0] - M - font.widthOfTextAtSize(clean(v), 9.5) - 6, y, size: 9.5, font, color: black });
     y -= 15;
   });
+  y -= 6; // sans cet écart, le bandeau du total couvre le bas de la ligne TVA
   page.drawRectangle({ x: A4[0] - M - 210, y: y - 8, width: 210, height: 22, color: accent });
   page.drawText('TOTAL TTC', { x: A4[0] - M - 200, y: y - 1, size: 10.5, font: bold, color: rgb(1, 1, 1) });
   const ttc = clean(eur(doc.ttc));
@@ -208,6 +244,13 @@ async function buildDocPdf(doc, tpl) {
     y -= 6;
   }
 
+  if (vente) {
+    const vl = wrap(CGV_VENTE, font, 8, A4[0] - 2 * M);
+    ensure(vl.length * 10.5 + 6);
+    vl.forEach((t) => { page.drawText(t, { x: M, y, size: 8, font, color: grey }); y -= 10.5; });
+    y -= 6;
+  }
+
   // ── Mention d'usage EGR / FAP / AdBlue ──
   if ((doc.type === 'devis' || doc.type === 'facture') && (doc.lines || []).some((l) => estDesactivation(l.label))) {
     const dl = wrap('Mention d\'usage — ' + DECHARGE_TEXTE, font, 8, A4[0] - 2 * M - 16);
@@ -232,7 +275,7 @@ async function buildDocPdf(doc, tpl) {
   footer();
 
   // ── CGV (devis et factures) ──
-  const cgv = tpl.showCgv === false ? '' : (tpl.cgv || tpl.cgvDefault || '');
+  const cgv = tpl.showCgv === false || vente ? '' : (tpl.cgv || tpl.cgvDefault || '');
   if ((doc.type === 'devis' || doc.type === 'facture') && cgv) {
     newPage();
     text('Conditions générales de vente et de réparation', M, 12, bold, accent);
@@ -262,4 +305,4 @@ async function buildDocPdf(doc, tpl) {
   return Buffer.from(await pdf.save()).toString('base64');
 }
 
-module.exports = { buildDocPdf };
+module.exports = { buildDocPdf, chargerModele, nomFichier };
