@@ -66,7 +66,7 @@ Functions with their own subdirectory:
 - `netlify/function/_lib/rate-limit.js` — shared Firestore-backed per-IP rate limiter (`rateLimits` collection), not a standalone function; required by `lead-capture`, `rdv-booking`, `devis-ia` and `mcp` (login attempts)
 
 Functions at the root of `netlify/function/`:
-- `olsx-token.js` — token endpoint for the /simulateur iframe (Origin/Referer check + rate limit; env `OLSX_TOKEN`)
+- `olsx-token.js` — token endpoint for the /simulateur iframe (Origin/Referer check + rate limit; env `OLSX_TOKEN`). It asks OLSX first (cached 10 min, 1 min after a failure): a refused token, a 5xx or a silent OLSX → 503 `{error, code: 'jeton'|'panne'}`, any doubt → the URL as usual, so a working simulator is never hidden. On a 503 `simulateur.html` puts its quote form (`.sim-capture`) in place of the iframe, and gestion says which key to renew. Don't add OLSX's own scripts back to the page: they target an `#iframe-olsx` that doesn't exist here and block the whole page when OLSX is silent
 
 All functions include CORS headers for `https://areprog.fr`. All but `devis-ia` still use the old `exports.handler` (CommonJS) format, which Netlify has deprecated: **from 1 July 2027, deploys containing such functions are refused** (docs, « Lambda compatibility for Functions »). Convert them before that date, and write new ones in the modern format (`.mjs`, `export default async (req, context) => new Response(…)`).
 
