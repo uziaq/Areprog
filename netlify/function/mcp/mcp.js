@@ -1499,7 +1499,7 @@ const TOOLS = [
     description: 'Marque une demande du site (lead) comme traitée ou la rouvre. Pour une réparation de boîtier (source "reparation") ou une commande de la boutique (source "boutique"), "etapeReparation" fait avancer l\'avancement vu par le client dans son espace client (/reparation/compte) (et "suiviColis" note le n° de suivi du retour). Pour une commande de la boutique, le client reçoit automatiquement l\'e-mail de l\'étape (original reçu, clone prêt à payer, expédiée avec suivi) : poser suiviColis avant ou en même temps que "expediee".',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, statut: { type: 'string', enum: ['traite', 'nouveau'] },
-      etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'non_reparee', 'prete', 'expediee', 'annulee', 'payee', 'preparation', 'clonage'], description: 'Réparation : enregistree → recue → diagnostic → [attente_accord] → reparation → prete → expediee (devis complémentaire refusé : attente_accord → non_reparee → expediee). Le devis complémentaire se propose depuis la gestion (onglet Réparations), le client l\'accepte ou le refuse dans son espace. Commande boutique (source "boutique", dossier BTQ-…) : vierge payee → preparation → expediee ; clonage payee → recue → clonage → prete → expediee.' },
+      etapeReparation: { type: 'string', enum: ['enregistree', 'recue', 'diagnostic', 'attente_accord', 'reparation', 'non_reparee', 'prete', 'expediee', 'annulee', 'payee', 'preparation', 'clonage'], description: 'Réparation : enregistree → recue → diagnostic → [attente_accord] → reparation → prete → expediee (devis complémentaire refusé : attente_accord → non_reparee → expediee). Le devis complémentaire se propose depuis la gestion (écran Dossiers), le client l\'accepte ou le refuse dans son espace ; s\'il répond par téléphone, passer le dossier de attente_accord à reparation (accord) ou non_reparee (refus) note sa réponse. Commande boutique (source "boutique", dossier BTQ-…) : vierge payee → preparation → expediee ; clonage payee → recue → clonage → prete → expediee.' },
       suiviColis: { type: 'string' },
       prevenirClient: { type: 'boolean', description: 'Avec etapeReparation : envoie au client l\'e-mail de suivi de la nouvelle étape (défaut true ; un seul e-mail par passage dans une étape).' },
     }, required: ['id'] },
@@ -1508,17 +1508,26 @@ const TOOLS = [
       const snap = await ref.get();
       if (!snap.exists) throw new Error('demande introuvable : ' + a.id);
       const maj = {};
+      let reponse = null;
       if (a.statut) maj.status = a.statut;
       if (a.etapeReparation || a.suiviColis) {
         if (!snap.data().reparation) throw new Error('cette demande n\'est pas une réparation de boîtier');
         if (a.etapeReparation) {
+          const at = new Date().toISOString();
           maj['reparation.etape'] = a.etapeReparation;
-          maj.etapes = admin.firestore.FieldValue.arrayUnion({ etape: a.etapeReparation, at: new Date().toISOString() });
+          maj.etapes = admin.firestore.FieldValue.arrayUnion({ etape: a.etapeReparation, at });
+          // Devis complémentaire en attente d'accord : l'étape choisie note la réponse donnée par téléphone.
+          reponse = SUIVI.reponseAtelier(snap.data(), a.etapeReparation, at);
+          if (reponse) Object.assign(maj, reponse.champs);
         }
         if (a.suiviColis) maj['reparation.suiviColis'] = String(a.suiviColis).slice(0, 60);
       }
       if (!Object.keys(maj).length) throw new Error('rien à modifier : statut ou etapeReparation attendu');
       await ref.update(maj);
+      if (reponse && reponse.devisId) {
+        const devis = db().collection('docs').doc(String(reponse.devisId));
+        if ((await devis.get()).exists) await devis.update({ statut: reponse.statutDevis });
+      }
       let emailClient = null;
       if (a.etapeReparation && a.prevenirClient !== false) {
         try { emailClient = await SUIVI.notifierEtape(db(), String(a.id), { etape: a.etapeReparation }); }

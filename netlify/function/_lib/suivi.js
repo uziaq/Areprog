@@ -12,17 +12,21 @@
 //   facturesDossier()   factures liées au dossier (`demandeRef == 'leads:<id>'`)
 //   soldeDossier()      reste dû total de ces factures → règle « solde avant retour »
 //   creerFactureDiagnostic()  devis complémentaire refusé → facture de 59 € TTC, acompte déduit
+//   complementVisible()  devis complémentaire tel que le client le voit
+//   reponseAtelier()    réponse au devis complémentaire donnée par téléphone
 //
 // Pas de SMS : aucun fournisseur n'est configuré (Resend ne fait que l'e-mail).
 
 const P = require('./paiement');
 const BQ = require('./boutique');
 const MA = require('./mails-auto');
+const REP = require('../../../reparation-data.js');
 
 const SITE = P.SITE;
-// Frais de diagnostic facturés quand le client refuse le devis complémentaire
-// (décision d'Arthur, 2026-12-15) ; l'acompte déjà payé vient en déduction.
-const FRAIS_DIAGNOSTIC_TTC = 59;
+// Frais de diagnostic facturés quand le client refuse le devis complémentaire ;
+// l'acompte déjà payé vient en déduction. Annoncés dans les conditions de prise en
+// charge, la fiche, l'e-mail du devis et l'espace client.
+const { FRAIS_DIAGNOSTIC_TTC } = REP.CONFIG;
 const RESEND_FROM = 'AREPROG <contact@areprog.fr>';
 const NOTIF_TO_EMAIL = 'contact@areprog.fr';
 
@@ -173,6 +177,33 @@ async function devisComplement(db, r) {
   return { num: d.num || c.devisNum || '', lignes: lignesDevis(d), ht: P.round2(d.ht), tva: P.round2(d.tva), ttc: P.round2(d.ttc), statutDevis: d.statut };
 }
 
+// Ce que le client voit du devis complémentaire : à valider tant que le dossier attend
+// son accord, puis sa réponse. Ni un brouillon, ni un devis retiré (dossier avancé ou
+// remis en diagnostic sans réponse).
+function complementVisible(r) {
+  const c = r && r.complement;
+  if (!c) return null;
+  if (c.statut === 'accepte' || c.statut === 'refuse') return c;
+  return c.statut === 'propose' && r.etape === 'attente_accord' ? c : null;
+}
+
+// Réponse donnée par téléphone : l'atelier fait passer le dossier de « devis à valider » à
+// « réparation » (accord) ou « retour sans réparation » (refus). On la note comme une réponse
+// en ligne, sinon le devis n'est jamais facturé ; revenir en attente d'accord l'efface.
+// Même règle dans la gestion (reponseComplement). → { champs, devisId, statutDevis } ou null.
+function reponseAtelier(lead, etape, le) {
+  const r = (lead && lead.reparation) || {}, c = r.complement;
+  if (!c) return null;
+  const noter = (statut, statutDevis, par) => ({
+    champs: { 'reparation.complement.statut': statut, 'reparation.complement.reponduLe': par ? le : null, 'reparation.complement.par': par },
+    devisId: c.devisId || null, statutDevis,
+  });
+  if (etape === 'attente_accord') return c.par === 'atelier' ? noter('propose', 'envoyé', null) : null;
+  if (c.statut !== 'propose' || r.etape !== 'attente_accord') return null;
+  if (etape === 'reparation' || etape === 'prete') return noter('accepte', 'accepté', 'atelier');
+  return etape === 'non_reparee' ? noter('refuse', 'annulé', 'atelier') : null;
+}
+
 function tableauDevis(dv) {
   return '<table style="font-size:14px;border-collapse:collapse;width:100%;margin:8px 0 14px">'
     + dv.lignes.map((l) => `<tr><td style="padding:6px 10px 6px 0;border-bottom:1px solid #e5e7eb">${escape(l.label)}${l.qte !== 1 ? ' × ' + l.qte : ''}${l.desc ? `<br><span style="color:#666;font-size:12.5px">${escape(l.desc)}</span>` : ''}</td><td style="padding:6px 0;border-bottom:1px solid #e5e7eb;text-align:right;white-space:nowrap">${escape(eur(l.ht))} HT</td></tr>`).join('')
@@ -209,11 +240,15 @@ async function contenuMail(db, leadId, lead, etape) {
       + (dv ? tableauDevis(dv) : '')
       + '<p>Dans votre espace client, vous pouvez :</p><ul style="padding-left:18px;margin:0 0 12px">'
       + '<li><strong>accepter</strong> le devis : nous lançons la réparation ;</li>'
-      + '<li>ou le <strong>refuser</strong> : votre boîtier vous est renvoyé <strong>sans réparation</strong>, en l\'état.</li></ul>';
+      + '<li>ou le <strong>refuser</strong> : votre boîtier vous est renvoyé <strong>sans réparation</strong>, en l\'état. '
+      + `Vous ne réglez alors que les frais de diagnostic : <strong>${escape(eur(FRAIS_DIAGNOSTIC_TTC))} TTC</strong>, acompte déduit.</li></ul>`;
     cta = bouton(lienEspace, 'Répondre au devis', '#0b7a52');
   } else if (etape === 'reparation') {
-    corps = r.complement && r.complement.statut === 'accepte'
+    const c = r.complement;
+    corps = c && c.statut === 'accepte'
       ? '<p>Merci pour votre accord sur le devis complémentaire. La réparation est en cours : intervention sur la carte puis essais sur banc.</p>'
+      // Devis soumis mais sans réponse notée : on ne dit surtout pas que la panne entre dans le forfait.
+      : c && c.statut === 'propose' ? '<p>La réparation est en cours : intervention sur la carte puis essais sur banc.</p>'
       : '<p>Le diagnostic est fait et la panne entre dans le forfait : la réparation est en cours (intervention sur la carte puis essais sur banc).</p>';
   } else if (etape === 'non_reparee') {
     const s = await soldeDossier(db, leadId);
@@ -224,7 +259,8 @@ async function contenuMail(db, leadId, lead, etape) {
       + (fd ? `<p>Seuls les <strong>frais de diagnostic (${escape(eur(fd.ttc))} TTC)</strong> sont facturés${fd.acompte ? `, acompte de ${escape(eur(fd.acompte))} déduit` : ''}.</p>` : '')
       + (s.reste > 0 ? `<p>Reste à régler avant le retour : <strong>${escape(eur(s.reste))}</strong>. Le boîtier repart en envoi suivi dès le paiement.</p>`
           + liens.map((x) => `<p>${bouton(x.url, `Payer ${escape(eur(P.resteDu(x.f)))} par carte`, '#0b7a52')} <span style="color:#666;font-size:12.5px">facture ${escape(x.f.num || '')}</span></p>`).join('')
-        : '<p>Rien à régler : nous préparons le colis retour, vous recevez le n° de suivi dès l\'expédition.</p>');
+        // Sans facture (refus par téléphone), les frais de diagnostic annoncés restent dus : ne pas écrire « rien à régler ».
+        : `<p>${s.aucune ? 'Nous' : 'Rien à régler : nous'} préparons le colis retour, vous recevez le n° de suivi dès l'expédition.</p>`);
   } else if (etape === 'prete' && !btq) {
     const s = await soldeDossier(db, leadId);
     const liens = [];
@@ -312,5 +348,5 @@ async function notifierEtape(db, leadId, o) {
 module.exports = {
   FRAIS_DIAGNOSTIC_TTC, creerFactureDiagnostic,
   ETAPES, ANNULEE, SANS_MAIL, etapesVisibles, libelleEtape, facturesDossier, soldeDossier, blocageRetour,
-  lignesDevis, devisComplement, contenuMail, notifierEtape, envoyerMail, eur, escape,
+  lignesDevis, devisComplement, complementVisible, reponseAtelier, contenuMail, notifierEtape, envoyerMail, eur, escape,
 };

@@ -1364,6 +1364,7 @@ function suiteDossier(d) {
     var terme = r.factureMensuelle || (btq && btq.paiementMode === '30j');
     if (e !== 'non_reparee' && !terme && !(btq && btq.option !== 'clonage')) {
       if (!solde.nb) return moi(btq ? 'Clonage à facturer' : 'Réparé, à facturer', fn('Facturer', 'facturerDossier(\'' + ref + '\')'));
+      if (complementManquant(d, solde.factures)) return moi('Devis complémentaire à facturer', fn('Facturer', 'facturerDossier(\'' + ref + '\')'));
     }
     if (solde.reste > 0.005 && !terme) {
       var f = solde.factures.find(factureDue) || solde.factures[0];
@@ -1682,8 +1683,11 @@ async function majEtapeReparation(ref, etape, choisi) {
   var maj = { 'reparation.etape': etape, etapes: FV.arrayUnion(trace) };
   if (nouveau) maj.status = 'traite';
   if (v.suivi) maj['reparation.suiviColis'] = v.suivi.slice(0, 60);
+  var c = r.complement, reponse = reponseComplement(d, etape);
+  if (reponse) Object.assign(maj, { 'reparation.complement.statut': reponse.statut, 'reparation.complement.reponduLe': reponse.par ? trace.at : null, 'reparation.complement.par': reponse.par });
   envoyerAvisClient(); // celui du clic précédent
   var ecrit = majDemande(ref, maj);
+  var devisAvant = reponse ? changerStatutDevis(c.devisId, reponse.devis) : '';
   if (mail) _avisClient = { t: setTimeout(envoyerAvisClient, AVIS_CLIENT_MS), fn: function() { ecrit.then(function() { return btq ? btqNotifier(ref, false) : notifierClientEtape(ref, etape); }).catch(function() {}); } };
   toast((d.dossier || 'Dossier') + ' : ' + repLibelle(etape, d).toLowerCase(), 'ok', {
     detail: mail ? 'Le client est prévenu par e-mail dans quelques secondes.' : '', duree: AVIS_CLIENT_MS,
@@ -1691,9 +1695,32 @@ async function majEtapeReparation(ref, etape, choisi) {
       if (_avisClient) { clearTimeout(_avisClient.t); _avisClient = null; }
       var retour = { 'reparation.etape': avant, etapes: FV.arrayRemove(trace) };
       if (nouveau) retour.status = 'nouveau';
+      if (reponse) retour['reparation.complement'] = c;
       majDemande(ref, retour).catch(function() {});
+      if (devisAvant) changerStatutDevis(c.devisId, devisAvant);
     } }
   });
+}
+
+// Ce que l'étape choisie dit du devis complémentaire soumis : la réponse donnée par
+// téléphone, notée comme celle du client en ligne, ou son annulation si le dossier
+// revient en attente d'accord. Même règle côté serveur : reponseAtelier() dans _lib/suivi.js.
+function reponseComplement(d, etape) {
+  var c = !estBoutique(d) && d.reparation.complement;
+  if (!c) return null;
+  if (etape === 'attente_accord') return c.par === 'atelier' ? { statut: 'propose', devis: 'envoyé', par: null } : null;
+  if (c.statut !== 'propose' || repEtape(d) !== 'attente_accord') return null;
+  if (etape === 'reparation' || etape === 'prete') return { statut: 'accepte', devis: 'accepté', par: 'atelier' };
+  return etape === 'non_reparee' ? { statut: 'refuse', devis: 'annulé', par: 'atelier' } : null;
+}
+
+// Change le statut d'un devis sans rien afficher ; rend l'ancien ('' si rien n'a changé)
+function changerStatutDevis(id, statut) {
+  var docs = loadDocs(), x = docs.find(function(y) { return String(y.id) === String(id); }), avant = x ? x.statut : statut;
+  if (avant === statut) return '';
+  x.statut = statut;
+  saveDocs(docs);
+  return avant;
 }
 
 function choisirEtape(ref, ancre) {
@@ -1722,13 +1749,30 @@ async function renvoyerMailEtape(ref) {
 }
 
 // ── Facturer un dossier ──
+// Le forfait d'abord (son devis se prépare depuis la demande s'il n'existe pas),
+// puis le devis complémentaire accepté.
 function facturerDossier(ref) {
-  var d = trouverDemande(ref), idx = indexFactures(loadDocs()), devis = d && devisDeDemande(d, ref);
+  var d = trouverDemande(ref);
   if (!d) return;
-  var c = d.reparation.complement, comp = c && c.statut === 'accepte' && loadDocs().find(function(x) { return String(x.id) === String(c.devisId); });
-  var aFaire = [devis, comp].filter(function(x) { return x && x.statut !== 'annulé' && !idx[x.num]; });
-  if (aFaire.length) devisToFacture(aFaire[0].id);
+  var idx = lecture('facturesDeDevis'), devis = devisDeDemande(d, ref), comp = devisComplementAccepte(d);
+  if (devis && devis.statut !== 'annulé' && !idx[devis.num]) devisToFacture(devis.id);
+  else if (comp && !idx[comp.num] && (devis || facturesDuDossier(ref).length)) devisToFacture(comp.id);
   else demandeVersDevis(ref);
+}
+
+// Devis complémentaire accepté par le client, en ligne ou par téléphone. Avant le
+// 24/12/2026, « Accord reçu » ne notait pas la réponse : un dossier parti en réparation
+// avec un devis resté « soumis » compte comme accepté.
+function devisComplementAccepte(d) {
+  var c = d.reparation && d.reparation.complement;
+  if (!c || !(c.statut === 'accepte' || (c.statut === 'propose' && ['reparation', 'prete', 'expediee'].indexOf(repEtape(d)) >= 0 && !repDateEtape(d, 'non_reparee')))) return null;
+  return lecture('docs').find(function(x) { return String(x.id) === String(c.devisId) && x.statut !== 'annulé'; }) || null;
+}
+// Il s'ajoute au forfait : manque-t-il aux factures du dossier ? (non s'il a été
+// ajouté à la main sur la première facture)
+function complementManquant(d, factures) {
+  var comp = devisComplementAccepte(d);
+  return !!comp && !lecture('facturesDeDevis')[comp.num] && factures.reduce(function(s, x) { return s + (x.ht || 0); }, 0) + 0.01 < repHtDossier(d);
 }
 
 // ── Devis complémentaire : panne au-delà du forfait ──
@@ -1754,7 +1798,7 @@ function lierComplement(ref, doc) {
   var d = trouverDemande(ref);
   if (!d || !d.reparation || doc.type !== 'devis') return;
   var avant = d.reparation.complement || {}, meme = avant.devisId === doc.id;
-  majDemande(ref, { 'reparation.complement': { devisId: doc.id, devisNum: doc.num || '', ttc: Math.round((doc.ttc || 0) * 100) / 100, statut: (meme && avant.statut) || 'brouillon', proposeLe: (meme && avant.proposeLe) || null, reponduLe: (meme && avant.reponduLe) || null } }).catch(function() {});
+  majDemande(ref, { 'reparation.complement': { devisId: doc.id, devisNum: doc.num || '', ttc: Math.round((doc.ttc || 0) * 100) / 100, statut: (meme && avant.statut) || 'brouillon', proposeLe: (meme && avant.proposeLe) || null, reponduLe: (meme && avant.reponduLe) || null, par: (meme && avant.par) || null } }).catch(function() {});
 }
 
 async function soumettreComplement(ref) {
@@ -1922,7 +1966,7 @@ function peindreDossier(d, ref) {
       : fmt(ac.montant) + ' demandé le ' + jour(ac.demandeLe) + (ac.relanceLe ? ', rappel ' + (ac.relanceEnvoyee === false ? 'non envoyé' : 'envoyé') + ' le ' + jour(ac.relanceLe) : ', rappel automatique après 48 h')],
     r.sansAcompte && ['Conditions', 'Garage de confiance, sans acompte'],
     r.factureMensuelle && ['Facturation', r.factureGroupee ? 'Facture groupée ' + r.factureGroupee.num + ' (' + moisLibelle(r.factureGroupee.mois).toLowerCase() + ')' : 'Groupée en fin de mois'],
-    r.complement && ['Devis complém.', repComplementTexte(r.complement)]
+    r.complement && ['Devis complém.', repComplementTexte(r.complement, e === 'attente_accord')]
   ]);
 
   var colis = function(titre, c, suivi, sens) {
@@ -1972,9 +2016,10 @@ function peindreDossier(d, ref) {
   });
 }
 
-function repComplementTexte(c) {
+function repComplementTexte(c, attendu) {
   var n = c.devisNum || 'devis', le = function(iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR') : ''; };
-  return n + ({ propose: ' (' + fmt(c.ttc) + ' TTC) soumis le ' + le(c.proposeLe) + ', réponse attendue', accepte: ' accepté en ligne le ' + le(c.reponduLe), refuse: ' refusé le ' + le(c.reponduLe) + ', retour sans réparation' }[c.statut] || ' en préparation, pas encore soumis');
+  var quand = (c.par === 'atelier' ? ' (réponse notée à l\'atelier) le ' : ' en ligne le ') + le(c.reponduLe);
+  return n + ({ propose: ' (' + fmt(c.ttc) + ' TTC) soumis le ' + le(c.proposeLe) + (attendu ? ', réponse attendue' : ''), accepte: ' accepté' + quand, refuse: ' refusé' + quand + ', retour sans réparation' }[c.statut] || ' en préparation, pas encore soumis');
 }
 
 function menuDossier(ref, ancre) {
@@ -2126,7 +2171,11 @@ function paintRepStats(el) {
 // facture par compte, une ligne par dossier.
 var _repMois = null;
 function repDateReparee(d) { return repDateEtape(d, 'prete') || repDateEtape(d, 'expediee'); }
-function repHtDossier(d) { var devis = devisDeDemande(d, refDemande(d)); return devis ? devis.ht || 0 : d.devisDraft ? d.devisDraft.total || 0 : 0; }
+// À facturer pour un dossier : le forfait, plus le devis complémentaire accepté
+function repHtDossier(d) {
+  var devis = devisDeDemande(d, refDemande(d)), comp = devisComplementAccepte(d);
+  return (devis ? devis.ht || 0 : d.devisDraft ? d.devisDraft.total || 0 : 0) + (comp ? comp.ht || 0 : 0);
+}
 function repAFacturer(mois) {
   var p = mois.split('-'), fin = new Date(+p[0], +p[1], 1), g = {};
   dossiersReparation().forEach(function(d) {
@@ -2165,8 +2214,8 @@ async function creerFactureGroupee(cle) {
   if (!await confirmer('Créer la facture de ' + g.societe + ' ?', { texte: pluriel(g.dossiers.length, 'dossier regroupé', 'dossiers regroupés') + ' sur une seule facture. Elle s\'ouvre pour vérification, rien n\'est envoyé.', ok: 'Créer la facture' })) return;
   var d0 = g.dossiers[0], ct = d0.reparation.contact || {}, nouvelles = [], paiements = [], repartition = {};
   g.dossiers.slice().sort(function(a, b) { return repDateReparee(a) - repDateReparee(b); }).forEach(function(d) {
-    var ref = refDemande(d), devis = devisDeDemande(d, ref), veh = [d.marque, d.modele].filter(Boolean).join(' ');
-    (devis ? devis.lines : (d.devisDraft && d.devisDraft.lignes) || []).forEach(function(l) {
+    var ref = refDemande(d), devis = devisDeDemande(d, ref), comp = devisComplementAccepte(d), veh = [d.marque, d.modele].filter(Boolean).join(' ');
+    (devis ? devis.lines : (d.devisDraft && d.devisDraft.lignes) || []).concat(comp ? comp.lines : []).forEach(function(l) {
       var desc = String(l.desc || '');
       if (desc.indexOf(d.dossier) < 0) desc = ['Dossier ' + d.dossier, desc].filter(Boolean).join(' · ');
       if (veh && desc.indexOf(veh) < 0) desc += ' · ' + veh;

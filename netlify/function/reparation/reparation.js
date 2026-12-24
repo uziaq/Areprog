@@ -382,7 +382,7 @@ function avancement(doc) {
     etiquetteAller: !!(r.colisAller && r.colisAller.parcelId),
     suiviAller: r.suiviAller || '',
     // Devis complémentaire proposé après diagnostic (détail ajouté par moi()).
-    complement: r.complement && ['propose', 'accepte', 'refuse'].indexOf(r.complement.statut) >= 0
+    complement: S.complementVisible(r)
       ? { statut: r.complement.statut, proposeLe: r.complement.proposeLe || null, reponduLe: r.complement.reponduLe || null, fraisDiagnostic: S.FRAIS_DIAGNOSTIC_TTC }
       : null,
     // Étiquette retour programmée : créée automatiquement au paiement du solde.

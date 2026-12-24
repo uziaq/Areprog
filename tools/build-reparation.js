@@ -23,7 +23,7 @@ const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
   css: '20261215147',
   avis: '20261214',
-  data: '20261213',
+  data: '20261224',
   nav: '20261222',
   wa: '20261207',
 };
