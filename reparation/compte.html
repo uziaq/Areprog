@@ -106,7 +106,9 @@
     var $ = function (id) { return document.getElementById(id); };
     var params = new URLSearchParams(location.search);
     var ouvert = params.get('dossier');
-    var eur = function (n) { return n.toFixed(2).replace('.', ',') + ' €'; };
+    var eur = function (n) { return n.toFixed(2).replace('.', ',') + '\u00a0€'; };
+    // Un n° de devis ou de facture ne se coupe pas à ses tirets
+    var numero = function (n) { return '<span style="white-space:nowrap">' + esc(n || '') + '</span>'; };
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var date = function (iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
     var dateCourte = function (iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''; };
@@ -189,7 +191,7 @@
         + '<tr><td>Total HT</td><td>' + esc(eur(c.ht)) + '</td></tr>'
         + '<tr><td><b>Total TTC</b></td><td><b>' + esc(eur(c.ttc)) + '</b></td></tr></tfoot></table>';
       if (c.statut === 'propose') {
-        return '<div class="rc-compl" data-dossier="' + esc(d.dossier) + '"><h4>Devis complémentaire ' + esc(c.num || '') + '</h4>'
+        return '<div class="rc-compl" data-dossier="' + esc(d.dossier) + '"><h4>Devis complémentaire ' + numero(c.num) + '</h4>'
           + '<p>Le diagnostic montre une panne qui dépasse le forfait. Rien n\'est fait sans votre accord :</p>' + table
           + '<div class="rc-compl-act">'
           + '<button type="button" class="btn btn-primary rc-rep" data-choix="accepter">Accepter (' + esc(d.profil === 'pro' ? eur(c.ht) + ' HT' : eur(c.ttc) + ' TTC') + ')</button>'
@@ -198,7 +200,7 @@
           + '<p class="rc-err" role="alert"></p></div>';
       }
       var le = c.reponduLe ? ' le ' + esc(date(c.reponduLe)) : '';
-      return '<div class="rc-compl rc-compl--fait"><h4>Devis complémentaire ' + esc(c.num || '') + '</h4>'
+      return '<div class="rc-compl rc-compl--fait"><h4>Devis complémentaire ' + numero(c.num) + '</h4>'
         + '<p>' + (c.statut === 'accepte' ? '✓ Accepté' + le + (d.etape === 'reparation' ? ' : réparation lancée.' : '.')
           : 'Refusé' + le + ' : votre boîtier vous est renvoyé sans réparation.') + '</p>'
         + '<details><summary>Voir le devis</summary>' + table + '</details></div>';
@@ -302,7 +304,7 @@
     function factures(liste, n) {
       if (!liste || !liste.length) return '';
       return '<ul class="rc-facts">' + liste.map(function (f) {
-        var nom = (f.groupee ? 'Facture groupée ' : 'Facture ') + esc(f.num);
+        var nom = (f.groupee ? 'Facture groupée ' : 'Facture ') + numero(f.num);
         var pdf = '<button type="button" class="btn btn-blue-outline rc-fact-pdf" data-dossier="' + esc(n) + '" data-num="' + esc(f.num) + '" aria-label="Télécharger la facture ' + esc(f.num) + ' (PDF)">Télécharger la facture</button>';
         if (f.reste <= 0) return '<li class="rc-fact rc-fact--ok"><span>' + nom + ' réglée · <b>' + esc(eur(f.ttc)) + ' TTC</b></span>' + pdf + '</li>';
         return '<li class="rc-fact rc-fact--due"><span>' + nom + ' · reste à régler <b>' + esc(eur(f.reste)) + '</b></span>'
