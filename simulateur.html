@@ -308,7 +308,7 @@
     <!-- ══ CAPTURE E-MAIL ═══════════════════════ -->
     <section class="sim-capture" aria-labelledby="sc-title">
       <div class="sc-inner">
-        <h2 id="sc-title">Recevez votre <em>devis chiffré</em> par e‑mail</h2>
+        <h2 id="sc-title">Recevez votre <em>devis personnalisé</em> par e‑mail</h2>
         <p class="sc-sub">Le simulateur donne les gains. Nous, on donne le prix exact pour votre véhicule — sous 24h, sans engagement.</p>
         <form id="sc-form" novalidate>
           <!-- Véhicule : vehicule-select.js transforme marque/modèle/année en
@@ -509,7 +509,7 @@
           .then(function (r) {
             if (!r.ok) throw new Error('http ' + r.status);
             form.style.display = 'none';
-            dire('C’est noté — votre devis chiffré arrive sous 24h.', 'ok');
+            dire('C’est noté. Votre devis arrive sous 24 h.', 'ok');
             var suite = document.getElementById('sc-suite');
             if (suite) suite.hidden = false;
           })
