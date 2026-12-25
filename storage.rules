@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Règles des fichiers (Firebase Storage) : console Firebase › Storage › Règles.
+//
+// Aucun accès direct depuis un navigateur. La fonction upload-vehicule enregistre les
+// fichiers avec le compte de service, puis les ouvre par des liens temporaires.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{fichier=**} {
+      allow read, write: if false;
+    }
+  }
+}

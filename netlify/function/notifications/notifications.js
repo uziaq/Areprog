@@ -11,19 +11,13 @@
 const admin = require('firebase-admin');
 const MA = require('../_lib/mails-auto');
 const push = require('../_lib/push');
+const { verifierAcces } = require('../_lib/acces-gestion');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 
 function initAdmin() {
   if (admin.apps.length) return;
   admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
-}
-
-async function requireAuth(event) {
-  const header = event.headers.authorization || event.headers.Authorization || '';
-  const m = /^Bearer\s+(.+)$/i.exec(header.trim());
-  if (!m) return null;
-  try { return await admin.auth().verifyIdToken(m[1]); } catch (e) { return null; }
 }
 
 // Seuls les services push des navigateurs (FCM, Mozilla, Apple, Windows) :
@@ -54,8 +48,8 @@ exports.handler = async (event) => {
 
   try {
     initAdmin();
-    const caller = await requireAuth(event);
-    if (!caller) return rep(401, { error: 'Authentification requise' });
+    const { user: caller, status, error } = await verifierAcces(admin.auth(), event.headers.authorization || event.headers.Authorization);
+    if (!caller) return rep(status, { error });
     const coll = admin.firestore().collection(push.COLL);
 
     if (event.httpMethod === 'GET') {

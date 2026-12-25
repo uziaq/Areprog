@@ -16,6 +16,7 @@
 
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
+const { propre, mailClientAutorise } = require('../_lib/mails-clients');
 const MA = require('../_lib/mails-auto');
 const { parisToISO } = require('../_lib/heure-paris');
 
@@ -101,30 +102,6 @@ function escape(s) {
 function formatDateFr(d) {
   const [y, m, day] = d.split('-');
   return `${day}/${m}/${y}`;
-}
-
-// Champs saisis par l'internaute et repris dans un mail envoyé à une adresse
-// qu'il a lui-même saisie : on retire URL, noms de domaine et caractères
-// inhabituels, et on borne la longueur, pour que ces mails ne puissent pas
-// servir de relais de spam (un « www.site.tld » deviendrait cliquable).
-const RE_URL = /(?:https?:\/\/|www\.)\S*|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:[a-z]{2,})(?![\p{L}\p{N}])/giu;
-function propre(s, maxLen) {
-  return String(s == null ? '' : s)
-    .replace(/<[^>]*>/g, ' ')
-    .replace(RE_URL, '')
-    .replace(/[^\p{L}\p{N} .,'’()\/+\-−%#!&]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen || 60);
-}
-
-// Pas plus de MAIL_CLIENT_MAX mails client par adresse destinataire et par
-// 24 h (en plus de la limite par IP), via le même limiteur Firestore.
-const MAIL_CLIENT_MAX = 3;
-async function mailClientAutorise(db, email, bucket) {
-  const faux = { headers: { 'x-nf-client-connection-ip': 'mail:' + String(email || '').toLowerCase() } };
-  const rl = await checkRateLimit(db, faux, bucket, { max: MAIL_CLIENT_MAX, windowMs: 24 * 3600 * 1000 });
-  return !rl.limited;
 }
 
 // Mails automatiques (interrupteur + journal de la gestion, cf. _lib/mails-auto.js).

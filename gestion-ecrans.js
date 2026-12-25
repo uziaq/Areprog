@@ -3,7 +3,7 @@
 //   1. Navigation        2. Recherche et raccourcis   3. Ventes
 //   4. Demandes du site  5. À faire et accueil        6. Dossiers
 //   7. Boutique          8. Clients                   9. Finances
-//  10. Réglages
+//  10. Réglages            11. Fichiers
 // ══════════════════════════════════════════════════════════════════════
 
 // ── 1. NAVIGATION ─────────────────────────────────────────────────────
@@ -23,6 +23,7 @@ var ECRANS = {
   demandes:    { titre: 'Demandes du site', ouvrir: ouvrirDemandes, relire: paintDemandes },
   carnet:      { titre: 'Clients', ouvrir: renderCarnet, relire: renderCarnet },
   client:      { titre: 'Client', menu: 'carnet', relire: renderClient },
+  fichiers:    { titre: 'Fichiers', ouvrir: ouvrirFichiers, relire: renderFichiers },
   form:        { titre: 'Document' },
   liste:       { titre: 'Ventes', ouvrir: ouvrirListe, relire: renderListe },
   stats:       { titre: 'Finances', ouvrir: renderStats, relire: renderStats },
@@ -77,7 +78,7 @@ function syncNav() {
     b.classList.toggle('on', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  if (m[0] === 'parc' || m[0] === 'codage' || m[1] === 'ordres') $('side-plus').open = true;
+  if (document.querySelector('#side-plus .on')) $('side-plus').open = true;
   majBadgesNav();
 }
 
@@ -165,6 +166,7 @@ function rafraichir() {
     if (t === 'form') formActualiser();
     else if (ECRANS[t].relire) ECRANS[t].relire();
     if (_panneauRelire && panneauOuvert(_panneauRelire.cle)) _panneauRelire.fn();
+    relireFichiers();
     peindreSegs();
     majBadgesNav();
   }, 40);
@@ -484,6 +486,7 @@ var QS_ACTIONS = [
   ['Avis clients', 'star', function() { SEGS.dossiers.aller('avis'); }, ''],
   ['Facturation pro du mois', 'receipt', function() { SEGS.dossiers.aller('mensuel'); }, 'groupee mensuelle'],
   ['Clients', 'users', function() { showTab('carnet'); }, 'carnet'],
+  ['Fichiers', 'folder', function() { showTab('fichiers'); }, 'photos videos papiers documents carte grise'],
   ['Demandes du site', 'inbox', function() { showTab('demandes'); }, 'contact simulateur'],
   ['Devis', 'file', function() { ouvrirVentes('devis'); }, ''],
   ['Factures', 'receipt', function() { ouvrirVentes('factures'); }, ''],
@@ -2560,8 +2563,13 @@ function ccMaj(id, champs) {
 }
 
 function chercherComptes(q) { _comptesQ = q; paintReparations(); }
+// Vrai si la liste est là ; sinon écrit « Chargement… » ou l'erreur
+function comptesPrets(el) {
+  if (!_comptes) el.innerHTML = _comptesErreur ? vide('alert', 'Comptes indisponibles', escHtml(_comptesErreur), '<button type="button" class="btn-s" onclick="chargerComptes()">Réessayer</button>') : '<p class="vide">Chargement…</p>';
+  return !!_comptes;
+}
 function paintComptes(el) {
-  if (!_comptes) { el.innerHTML = _comptesErreur ? vide('alert', 'Comptes indisponibles', escHtml(_comptesErreur), '<button type="button" class="btn-s" onclick="chargerComptes()">Réessayer</button>') : '<p class="vide">Chargement…</p>'; return; }
+  if (!comptesPrets(el)) return;
   var ok = chercheur(_comptesQ), l = _comptes.filter(function(c) { return ok(c.email, c.prenom, c.nom, c.societe, c.siret, c.tel, c.ville, c.cp); });
   el.innerHTML = l.length ? '<div class="ligs"><div class="lig lig-compte lig-tete" aria-hidden="true"><span>Client</span><span>État</span><span>Dernière connexion</span><span class="lig-fin">Dossiers</span></div>' + l.map(function(c) {
     var d = ccDossiers(c.id), cours = d.filter(function(x) { return !repFini(x); }).length;
@@ -2887,6 +2895,7 @@ function saisieDans(el) {
 function ouvrirBoutique() {
   $('btq-outils').innerHTML = _boutique.vue === 'commandes' ? '<div class="barre-outils">' + champRecherche('btq-q', _boutique.q, 'Client, n° de commande, référence…', 'chercherCommandes') + boutonsForme() + '</div><div id="btq-filtres"></div>' : '';
   $('btq-body').innerHTML = '';
+  if (_boutique.vue === 'pros' && !_comptesCharge) chargerComptes();
   paintBoutique();
 }
 function chercherCommandes(q) { _boutique.q = q; paintBoutique(); }
@@ -2963,22 +2972,17 @@ function btqRetards30j() {
 }
 
 function paintProsBoutique(el) {
-  var pros = _demandes.filter(function(d) { return d.source === 'compte-pro'; }), defaut = BOUTIQUE.CONFIG.PLAFOND_ENCOURS_HT || 1500;
+  if (!comptesPrets(el)) return;
+  var pros = _comptes.filter(function(c) { return c.type === 'pro'; }), defaut = BOUTIQUE.CONFIG.PLAFOND_ENCOURS_HT || 1500;
   if (!pros.length) { el.innerHTML = vide('building', 'Aucun compte pro', 'Les garages ouvrent leur compte depuis le site.'); return; }
-  Promise.all(pros.map(idComptePro)).then(function(ids) {
-    if (_boutique.vue !== 'pros' || saisieDans(el)) return;
-    var vus = {};
-    el.innerHTML = '<p class="tab-intro">Tous les comptes pro ont le tarif revendeur (' + BOUTIQUE.CONFIG.REMISE_PRO + ' % de remise sur le HT). Un garage de confiance peut en plus commander sur facture, payable à 30 jours, tant que ses factures non réglées restent sous le plafond.</p>'
-      + '<div class="ligs">' + pros.map(function(d, i) {
-        var id = ids[i], p = d.pro || {}, r = id && _btqConfig.comptes30j[id], nom = p.societe || d.nom || 'Compte pro', enc = r ? btqEncoursHT(id) : 0, plafond = r && r.plafondHT > 0 ? r.plafondHT : defaut;
-        if (!id || vus[id]) return '';
-        vus[id] = true;
-        return '<div class="lig lig-pro30" data-societe="' + escHtml(nom) + '"><div class="lig-qui"><div class="lig-t">' + escHtml(nom) + '</div><div class="lig-s">' + escHtml([d.nom, d.ville, p.siret && 'SIRET ' + p.siret].filter(Boolean).join(' · ')) + '</div></div>'
-          + '<div class="lig-etat">' + (r ? '<span class="st ' + (enc > plafond ? 'st-ko">Plafond dépassé' : 'st-ok">30 jours') + '</span><div class="lig-s">' + fmt(enc) + ' HT en cours</div>' : '<span class="st st-off">Carte uniquement</span>') + '</div>'
-          + '<label class="pro30-p"' + (r ? '' : ' hidden') + '>Plafond HT <input type="number" min="0" step="100" inputmode="numeric" value="' + plafond + '" onchange="majPro30j(\'' + id + '\',this.value,this)"/></label>'
-          + '<label class="tgl"><input type="checkbox"' + (r ? ' checked' : '') + ' aria-label="Paiement à 30 jours pour ' + escHtml(nom) + '" onchange="majPro30j(\'' + id + '\',this.checked?' + plafond + ':null,this)"/><span></span></label></div>';
-      }).join('') + '</div>';
-  });
+  el.innerHTML = '<p class="tab-intro">Tous les comptes pro ont le tarif revendeur (' + BOUTIQUE.CONFIG.REMISE_PRO + ' % de remise sur le HT). Un garage de confiance peut en plus commander sur facture, payable à 30 jours, tant que ses factures non réglées restent sous le plafond.</p>'
+    + '<div class="ligs">' + pros.map(function(c) {
+      var id = escHtml(c.id), r = _btqConfig.comptes30j[c.id], nom = ccNom(c), enc = r ? btqEncoursHT(c.id) : 0, plafond = r && r.plafondHT > 0 ? r.plafondHT : defaut;
+      return '<div class="lig lig-pro30" data-societe="' + escHtml(nom) + '"><div class="lig-qui"><div class="lig-t">' + escHtml(nom) + '</div><div class="lig-s">' + escHtml([c.prenom + ' ' + c.nom, c.ville, c.siret && 'SIRET ' + c.siret].filter(Boolean).join(' · ')) + '</div></div>'
+        + '<div class="lig-etat">' + (r ? '<span class="st ' + (enc > plafond ? 'st-ko">Plafond dépassé' : 'st-ok">30 jours') + '</span><div class="lig-s">' + fmt(enc) + ' HT en cours</div>' : '<span class="st st-off">Carte uniquement</span>') + '</div>'
+        + '<label class="pro30-p"' + (r ? '' : ' hidden') + '>Plafond HT <input type="number" min="0" step="100" inputmode="numeric" value="' + plafond + '" onchange="majPro30j(\'' + id + '\',this.value,this)"/></label>'
+        + '<label class="tgl"><input type="checkbox"' + (r ? ' checked' : '') + ' aria-label="Paiement à 30 jours pour ' + escHtml(nom) + '" onchange="majPro30j(\'' + id + '\',this.checked?' + plafond + ':null,this)"/><span></span></label></div>';
+    }).join('') + '</div>';
 }
 function majPro30j(id, plafond, champ) {
   var avant = _btqConfig.comptes30j[id];
@@ -3296,12 +3300,12 @@ function clientInfos(cl) {
     + carte('Véhicules', modifier('Ajouter'), vehs.length ? vehs.map(function(v, i) {
       return '<div class="fc-veh"><div class="fc-veh-t">' + icone('car') + '<div class="res-c"><b>' + escHtml(nomVeh(v) || 'Véhicule') + '</b>' + (v.vim ? ' <span class="plaque">' + escHtml(v.vim.toUpperCase()) + '</span>' : '') + '</div><button type="button" class="btn-s btn-sm" onclick="selectClientAndGo(' + cl.id + ',\'devis\',' + i + ')">Devis</button></div>'
         + (v.notes ? '<p class="note-int">' + escHtml(v.notes).replace(/\n/g, '<br>') + '</p>' : '')
-        + ((v.photos || []).length ? '<div class="veh-media">' + v.photos.map(function(p) { return '<a class="veh-thumb" href="' + escHtml(p.url) + '" target="_blank" rel="noopener" aria-label="Ouvrir la photo" style="background-image:url(\'' + escHtml(p.url) + '\')"></a>'; }).join('') + '</div>' : '')
-        + (v.videos || []).map(function(x) { return '<div class="veh-doc"><a href="' + escHtml(x.url) + '" target="_blank" rel="noopener">' + escHtml(x.name || 'Vidéo') + '</a></div>'; }).join('') + '</div>';
+        + ((v.photos || []).length ? '<div class="veh-media">' + v.photos.map(function(p) { return '<a class="veh-thumb"' + attrFichier(p) + ' target="_blank" rel="noopener" aria-label="Ouvrir la photo"></a>'; }).join('') + '</div>' : '')
+        + (v.videos || []).map(function(x) { return '<div class="veh-doc"><a' + attrFichier(x) + ' target="_blank" rel="noopener">' + escHtml(x.name || 'Vidéo') + '</a></div>'; }).join('') + '</div>';
     }).join('') : '<p class="vide">Aucun véhicule enregistré.</p>')
     + carte('Notes', '<span class="etat" id="cl-note-etat" role="status"></span>', '<textarea class="fc-note" rows="3" aria-label="Notes sur ce client" placeholder="Visibles par vous seul" onchange="noterClient(' + cl.id + ',this.value)">' + escHtml(cl.notes) + '</textarea>')
     + carte('Fichiers', modifier('Ajouter'), docs.length ? docs.map(function(d) {
-      return '<div class="veh-doc"><a href="' + escHtml(d.url) + '" target="_blank" rel="noopener">' + escHtml(d.name || 'Fichier') + '</a><span class="etat">' + escHtml(CLIENT_DOC_TYPES[d.type] || 'Autre') + '</span></div>';
+      return '<div class="veh-doc"><a' + attrFichier(d) + ' target="_blank" rel="noopener">' + escHtml(d.name || 'Fichier') + '</a><span class="etat">' + escHtml(CLIENT_DOC_TYPES[d.type] || 'Autre') + '</span></div>';
     }).join('') : '<p class="vide">Carte grise, pièce d\'identité, devis signé…</p>');
 }
 function noterClient(id, texte) {
@@ -3475,7 +3479,8 @@ function exportCSV() {
 
 // ── 10. RÉGLAGES ──────────────────────────────────────────────────────
 // Tout ce qui se règle une fois, et les outils peu utilisés.
-var _iaTest = '';
+var _iaTest = '', _fermeture = '';
+function resultatReglage(ok, texte) { return '<p class="regl-r is-' + (ok ? 'ok' : 'ko') + '">' + icone(ok ? 'coche' : 'alert') + '<span>' + texte + '</span></p>'; }
 function renderReglages() {
   var user = firebase.auth().currentUser;
   var ligne = function(ic, titre, texte, clic, fin) {
@@ -3490,7 +3495,10 @@ function renderReglages() {
   ]) + groupe('Atelier', [
     ligne('calendar', 'Rendez-vous en ligne', 'Jours, horaires et fermetures proposés sur le site', 'openRdvDispoModal()'),
     ligne('bell', 'E-mails automatiques et notifications', 'Ce qui part tout seul, et les alertes sur vos appareils', 'showTab(\'mailsauto\')')
+  ]) + groupe('Sécurité', [
+    ligne('lock', 'Fichiers des clients', 'Fermer les anciens liens publics des photos, papiers et devis', 'fermerFichiers()', '<span class="btn-s btn-sm" id="ferm-b">Fermer</span>') + _fermeture
   ]) + groupe('Autres outils', [
+    ligne('folder', 'Fichiers', 'Toutes les photos, vidéos et papiers, au même endroit', 'showTab(\'fichiers\')'),
     ligne('car', 'Parc auto', 'Achat et revente de véhicules', 'showTab(\'parc\')'),
     ligne('bolt', 'Options codage', 'Ce qui peut être activé, par marque et modèle', 'showTab(\'codage\')'),
     ligne('wrench', 'Ordres de réparation', 'Vos ordres de réparation signés', 'ouvrirVentes(\'ordres\')'),
@@ -3512,8 +3520,243 @@ async function testerIA() {
   try {
     var res = await authedFetch('/.netlify/functions/devis-ia'), j = await res.json().catch(function() { return {}; });
     if (!res.ok) throw new Error(j.error || 'Erreur ' + res.status);
-    _iaTest = j.ok ? '<p class="regl-r is-ok">' + icone('coche') + '<span>L\'assistant répond. Collez un message dans un nouveau devis pour l\'essayer.</span></p>'
-      : '<p class="regl-r is-ko">' + icone('alert') + '<span>' + escHtml(j.message || 'L\'assistant ne répond pas.') + (j.detail ? '<small>' + escHtml(j.detail) + '</small>' : '') + '</span></p>';
-  } catch (e) { _iaTest = '<p class="regl-r is-ko">' + icone('alert') + '<span>' + escHtml(messageErreur(e, 'Le test n\'a pas abouti.')) + '</span></p>'; }
+    _iaTest = resultatReglage(j.ok, j.ok ? 'L\'assistant répond. Collez un message dans un nouveau devis pour l\'essayer.'
+      : escHtml(j.message || 'L\'assistant ne répond pas.') + (j.detail ? '<small>' + escHtml(j.detail) + '</small>' : ''));
+  } catch (e) { _iaTest = resultatReglage(false, escHtml(messageErreur(e, 'Le test n\'a pas abouti.'))); }
   if (ongletCourant() === 'reglages') renderReglages();
+}
+
+// Les fichiers d'avant le stockage privé gardent une adresse publique tant qu'elle n'a
+// pas été fermée ici. Le serveur s'arrête de lui-même si les liens temporaires ne marchent pas.
+async function fermerFichiers() {
+  if ($('ferm-b').classList.contains('is-off')) return;
+  if (!await confirmer('Fermer les anciens liens publics ?', {
+    texte: 'Les photos et les papiers des clients ne s\'ouvriront plus que depuis la gestion. Les devis et factures envoyés par lien avant le 9 août 2026 ne s\'ouvriront plus : un client qui en a besoin devra vous le redemander.',
+    ok: 'Fermer les liens'
+  })) return;
+  var total = 0, suite = '', dire = function(t) { var b = $('ferm-b'); if (b) { b.classList.add('is-off'); b.textContent = t; } };
+  dire('Vérification…');
+  try {
+    do {
+      var r = await appelFichiers({ action: 'fermer', suite: suite });
+      total += r.traites;
+      suite = r.suite;
+      dire(pluriel(total, 'fichier'));
+    } while (suite);
+    _fermeture = resultatReglage(true, total ? pluriel(total, 'fichier') + (total > 1 ? ' ne sont plus lisibles' : ' n\'est plus lisible') + ' par un lien public. Une ancienne copie peut encore s\'ouvrir pendant une heure.' : 'Aucun fichier dans le stockage.');
+  } catch (e) { _fermeture = resultatReglage(false, escHtml(messageErreur(e, 'La fermeture n\'a pas abouti.')) + (total ? '<small>' + pluriel(total, 'fichier') + ' déjà traité' + (total > 1 ? 's' : '') + '. Vous pouvez relancer.</small>' : '')); }
+  if (ongletCourant() === 'reglages') renderReglages();
+}
+
+// ── 11. FICHIERS ──────────────────────────────────────────────────────
+// Toutes les photos, vidéos et papiers, rangés par fiche. Les fiches disent ce qu'elles
+// contiennent ; la liste du stockage y ajoute ce qu'aucune ne cite (application fermée pendant
+// l'envoi, fichier retiré, fiche jamais enregistrée ou supprimée) : les fichiers « à ranger ».
+// stock : [[chemin, empreinte]…], relu à chaque ouverture ; etat : '' (à lire), charge, ok, ko
+var _fichiers = { genre: '', nb: 20, stock: [], etat: '', souci: '' };
+var _cibles = {};   // dossier du stockage → sa fiche { col, id, veh, nom, sous, texte }
+var _aRanger = [];  // un groupe par dossier du stockage : { cible (absente si la fiche n'existe pas), fichiers }
+var EST_IMAGE = /\.(jpe?g|png|webp)$/i;
+
+function ouvrirFichiers() {
+  _fichiers.nb = 20;
+  if (_fichiers.etat !== 'charge') _fichiers.etat = '';
+  renderFichiers();
+}
+function filtrerFichiers(genre) { _fichiers.genre = genre; _fichiers.nb = 20; renderFichiers(); }
+
+// Seulement une fois les fiches à jour : sinon, un fichier ajouté ailleurs semblerait à ranger
+async function lireStockage() {
+  var tous = [], suite = '';
+  _fichiers.etat = 'charge';
+  try {
+    do {
+      var r = await appelFichiers({ action: 'lister', suite: suite });
+      tous = tous.concat(r.fichiers);
+      suite = r.suite;
+    } while (suite);
+    _fichiers.stock = tous;
+    _fichiers.etat = 'ok';
+  } catch (e) {
+    _fichiers.etat = 'ko';
+    _fichiers.souci = e instanceof TypeError ? 'le réseau ne répond pas.' : e.message;
+  }
+  if (ongletCourant() === 'fichiers') renderFichiers();
+}
+
+// Un élément par fichier : { path, name, type, genre, le (date d'envoi), dossier, cible, hors }
+function tousFichiers() {
+  var l = [], cites = {}, vus = {};
+  var dossier = function(chemin, n) { return chemin.split('/').slice(0, n).join('/'); };
+  var date = function(chemin) { return Number((/\/(\d{13})-[^\/]*$/.exec(chemin) || [])[1]) || 0; };
+  var fiche = function(d, cible, listes) {
+    if (d) _cibles[d] = cible;
+    Object.keys(listes).forEach(function(genre) {
+      (listes[genre] || []).forEach(function(f) {
+        cites[f.path] = true;
+        l.push({ path: f.path, name: f.name, type: f.type, genre: genre, le: date(f.path), cible: cible });
+      });
+    });
+  };
+  _cibles = {};
+  loadVehicules().forEach(function(v) {
+    fiche('vehicules/' + v.id, { col: 'vehicules', id: v.id, nom: vehLabel(v), sous: ['Parc auto', v.plate].filter(Boolean).join(' · '), texte: [vehLabel(v), v.year, v.plate, v.vin, 'Parc auto'].join(' ') },
+      { photos: v.photos, documents: v.documents });
+  });
+  loadClients().forEach(function(c) {
+    var texte = texteClient(c);
+    fiche('clients/' + c.id, { col: 'clients', id: c.id, nom: c.nom || 'Sans nom', sous: 'Fiche client', texte: texte }, { documents: c.documents });
+    vehsDe(c).forEach(function(v) {
+      fiche(v.id && 'vehicules/' + v.id, { col: 'clients', id: c.id, veh: { id: v.id, base: v }, nom: c.nom || 'Sans nom', sous: nomVeh(v) || 'Véhicule', texte: texte }, { photos: v.photos, videos: v.videos });
+    });
+  });
+  // Un fichier envoyé deux fois au même endroit a la même empreinte : une seule copie suffit
+  var cle = function(f) { return dossier(f[0], 3) + ' ' + (f[1] || f[0]); };
+  _fichiers.stock.forEach(function(f) { if (cites[f[0]]) vus[cle(f)] = true; });
+  _fichiers.stock.forEach(function(f) {
+    if (cites[f[0]] || vus[cle(f)]) return;
+    vus[cle(f)] = true;
+    var p = f[0].split('/'), d = dossier(f[0], 2);
+    l.push({ path: f[0], name: p[3].replace(/^\d{13}-/, ''), genre: p[2], le: date(f[0]), dossier: d, cible: _cibles[d], hors: true });
+  });
+  return l;
+}
+
+function typeFichier(f) {
+  return f.genre === 'photos' ? 'Photo' : f.genre === 'videos' ? 'Vidéo' : f.hors ? 'Document' : (f.cible.col === 'vehicules' ? DOC_TYPES : CLIENT_DOC_TYPES)[f.type] || 'Autre';
+}
+
+function renderFichiers() {
+  if (syncOk && !_fichiers.etat) lireStockage();
+  var tous = tousFichiers(), ok = chercheur($('fic-q').value), genre = _fichiers.genre, etat = _fichiers.etat, groupes = {};
+  var l = tous.filter(function(f) { return ok(f.name, typeFichier(f), f.hors ? 'à ranger' : '', f.cible ? f.cible.texte : 'sans fiche'); });
+
+  // Ce qui n'est dans aucune fiche
+  var n = tous.filter(function(f) { return f.hors; }).length, bouton = function(texte, clic) { return '<button type="button" class="btn-s" onclick="' + clic + '">' + texte + '</button>'; };
+  var attend = !syncOk || !_fichiers.stock.length && etat === 'charge';
+  var dire = navigator.onLine === false ? 'Vous êtes hors ligne : les fichiers s\'ouvriront au retour du réseau.'
+    : attend ? 'Vérification…' : etat === 'ko' ? 'Vérification impossible : ' + _fichiers.souci
+    : n ? (n > 1 ? n + ' fichiers ne sont' : '1 fichier n\'est') + ' dans aucune fiche.' : tous.length ? 'Tous sont dans une fiche.' : '';
+  if ($('fic-etat').textContent !== dire) $('fic-etat').textContent = dire;
+  $('fic-action').innerHTML = attend ? '' : etat === 'ko' ? bouton('Réessayer', 'lireStockage();renderFichiers()') : n ? bouton(n > 1 ? 'Les ranger' : 'Le ranger', 'ouvrirARanger()') : '';
+
+  $('fic-filtres').innerHTML = tous.length ? filtres([['', 'Tous'], ['photos', 'Photos'], ['documents', 'Documents'], ['videos', 'Vidéos']].map(function(g) {
+    return g.concat(l.filter(function(f) { return !g[0] || f.genre === g[0]; }).length);
+  }).filter(function(g) { return !g[0] || g[2] || g[0] === genre; }), genre, 'filtrerFichiers') : '';
+
+  l.forEach(function(f) {
+    if (genre && f.genre !== genre) return;
+    var c = f.cible, cle = c ? c.col + '/' + c.id : f.dossier, g = groupes[cle] = groupes[cle] || { cible: c, le: 0, fichiers: [] };
+    g.fichiers.push(f);
+    g.le = Math.max(g.le, f.le);
+  });
+  var liste = Object.keys(groupes).map(function(k) { return groupes[k]; }).sort(function(a, b) { return b.le - a.le; });
+  var h = liste.slice(0, _fichiers.nb).map(carteFichiers).join('') + (liste.length > _fichiers.nb ? '<div class="liste-pied">' + bouton('Afficher la suite', '_fichiers.nb+=20;renderFichiers()') + '</div>' : '');
+  if (!h) h = tous.length ? vide('search', 'Aucun fichier trouvé', 'Essayez le nom du client, une plaque ou un type de papier.')
+    : attend ? '<p class="vide">Chargement…</p>' : vide('folder', 'Aucun fichier', 'Les photos, vidéos et papiers de vos clients et du parc auto se retrouvent ici.');
+  if (_fichiers.vu === h) return; // rien de neuf : les images restent en place
+  _fichiers.vu = h;
+  $('fic-liste').innerHTML = h;
+}
+
+// Les fichiers d'une fiche ; pour un client, ses papiers puis ceux de chaque véhicule
+function carteFichiers(g) {
+  var c = g.cible, parc = c && c.col === 'vehicules', parts = {};
+  g.fichiers.forEach(function(f) {
+    var v = c && f.cible.veh, k = v ? v.id : '';
+    (parts[k] = parts[k] || { nom: v ? f.cible.sous : '', l: [] }).l.push(f);
+  });
+  return '<section class="card fic"><div class="fic-qui"><h2 class="card-title">' + (c ? escHtml(c.nom) : 'Sans fiche') + '</h2>'
+    + '<p class="lig-s">' + (!c ? 'Fiche jamais enregistrée ou supprimée' : parc ? escHtml(c.sous) : 'Client') + '</p>'
+    + (g.le ? '<p class="lig-s">Dernier ajout ' + ilYA(g.le) + '</p>' : '')
+    + (c ? '<button type="button" class="lien" onclick="' + (parc ? 'openVehModal(\'' + escHtml(c.id) + '\')' : 'ouvrirClient(' + c.id + ')') + '">Ouvrir la fiche</button>' : '') + '</div><div>'
+    + Object.keys(parts).map(function(k) {
+      var photos = '', lignes = '';
+      parts[k].l.forEach(function(f) {
+        var lien = attrFichier(f), nom = escHtml(f.name || typeFichier(f)), image = '<img loading="lazy" alt=""' + lien + '/>';
+        if (f.genre === 'photos') photos += '<a class="veh-thumb"' + lien + ' target="_blank" rel="noopener" title="' + nom + '" aria-label="' + nom + '">' + image + (f.hors ? '<span class="veh-thumb-acts">À ranger</span>' : '') + '</a>';
+        else lignes += '<a class="veh-doc"' + lien + ' target="_blank" rel="noopener" title="' + nom + '">' + (EST_IMAGE.test(f.path) ? image : icone(f.genre === 'videos' ? 'photo' : 'file'))
+          + '<span class="res-t">' + nom + '</span><span class="' + (f.hors ? 'tag tag-att">À ranger' : 'etat">' + typeFichier(f)) + '</span></a>';
+      });
+      return (parts[k].nom ? '<h3 class="fic-veh">' + escHtml(parts[k].nom) + '</h3>' : '')
+        + (photos ? '<div class="veh-media">' + photos + '</div>' : '') + (lignes ? '<div class="fic-docs">' + lignes + '</div>' : '');
+    }).join('') + '</div></section>';
+}
+
+// ── Fichiers à ranger : chacun retourne dans sa fiche, ou dans celle qu'on choisit ──
+function groupesARanger() {
+  var groupes = {};
+  tousFichiers().forEach(function(f) {
+    if (f.hors) (groupes[f.dossier] = groupes[f.dossier] || { cible: f.cible, fichiers: [] }).fichiers.push(f);
+  });
+  // Les plus récents d'abord ; ceux qui n'ont plus de fiche à la fin
+  return Object.keys(groupes).map(function(d) {
+    var g = groupes[d];
+    g.fichiers.sort(function(a, b) { return a.le - b.le; });
+    return g;
+  }).sort(function(a, b) { return !a.cible - !b.cible || b.fichiers[b.fichiers.length - 1].le - a.fichiers[a.fichiers.length - 1].le; });
+}
+
+function ouvrirARanger() {
+  if (!syncOk) { toast('Vous êtes hors ligne', 'attention', { detail: 'Le rangement a besoin de vos fiches à jour.' }); return; }
+  var jour = function(le) { return le ? new Date(le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
+  _aRanger = groupesARanger();
+  var options = function(col, titre) {
+    return '<optgroup label="' + titre + '">' + Object.keys(_cibles).filter(function(d) { return _cibles[d].col === col && !_cibles[d].veh; }).sort(function(a, b) { return _cibles[a].nom.localeCompare(_cibles[b].nom, 'fr'); })
+      .map(function(d) { return '<option value="' + escHtml(d) + '">' + escHtml(_cibles[d].nom + (col === 'vehicules' ? _cibles[d].sous.replace('Parc auto', '') : '')) + '</option>'; }).join('') + '</optgroup>';
+  }, choix = '<option value="">Choisir une fiche…</option>' + options('vehicules', 'Parc auto') + options('clients', 'Clients');
+  var total = _aRanger.reduce(function(n, g) { return n + g.fichiers.length; }, 0);
+  ouvrirFenetre({
+    id: 'ranger', titre: 'Fichiers à ranger', classe: 'fen-l', saisie: true,
+    sous: (total > 1 ? total + ' fichiers ne sont' : '1 fichier n\'est') + ' dans aucune fiche. Décochez ce que vous aviez retiré vous-même.',
+    html: _aRanger.map(function(g, i) {
+      var c = g.cible, de = jour(g.fichiers[0].le), a = jour(g.fichiers[g.fichiers.length - 1].le), images = '', lignes = '';
+      g.fichiers.forEach(function(f, j) {
+        var coche = '<input type="checkbox" checked data-g="' + i + '" data-f="' + j + '" aria-label="' + escHtml(f.name) + '" onchange="compterARanger()"/>', lien = attrFichier(f);
+        if (EST_IMAGE.test(f.path)) images += '<label class="veh-thumb" title="' + escHtml(f.name) + '"><img loading="lazy" alt=""' + lien + '/>' + coche + '<span class="veh-thumb-acts"><a' + lien + ' target="_blank" rel="noopener">Ouvrir</a></span></label>';
+        else lignes += '<label class="veh-doc">' + coche + icone('file') + '<span class="res-t">' + escHtml(f.name) + '</span><a class="lien"' + lien + ' target="_blank" rel="noopener">Ouvrir</a></label>';
+      });
+      return '<section class="fen-s"><h3 class="fen-st">' + (c ? escHtml(c.nom) + ' <small>' + escHtml(c.sous) + '</small>' : 'Sans fiche') + '</h3>'
+        + '<p class="fr-aide">' + pluriel(g.fichiers.length, 'fichier') + (a ? g.fichiers.length > 1 ? ' envoyés ' : ' envoyé ' : '') + (!a ? '' : de && de !== a ? 'entre le ' + de + ' et le ' + a : 'le ' + a) + (c ? '' : ', dans une fiche jamais enregistrée ou supprimée depuis') + '.</p>'
+        + (images ? '<div class="veh-media">' + images + '</div>' : '') + lignes
+        + (c ? '' : '<div class="fr"><label for="ranger-' + i + '">Ranger dans</label><select id="ranger-' + i + '" onchange="compterARanger()">' + choix + '</select></div>') + '</section>';
+    }).join(''),
+    pied: '<button type="button" class="btn-s" onclick="fermerFenetre(\'ranger\')">Fermer</button><button type="button" class="btn-p" id="ranger-ok" onclick="rangerFichiers()"></button>'
+  });
+  compterARanger();
+}
+
+// Fichiers cochés dont on connaît la fiche
+function choixARanger() {
+  return Array.prototype.map.call(document.querySelectorAll('#ranger [data-f]:checked'), function(c) {
+    var f = _aRanger[c.dataset.g].fichiers[c.dataset.f], choisie = $('ranger-' + c.dataset.g);
+    return { cible: _cibles[choisie ? choisie.value : f.dossier], f: f };
+  }).filter(function(x) { return x.cible; });
+}
+
+function compterARanger() {
+  var n = choixARanger().length;
+  $('ranger-ok').disabled = !n;
+  $('ranger-ok').textContent = n ? 'Ranger ' + pluriel(n, 'fichier') : 'Ranger';
+}
+
+function rangerFichiers() {
+  var l = choixARanger(), listes = {};
+  if (!l.length) { compterARanger(); return; } // la fiche vient d'être supprimée ailleurs
+  l.forEach(function(x) {
+    // Seuls le parc auto et les véhicules des clients ont une liste de photos ; le reste va dans les documents
+    var c = x.cible, genre = x.f.genre, champ = genre === 'photos' && (c.veh || c.col === 'vehicules') || genre === 'videos' && c.veh ? genre : 'documents';
+    var veh = champ === 'documents' ? null : c.veh, cle = [c.col, c.id, veh ? veh.id : '', champ].join('/');
+    listes[cle] = listes[cle] || { s: { col: c.col, id: c.id, veh: veh, champ: champ, neuf: [] }, ajouts: [] };
+    listes[cle].ajouts.push(Object.assign({ path: x.f.path, name: x.f.name }, champ === 'documents' ? { type: 'autre' } : {}));
+  });
+  Object.keys(listes).forEach(function(k) {
+    majFichiers(listes[k].s, function(liste) {
+      // Déjà rangé depuis un autre appareil pendant que la fenêtre était ouverte
+      return liste.concat(listes[k].ajouts.filter(function(a) { return !liste.some(function(f) { return f.path === a.path; }); }));
+    });
+  });
+  fermerFenetre('ranger');
+  toast(l.length > 1 ? l.length + ' fichiers rangés dans leurs fiches' : 'Fichier rangé dans sa fiche', 'ok');
+  rafraichir();
 }

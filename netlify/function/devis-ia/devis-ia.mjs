@@ -28,6 +28,7 @@ import admin from 'firebase-admin';
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import limiteur from '../_lib/rate-limit.js';
+import acces from '../_lib/acces-gestion.js';
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 const ORIGINE_APERCU = /^https:\/\/deploy-preview-\d+--areprog\.netlify\.app$/;
@@ -95,17 +96,6 @@ function initAdmin() {
   const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
   admin.initializeApp({ credential: admin.credential.cert(sa) });
   ready = true;
-}
-
-async function requireAuth(req) {
-  const match = /^Bearer\s+(.+)$/i.exec((req.headers.get('authorization') || '').trim());
-  if (!match) return null;
-  try {
-    return await admin.auth().verifyIdToken(match[1]);
-  } catch (e) {
-    console.warn('devis-ia: jeton refusé —', e.code || e.message);
-    return null;
-  }
 }
 
 async function chargerCatalogue() {
@@ -265,8 +255,8 @@ export default async (req, context) => {
 
   try {
     initAdmin();
-    const caller = await requireAuth(req);
-    if (!caller) return out(401, { error: 'Votre session a expiré. Reconnectez-vous.' });
+    const { user, status, error } = await acces.verifierAcces(admin.auth(), req.headers.get('authorization'));
+    if (!user) return out(status, { error });
 
     const appel = { headers: { 'x-nf-client-connection-ip': (context && context.ip) || '' } };
     const rl = await limiteur.checkRateLimit(admin.firestore(), appel, 'devis-ia', { max: 30, windowMs: 10 * 60 * 1000 });

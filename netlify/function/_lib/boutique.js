@@ -141,6 +141,12 @@ async function lireComptes30j(db) {
   const snap = await db.collection('config').doc('boutique').get();
   return (snap.exists && snap.data().comptes30j) || {};
 }
+// L'identifiant d'un compte vient de son e-mail : sans ce nettoyage, un nouveau compte
+// ouvert avec l'adresse d'un ancien hériterait de son paiement à 30 jours. À appeler dans
+// le lot (ou la transaction) qui crée, déplace ou supprime un compte. reglage null = retiré.
+function regler30j(lot, db, compteId, reglage) {
+  lot.set(db.collection('config').doc('boutique'), { comptes30j: { [compteId]: reglage || admin.firestore.FieldValue.delete() } }, { merge: true });
+}
 function plafondDe(reglage) {
   const n = Number(reglage && reglage.plafondHT);
   return Number.isFinite(n) && n > 0 ? n : BTQ.CONFIG.PLAFOND_ENCOURS_HT;
@@ -200,4 +206,4 @@ async function creerFacture(db, leadId, lead, paiement) {
   return doc;
 }
 
-module.exports = { BTQ, ETAPES, ETAPES_30J, ANNULEE, numeroDossier, lireStock, lireComptes30j, plafondDe, encoursHT, mentions30j, stripe, lignesFacture, creerFacture, round2, todayParis, genNum, clientPour, TVA_RATE };
+module.exports = { BTQ, ETAPES, ETAPES_30J, ANNULEE, numeroDossier, lireStock, lireComptes30j, regler30j, plafondDe, encoursHT, mentions30j, stripe, lignesFacture, creerFacture, round2, todayParis, genNum, clientPour, TVA_RATE };

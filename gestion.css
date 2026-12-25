@@ -72,6 +72,8 @@ label:has(>.sr-only:focus-visible){outline:2px solid var(--blue);outline-offset:
 html[data-theme="dark"] :where(select){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%239ba4b1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E")}
 html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{color-scheme:dark}
 select option{background:var(--bg2);color:var(--text)}
+/* Avec l'apparence du système, l'iPhone impose sa largeur aux dates et aux heures : elles débordaient */
+:where(input[type=date],input[type=time]){appearance:none;-webkit-appearance:none}
 :where(textarea){resize:vertical;min-height:72px;line-height:1.5}
 :where(input,select,textarea):focus{border-color:var(--blue);box-shadow:var(--ring);outline:none}
 :where(input,select,textarea):disabled{background:var(--bg3);color:var(--muted);cursor:not-allowed}
@@ -1067,7 +1069,7 @@ html[data-theme="dark"] .cal-event.perso{color:#c9b6ef}
 .regl-r small{display:block;font-size:13px;opacity:.85;overflow-wrap:anywhere}
 .regl-r.is-ok{background:var(--green-50);color:var(--green)}
 .regl-r.is-ko{background:var(--red-50);color:var(--red)}
-#ia-test.is-off{opacity:.55}
+.regl .is-off{opacity:.55}
 #reglages-body{max-width:760px}
 .shortcut-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--line)}
 .shortcut-row:first-child{border-top:none}
@@ -1139,10 +1141,11 @@ html[data-theme="dark"] .cal-event.perso{color:#c9b6ef}
 .veh-thumb{position:relative;width:104px;height:78px;border-radius:var(--radius-s);overflow:hidden;border:1px solid var(--line);background:var(--bg3) center/cover no-repeat}
 .veh-thumb.cover{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
 .veh-thumb-acts{position:absolute;inset:auto 0 0 0;display:flex;background:rgba(17,20,24,.74)}
-.veh-thumb-acts button{flex:1;min-height:28px;display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.veh-thumb-acts button,.veh-thumb-acts a{flex:1;min-height:28px;display:inline-flex;align-items:center;justify-content:center;color:#fff}
 .veh-thumb-acts .ic{width:15px;height:15px}
 .veh-thumb-acts [aria-pressed="true"] .ic{fill:currentColor}
 label.veh-thumb{cursor:pointer}
+.veh-thumb>img{width:100%;height:100%;object-fit:cover}
 .veh-thumb>input{position:absolute;top:6px;left:6px;box-shadow:0 0 0 2px #fff;border-radius:3px}
 .veh-thumb:has(input:checked){border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
 .veh-thumb-acts button:hover{background:rgba(255,255,255,.16)}
@@ -1153,11 +1156,30 @@ label.veh-doc{cursor:pointer}
 .veh-doc:not(:has(.ibtn))>:last-child{margin-right:8px}
 .veh-doc a{flex:1;min-width:0;color:var(--blue);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .veh-doc a:hover{text-decoration:underline}
+.veh-doc .lien{flex:none}
+a.veh-doc{color:var(--text);text-decoration:none}
+a.veh-doc:hover{background:var(--blue-50)}
+.veh-doc>img{flex-shrink:0;width:38px;height:32px;margin-left:-6px;object-fit:cover;border-radius:4px}
+/* Écran Fichiers : la fiche à gauche, ce qu'elle contient à droite */
+.fic{display:grid;grid-template-columns:236px minmax(0,1fr);gap:12px 24px;padding:16px 20px}
+.fic .card-title{margin-bottom:0;overflow-wrap:anywhere}
+.fic .lig-s{white-space:normal}
+.fic .lien{margin-top:8px}
+.fic-veh{margin:0 0 8px;font-size:13.5px;font-weight:500;color:var(--text2)}
+*+.fic-veh{margin-top:14px}
+.fic-docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.fic-docs .veh-doc{margin-bottom:0}
+.fic .veh-media:last-child{margin-bottom:0}
+.fic .veh-thumb-acts{justify-content:center;padding:3px 0;font-size:12.5px;color:#fff}
 @media(max-width:760px){
   .veh-fg{grid-template-columns:1fr 1fr}
   .veh-fg>:last-child:nth-child(odd){grid-column:1/-1}
   .exp-row{grid-template-columns:1fr 1fr;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
   .parc-grid{grid-template-columns:1fr}
+  .fic,.fic-docs{grid-template-columns:minmax(0,1fr)}
+  .fic{padding:15px}
+  .fic-qui{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+  .fic .lien{grid-area:1/2/4;align-self:start;min-height:44px;margin:-12px 0 -8px}
 }
 
 /* Véhicules d'un client */
