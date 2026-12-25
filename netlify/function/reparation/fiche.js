@@ -199,7 +199,7 @@ async function buildFiche(d, tpl, opts) {
   // ── Conditions + mentions ──
   const cond = 'Conditions : le forfait couvre le diagnostic, la réparation du boîtier décrit et ses essais. Si la panne dépasse le forfait ou si la pièce ne correspond pas à la demande, un devis est soumis au client avant toute intervention. '
     + `S'il le refuse, le boîtier est renvoyé sans réparation et seuls les frais de diagnostic (${eur(REP.CONFIG.FRAIS_DIAGNOSTIC_TTC)} TTC, acompte déduit) sont facturés. `
-    + 'Si le boîtier est irréparable, un échange standard est proposé sur devis quand une pièce existe : même règle en cas de refus. '
+    + 'Si le boîtier est irréparable, un échange standard est proposé sur devis quand une pièce existe : même règle en cas de refus ou si aucun échange n\'est possible. '
     + 'Le colis voyage à l\'aller sous la responsabilité de l\'expéditeur : emballage soigné et envoi suivi recommandés. Le boîtier est renvoyé après règlement de la facture. '
     + 'Les données saisies servent uniquement au traitement de la demande. Avancement du dossier : espace client, areprog.fr/reparation/compte. Conditions complètes : areprog.fr/conditions-atelier.';
   wrap(cond, font, 7, W - 2 * M).forEach((l) => { if (y > M + 24) { T(l, M, y, 7, font, grey); y -= 8.6; } });

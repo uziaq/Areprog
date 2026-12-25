@@ -26,7 +26,7 @@ const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   css: '202612152',
   data: '20261225',
   cmd: '202612252',              // boutique-commande.js
-  compte: '20261209',
+  compte: '20261225',
   vsel: '20261225',
   nav: '20261225',
   wa: '20261207',

@@ -19,13 +19,15 @@
 const admin = require('firebase-admin');
 const MA = require('../_lib/mails-auto');
 const MB = require('../_lib/mails-boutique');
+const { propre, mailClientAutorise } = require('../_lib/mails-clients');
 
 const SITE = 'https://areprog.fr';
 const ATELIER = 'contact@areprog.fr';
 const JOUR = 24 * 3600 * 1000;
-const MAX_ACCUSES_JOUR = 3; // par adresse : la page ne doit pas servir à inonder un tiers
 
 const texte = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+// Repris dans un mail envoyé à une adresse non vérifiée : sans lien ni nom de domaine.
+const sur = (v) => propre(String(v || '').replace(/n\s?[°º]\s*/gi, 'numéro '), 160);
 const escape = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const emailValide = (e) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e);
 const lien = (v) => /:\/\/|www\./i.test(v);
@@ -51,7 +53,7 @@ async function trouverContrat(db, contrat, email) {
 function mailAccuse(d) {
   return `<div style="${STYLE}"><p>Bonjour,</p>`
     + '<p>Nous accusons réception de votre déclaration de rétractation :</p>'
-    + tableau([['Nom', d.nom], ['Contrat concerné', d.contrat], ['E-mail', d.email], ['Déclaration', '« Je me rétracte du contrat indiqué ci-dessus. »'], ['Envoyée le', dateHeure(d.at) + ' (heure de Paris)']])
+    + tableau([['Nom', sur(d.nom)], ['Contrat concerné', sur(d.contrat)], ['E-mail', d.email], ['Déclaration', '« Je me rétracte du contrat indiqué ci-dessus. »'], ['Envoyée le', dateHeure(d.at) + ' (heure de Paris)']])
     + '<p>Conservez cet e-mail : il prouve la date et l\'heure de votre demande.</p>'
     + '<p><strong>La suite :</strong></p><ul style="padding-left:18px;margin:0 0 12px">'
     + '<li>Nous reprenons contact avec vous sous 48 h ouvrées.</li>'
@@ -83,9 +85,6 @@ async function declarer(db, d, o) {
   const decl = { nom: d.nom, email: d.email, contrat: d.contrat, at };
   const c = opt.cible || await trouverContrat(db, decl.contrat, decl.email);
 
-  const recentes = (await db.collection('leads').where('source', '==', 'retractation').where('email', '==', decl.email).get()).docs
-    .filter((x) => Date.now() - Date.parse((x.data().retractation || {}).at) < JOUR).length;
-
   // 1. La preuve, avant tout le reste.
   const ref = await db.collection('leads').add({
     source: 'retractation', status: 'nouveau', name: decl.nom, email: decl.email, phone: (c && c.lead.phone) || '', city: '',
@@ -110,8 +109,9 @@ async function declarer(db, d, o) {
 
   // 3. L'accusé de réception (obligatoire), puis l'atelier.
   let accuse = false;
-  if (recentes < MAX_ACCUSES_JOUR) {
-    try { accuse = !!(await MA.envoyer('retractation-client', { to: decl.email, subject: `Accusé de réception de votre rétractation, ${decl.contrat}`, html: mailAccuse(decl), replyTo: ATELIER, ref: decl.contrat })).envoye; }
+  // 3 par adresse et par jour : la page ne doit pas servir à inonder un tiers.
+  if (await mailClientAutorise(db, decl.email, 'retractation-mail')) {
+    try { accuse = !!(await MA.envoyer('retractation-client', { to: decl.email, subject: `Accusé de réception de votre rétractation, ${sur(decl.contrat) || 'AREPROG'}`, html: mailAccuse(decl), replyTo: ATELIER, ref: decl.contrat })).envoye; }
     catch (e) { console.error('retractation : accusé non envoyé —', e.message); }
   }
   if (accuse) await ref.update({ 'retractation.accuse': true }).catch(() => {});

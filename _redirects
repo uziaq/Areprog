@@ -13,6 +13,8 @@
 /package.json                       /404.html                           404!
 /package-lock.json                  /404.html                           404!
 /netlify.toml                       /404.html                           404!
+/firestore.rules                    /404.html                           404!
+/storage.rules                      /404.html                           404!
 /tools/*                            /404.html                           404!
 
 # ── Serveur MCP (connecteur Claude) + OAuth — netlify/function/mcp ─────

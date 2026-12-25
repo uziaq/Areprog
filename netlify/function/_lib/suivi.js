@@ -40,7 +40,7 @@ const ETAPES = [
   { k: 'diagnostic', t: 'Diagnostic en cours', d: 'Sauvegarde et tests du boîtier.' },
   { k: 'attente_accord', t: 'Devis complémentaire à valider', d: 'La panne dépasse le forfait : acceptez ou refusez le devis dans votre espace.', option: true },
   { k: 'reparation', t: 'Réparation en cours', d: 'Intervention sur la carte et essais.' },
-  { k: 'non_reparee', t: 'Retour sans réparation', d: 'Devis refusé : le boîtier vous est renvoyé en l\'état.', option: true },
+  { k: 'non_reparee', t: 'Retour sans réparation', d: 'Le boîtier vous est renvoyé en l\'état.', option: true },
   { k: 'prete', t: 'Réparée, en attente de règlement', d: 'Réglez la facture en ligne : le boîtier repart dès le paiement.' },
   { k: 'expediee', t: 'Expédiée', d: 'Votre boîtier est en route.' },
 ];
@@ -266,8 +266,13 @@ async function contenuMail(db, leadId, lead, etape) {
     const liens = [];
     if (P.actif()) for (const f of s.factures) if (P.resteDu(f) > 0) liens.push({ f, url: await P.assurerLien(db, f) });
     const fd = r.factureDiagnostic;
-    corps = '<p>Vous avez choisi de ne pas faire réaliser le devis complémentaire : votre boîtier vous est renvoyé <strong>sans réparation</strong>, dans l\'état où nous l\'avons reçu.</p>'
-      + (fd ? `<p>Seuls les <strong>frais de diagnostic (${escape(eur(fd.ttc))} TTC)</strong> sont facturés${fd.acompte ? `, acompte de ${escape(eur(fd.acompte))} déduit` : ''}.</p>` : '')
+    // Sans devis refusé, c'est l'atelier qui rend le boîtier : irréparable, sans échange possible.
+    const refuse = r.complement && r.complement.statut === 'refuse';
+    corps = (refuse
+      ? '<p>Vous avez choisi de ne pas faire réaliser le devis complémentaire : votre boîtier vous est renvoyé <strong>sans réparation</strong>, dans l\'état où nous l\'avons reçu.</p>'
+      : '<p>Après diagnostic, votre boîtier n\'a pas pu être réparé : il vous est renvoyé dans l\'état où nous l\'avons reçu.</p>')
+      + (fd ? `<p>Seuls les <strong>frais de diagnostic (${escape(eur(fd.ttc))} TTC)</strong> sont facturés${fd.acompte ? `, acompte de ${escape(eur(fd.acompte))} déduit` : ''}.</p>`
+        : s.aucune ? `<p>Comme prévu dans nos conditions, seuls les <strong>frais de diagnostic (${escape(eur(FRAIS_DIAGNOSTIC_TTC))} TTC)</strong> restent dus, acompte déduit.</p>` : '')
       + (s.reste > 0 ? `<p>Reste à régler avant le retour : <strong>${escape(eur(s.reste))}</strong>. Le boîtier repart en envoi suivi dès le paiement.</p>`
           + liens.map((x) => `<p>${bouton(x.url, `Payer ${escape(eur(P.resteDu(x.f)))} par carte`, '#0b7a52')} <span style="color:#666;font-size:12.5px">facture ${escape(x.f.num || '')}</span></p>`).join('')
         // Sans facture (refus par téléphone), les frais de diagnostic annoncés restent dus : ne pas écrire « rien à régler ».

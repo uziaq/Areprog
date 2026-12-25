@@ -24,8 +24,8 @@
 // Env vars (Netlify dashboard) :
 //   FIREBASE_SERVICE_ACCOUNT : JSON du service account Firebase           (requis)
 //   MCP_OAUTH_SECRET         : chaîne aléatoire ≥ 32 caractères            (requis)
-//   MCP_ALLOWED_EMAILS       : e-mails autorisés, séparés par des virgules (optionnel —
-//                              par défaut tout compte Firebase Auth de gestion.html)
+//   MCP_ALLOWED_EMAILS       : e-mails autorisés, séparés par des virgules (gestion et
+//                              connecteur, cf. _lib/acces-gestion.js)
 //   RESEND_API_KEY           : clé API Resend (requise pour envoyer_document)
 //   RESEND_FROM              : adresse d'expédition vérifiée (optionnel)
 //
@@ -38,6 +38,7 @@
 const crypto = require('crypto');
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
+const { compteAutorise } = require('../_lib/acces-gestion');
 const { buildDocPdf, chargerModele, nomFichier: pdfFilename } = require('./pdf');
 const PAY = require('../_lib/paiement');
 const SUIVI = require('../_lib/suivi');
@@ -176,11 +177,6 @@ function redirectUriAllowed(uri) {
   return false;
 }
 
-function emailAllowed(email) {
-  const list = (process.env.MCP_ALLOWED_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return !list.length || list.includes(String(email || '').toLowerCase());
-}
-
 function protectedResourceMetadata() {
   return json(200, {
     resource: RESOURCE,
@@ -286,7 +282,7 @@ async function authorize(event) {
 
   const user = await firebaseSignIn(String(p.email || '').trim(), String(p.password || ''));
   if (!user) return loginPage(p, 'E-mail ou mot de passe incorrect.');
-  if (!emailAllowed(user.email)) return loginPage(p, 'Ce compte n\'est pas autorisé à connecter Claude.');
+  if (!(await compteAutorise(admin.auth(), user.uid))) return loginPage(p, 'Ce compte n\'est pas autorisé à connecter Claude.');
 
   const code = sign({ typ: 'code', uid: user.uid, email: user.email, cid: p.client_id, ru: p.redirect_uri, cc: p.code_challenge }, CODE_TTL);
   const target = new URL(p.redirect_uri);
@@ -327,12 +323,8 @@ async function token(event) {
   if (p.grant_type === 'refresh_token') {
     const r = verify(p.refresh_token, 'refresh');
     if (!r) return fail('Refresh token invalide ou expiré');
-    // Un compte désactivé/supprimé dans Firebase Auth perd l'accès au prochain rafraîchissement.
     initFirebase();
-    try {
-      const u = await admin.auth().getUser(r.uid);
-      if (u.disabled || !emailAllowed(u.email)) return fail('Compte désactivé');
-    } catch (e) { return fail('Compte introuvable'); }
+    if (!(await compteAutorise(admin.auth(), r.uid))) return fail('Compte non autorisé');
     return json(200, await issueTokens(r.uid, r.email, r.cid));
   }
 
@@ -1979,6 +1971,8 @@ async function mcp(event) {
   }
 
   initFirebase();
+  // Revérifié à chaque appel : un accès retiré ne dure pas jusqu'à la fin de son jeton.
+  if (!(await compteAutorise(admin.auth(), user.uid))) return unauthorized();
   const batch = Array.isArray(body) ? body : [body];
   const replies = [];
   for (const msg of batch) {

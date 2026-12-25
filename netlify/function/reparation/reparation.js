@@ -46,6 +46,7 @@
 
 const admin = require('firebase-admin');
 const { checkRateLimit } = require('../_lib/rate-limit');
+const { propre, mailClientAutorise } = require('../_lib/mails-clients');
 const { buildFiche } = require('./fiche');
 const C = require('./compte');
 const PAY = require('../_lib/paiement');
@@ -111,6 +112,11 @@ async function envoyerMail({ type, to, subject, html, attachments, replyTo, ref 
 }
 
 // ── E-mails ─────────────────────────────────────────────────────────────
+function bonjour(prenom) {
+  const p = propre(prenom, 40);
+  return p ? `Bonjour ${escape(p)},` : 'Bonjour,';
+}
+
 function tableau(lignes) {
   return '<table style="font-size:14px;border-collapse:collapse;margin:8px 0 18px">'
     + lignes.filter((l) => l[1]).map(([k, v]) => `<tr><td style="padding:3px 14px 3px 0;color:#666;vertical-align:top">${escape(k)}</td><td style="padding:3px 0"><strong>${escape(v)}</strong></td></tr>`).join('')
@@ -132,7 +138,8 @@ function recapLignes(r, lead) {
 // `atelier` : dossier saisi par l'atelier depuis la gestion ({dejaRecu, sansMotDePasse}).
 function mailClient(lead, atelier) {
   const r = lead.reparation;
-  const prenom = escape(r.contact.prenom);
+  const v = lead.vehicle;
+  const recap = recapLignes({ ...r, ref: propre(r.ref, 80) }, { ...lead, vehicle: { brand: propre(v.brand, 60), model: propre(v.model, 80), year: propre(v.year, 10) } });
   const espace = `${SITE}/reparation/compte`;
   let suite;
   if (atelier && atelier.dejaRecu) {
@@ -166,9 +173,9 @@ function mailClient(lead, atelier) {
     suite = '<p>Nous vous appelons très vite pour fixer votre rendez-vous de dépôt à l\'atelier de Biarritz.</p>';
   }
   return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
-    + `<p>Bonjour ${prenom},</p>`
+    + `<p>${bonjour(r.contact.prenom)}</p>`
     + (atelier ? '<p>Nous avons enregistré votre demande de <strong>prise en charge</strong>. Voici le récapitulatif :</p>' : '<p>Votre demande de <strong>prise en charge</strong> est bien enregistrée. Voici votre récapitulatif :</p>')
-    + tableau(recapLignes(r, lead)) + suite
+    + tableau(recap) + suite
     + `<p style="margin-top:18px;background:#eef7f2;border-radius:8px;padding:12px 16px"><strong>L'avancement de la réparation</strong> s'affiche dans votre espace client, mis à jour à chaque étape : <a href="${espace}">${SITE.replace('https://', '')}/reparation/compte</a>${atelier && atelier.sansMotDePasse ? `<br>Première connexion ? Cliquez « Mot de passe oublié » avec l'adresse ${escape(r.contact.email)} pour choisir votre mot de passe.` : ''}</p>`
     + '<p style="margin-top:20px">Une question ? Répondez simplement à cet e-mail ou appelez-nous au <a href="tel:+33667924630">06 67 92 46 30</a>.</p>'
     + '<p>À très vite,<br><strong>AREPROG</strong> — Réparation électronique automobile · Biarritz<br><a href="https://areprog.fr">areprog.fr</a></p>'
@@ -237,10 +244,12 @@ async function noterVisite(s) {
 
 const NON_CONNECTE = { status: 401, body: { error: 'Session expirée : reconnectez-vous à votre espace client.', session: false } };
 
+// L'adresse n'est pas vérifiée à ce stade : prénom et société sont nettoyés (propre).
 function mailBienvenue(c) {
+  const societe = propre(c.societe, 80);
   return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
-    + `<p>Bonjour ${escape(c.prenom)},</p>`
-    + `<p>Votre espace client AREPROG est ouvert${c.type === 'pro' ? ` pour <strong>${escape(c.societe)}</strong>, avec le tarif professionnel appliqué automatiquement (−${REP.CONFIG.REMISE_PRO} % sur le HT des réparations, −${BTQ.CONFIG.REMISE_PRO} % sur les calculateurs de la boutique)` : ''}.</p>`
+    + `<p>${bonjour(c.prenom)}</p>`
+    + `<p>Votre espace client AREPROG est ouvert${c.type === 'pro' ? `${societe ? ` pour <strong>${escape(societe)}</strong>` : ''}, avec le tarif professionnel appliqué automatiquement (−${REP.CONFIG.REMISE_PRO} % sur le HT des réparations, −${BTQ.CONFIG.REMISE_PRO} % sur les calculateurs de la boutique)` : ''}.</p>`
     + '<p>Depuis votre espace, vous confiez un boîtier en quelques clics et suivez chaque réparation étape par étape.</p>'
     + `<p><a href="${SITE}/reparation/compte" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Accéder à mon espace</a></p>`
     + `<p style="color:#666;font-size:13px">Identifiant : ${escape(c.email)}. Vous n'êtes pas à l'origine de cette inscription ? Répondez à cet e-mail.</p>`
@@ -265,14 +274,21 @@ async function inscription(body, event) {
     mdp: await C.hacher(mdp), derniereConnexion: new Date().toISOString(),
     createdAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
+  const lot = admin.firestore().batch();
+  lot.create(comptes().doc(id), compte);
+  BQ.regler30j(lot, admin.firestore(), id, null);
   try {
-    await comptes().doc(id).create(compte);
+    await lot.commit();
   } catch (e) {
     if (e.code === 6 || /already exists/i.test(e.message)) return { status: 409, body: { error: 'Un espace client existe déjà avec cet e-mail : connectez-vous (ou « mot de passe oublié »).' } };
     throw e;
   }
 
-  try { await envoyerMail({ type: 'compte-bienvenue', ref: email, to: email, subject: 'Votre espace client AREPROG est ouvert', html: mailBienvenue(compte) }); } catch (e) { console.error('reparation : mail de bienvenue échoué —', e.message); }
+  try {
+    if (await mailClientAutorise(admin.firestore(), email, 'compte-mail')) {
+      await envoyerMail({ type: 'compte-bienvenue', ref: email, to: email, subject: 'Votre espace client AREPROG est ouvert', html: mailBienvenue(compte) });
+    }
+  } catch (e) { console.error('reparation : mail de bienvenue échoué —', e.message); }
   if (type === 'pro') {
     // Ouvert sans attendre ; l'atelier est simplement prévenu (fiche dans les Demandes de gestion).
     try {
@@ -310,10 +326,15 @@ async function connexion(body) {
   return { status: 200, body: { ok: true, jeton: C.jetonSession(id, c.mdp), compte: C.publicCompte(id, c) } };
 }
 
-async function oubli(body) {
+// `atelier` : lien demandé depuis la gestion, sans limite d'envoi.
+async function oubli(body, atelier) {
   const email = texte(body.email, 120).toLowerCase();
   const ok = { status: 200, body: { ok: true } }; // même réponse que le compte existe ou non
   if (!emailValide(email)) return ok;
+  // Compté avant de savoir si le compte existe : ce refus ne révèle rien.
+  if (!atelier && !(await mailClientAutorise(admin.firestore(), email, 'reinit-mail', 5))) {
+    return { status: 429, body: { error: 'Plusieurs liens ont déjà été demandés pour cette adresse aujourd\'hui. Regardez dans vos courriers indésirables, ou appelez-nous au 06 67 92 46 30.' } };
+  }
   const id = C.idCompte(email);
   const snap = await comptes().doc(id).get();
   if (!snap.exists) return ok;
@@ -323,7 +344,7 @@ async function oubli(body) {
   try {
     await envoyerMail({ type: 'compte-reinit', ref: email, to: email, subject: 'Nouveau mot de passe — espace client AREPROG',
       html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1a1c1f;max-width:600px;line-height:1.55">'
-        + `<p>Bonjour ${escape(c.prenom)},</p><p>Pour choisir un nouveau mot de passe, suivez ce lien (valable 1 heure, une seule fois) :</p>`
+        + `<p>${bonjour(c.prenom)}</p><p>Pour choisir un nouveau mot de passe, suivez ce lien (valable 1 heure, une seule fois) :</p>`
         + `<p><a href="${lien}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Choisir un nouveau mot de passe</a></p>`
         + '<p style="color:#666;font-size:13px">Vous n\'avez rien demandé ? Ignorez cet e-mail : votre mot de passe actuel reste valable.</p>'
         + '<p><strong>AREPROG</strong> — Biarritz</p></div>' });
@@ -728,7 +749,10 @@ async function demande(s, body, event, atelier) {
     return { status: 200, body: { ok: true, id: ref.id, dossier, clientNotified, pdf } };
   }
   try {
-    clientNotified = await envoyerMail({ type: 'reparation-client', ref: dossier, to: ct.email, subject: `Votre demande de prise en charge ${dossier}`, html: mailClient(lead), attachments: pj });
+    // Un garage peut confier plusieurs boîtiers dans la journée
+    if (await mailClientAutorise(admin.firestore(), ct.email, 'reparation-mail', 10)) {
+      clientNotified = await envoyerMail({ type: 'reparation-client', ref: dossier, to: ct.email, subject: `Votre demande de prise en charge ${dossier}`, html: mailClient(lead), attachments: pj });
+    }
   } catch (e) { console.error('reparation : mail client échoué —', e.message); }
   lead.clientNotified = clientNotified;
   try {

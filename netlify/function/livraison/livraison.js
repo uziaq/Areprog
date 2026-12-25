@@ -53,6 +53,7 @@ function cheminDemande(event) {
 const SC = require('../_lib/sendcloud');
 const SUIVI = require('../_lib/suivi');
 const MB = require('../_lib/mails-boutique');
+const { verifierAcces } = require('../_lib/acces-gestion');
 const { buildFiche } = require('../reparation/fiche');
 const REP = require('../../../reparation-data.js');
 
@@ -305,10 +306,8 @@ exports.handler = async (event) => {
     if (origin && !ALLOWED_ORIGINS.includes(origin)) return { statusCode: 403, headers: cors, body: JSON.stringify({ error: 'Origine non autorisée' }) };
 
     initFirebase();
-    const m = /^Bearer\s+(.+)$/i.exec(String(event.headers.authorization || event.headers.Authorization || '').trim());
-    let user = null;
-    if (m) { try { user = await admin.auth().verifyIdToken(m[1]); } catch (e) { console.warn('livraison : jeton refusé —', e.code || e.message); } }
-    if (!user) return { statusCode: 401, headers: cors, body: JSON.stringify({ error: 'Authentification requise' }) };
+    const { user, status, error } = await verifierAcces(admin.auth(), event.headers.authorization || event.headers.Authorization);
+    if (!user) return { statusCode: status, headers: cors, body: JSON.stringify({ error }) };
 
     let body;
     try { body = JSON.parse(corpsBrut(event) || '{}'); } catch (e) { return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'JSON invalide' }) }; }

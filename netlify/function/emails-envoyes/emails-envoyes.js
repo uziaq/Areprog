@@ -18,6 +18,7 @@
 
 const admin = require('firebase-admin');
 const MA = require('../_lib/mails-auto');
+const { verifierAcces } = require('../_lib/acces-gestion');
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
 const COLLECTION = 'emailsEnvoyes';
@@ -36,18 +37,6 @@ function initAdmin() {
   const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
   admin.initializeApp({ credential: admin.credential.cert(sa) });
   ready = true;
-}
-
-async function requireAuth(event) {
-  const header = event.headers.authorization || event.headers.Authorization || '';
-  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
-  if (!match) return null;
-  try {
-    return await admin.auth().verifyIdToken(match[1]);
-  } catch (e) {
-    console.warn('emails-envoyes: jeton refusé —', e.code || e.message);
-    return null;
-  }
 }
 
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -129,10 +118,8 @@ exports.handler = async function (event) {
   try {
     initAdmin();
 
-    const caller = await requireAuth(event);
-    if (!caller) {
-      return { statusCode: 401, headers: cors, body: JSON.stringify({ error: 'Authentification requise' }) };
-    }
+    const { user: caller, status, error } = await verifierAcces(admin.auth(), event.headers.authorization || event.headers.Authorization);
+    if (!caller) return { statusCode: status, headers: cors, body: JSON.stringify({ error }) };
 
     const db = admin.firestore();
     const apiKey = process.env.RESEND_API_KEY;
