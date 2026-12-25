@@ -112,6 +112,7 @@ function poserLiens() {
     if (!url || el._lien === url) return;
     el._lien = url;
     if (el.tagName === 'A') el.href = url;
+    if (el.tagName === 'IMG') el.src = url;
     if (el.matches('.veh-thumb, .veh-cover') && !el.style.backgroundImage) el.style.backgroundImage = 'url("' + url + '")';
   });
   var chemins = Object.keys(manque).slice(0, 200);
@@ -138,6 +139,135 @@ function contenuFichier(coche) {
   return appelFichiers({ action: 'contenu', chemin: coche.dataset.chemin }).then(function(j) { return j.contenu; }, function(e) {
     throw new Error('« ' + coche.dataset.name + ' » : ' + messageErreur(e));
   });
+}
+
+// ── Fichiers d'une fiche (parc auto, client, véhicule d'un client) ──────────
+// Ajouté, retiré ou mis en couverture, un fichier l'est aussitôt dans la fiche, sans attendre
+// « Enregistrer » : fermer la fenêtre ne perd rien, et une fenêtre restée ouverte sur un autre
+// appareil n'efface rien. Seule une fiche pas encore enregistrée garde les siens dans `neuf`,
+// repris à l'enregistrement.
+// Chaque liste affichée a sa source, zone._s = { col, id, veh, champ, neuf, envois } ;
+// veh = { id, base } pour le véhicule d'un client ; envois = fichiers en cours d'envoi.
+
+// La fiche (ou le véhicule) de la source dans cette liste, s'il y est déjà
+function porteur(s, liste) {
+  var x = liste.find(function(f) { return String(f.id) === String(s.id); });
+  if (!x || !s.veh) return x;
+  x.vehs = vehsDe(x);
+  return vehDeFiche(x.vehs, s.veh);
+}
+
+// Les véhicules les plus anciens n'ont pas d'identifiant : ils reçoivent celui du formulaire
+function vehDeFiche(vehs, veh) {
+  var v = vehs.find(function(x) { return x.id === veh.id; }) || vehs.find(function(x) {
+    return !x.id && ['vm', 'vmo', 'vim'].every(function(k) { return (x[k] || '') === (veh.base[k] || ''); });
+  });
+  if (v) v.id = veh.id;
+  return v;
+}
+
+function fichiersDe(s) {
+  var x = porteur(s, lireListe(s.col));
+  return x ? x[s.champ] || [] : s.neuf;
+}
+
+function majFichiers(s, modifier) {
+  var l = lireListe(s.col), x = porteur(s, l);
+  if (!x) { s.neuf = modifier(s.neuf); return; }
+  x[s.champ] = modifier(x[s.champ] || []);
+  ecrireListe(s.col, l);
+}
+
+function poserFichiers(zone, s) {
+  zone.classList.add('fichiers');
+  zone._s = Object.assign({ envois: 0 }, s);
+  afficherFichiers(zone);
+}
+
+function afficherFichiers(zone) {
+  var s = zone._s, l = fichiersDe(s), parc = s.col === 'vehicules', types = parc ? DOC_TYPES : CLIENT_DOC_TYPES, couv = parc && vehCover({ photos: l });
+  var geste = function(fn, ic, texte, libelle, plus) {
+    return '<button type="button" onclick="' + fn + '(this)" aria-label="' + libelle + '"' + (plus || '') + (parc ? ' title="' + texte + '">' + icone(ic) : '>' + texte) + '</button>';
+  };
+  zone._vu = JSON.stringify(l);
+  zone.innerHTML = l.map(function(f) {
+    if (s.champ === 'photos') return '<div class="veh-thumb' + (f === couv ? ' cover' : '') + '"' + attrFichier(f) + '><div class="veh-thumb-acts">'
+      + (parc ? geste('couvrirFichier', 'star', 'Photo principale', 'Photo principale', ' aria-pressed="' + (f === couv) + '"') : '')
+      + geste('voirFichier', 'external', 'Ouvrir', 'Ouvrir la photo') + geste('retirerFichier', 'trash', 'Retirer', 'Retirer la photo') + '</div></div>';
+    return '<div class="veh-doc"><a' + attrFichier(f) + ' target="_blank" rel="noopener">' + escHtml(f.name || 'Fichier') + '</a>'
+      + (s.champ === 'documents' ? '<span class="etat">' + escHtml(types[f.type] || 'Autre') + '</span>' : '')
+      + '<button type="button" class="ibtn ibtn-s is-rouge" onclick="retirerFichier(this)" aria-label="Retirer ce fichier">' + icone('x') + '</button></div>';
+  }).join('');
+}
+
+// Fichiers ajoutés ou retirés sur un autre appareil pendant que la fenêtre est ouverte
+function relireFichiers() {
+  document.querySelectorAll('.fen.open .fichiers').forEach(function(z) { if (JSON.stringify(fichiersDe(z._s)) !== z._vu) afficherFichiers(z); });
+}
+
+function fichierDuBouton(btn) {
+  var e = btn.closest('.veh-thumb,.veh-doc'), chemin = (e.querySelector('a') || e).getAttribute('data-fichier');
+  return { zone: e.parentNode, f: fichiersDe(e.parentNode._s).find(function(f) { return f.path === chemin; }) || { path: chemin } };
+}
+
+function voirFichier(btn) { ouvrirFichier(fichierDuBouton(btn).f); }
+
+function couvrirFichier(btn) {
+  var x = fichierDuBouton(btn);
+  majFichiers(x.zone._s, function(l) { return l.map(function(p) { return Object.assign({}, p, { cover: p.path === x.f.path }); }); });
+  afficherFichiers(x.zone);
+}
+
+function retirerFichier(btn) {
+  var x = fichierDuBouton(btn), s = x.zone._s, rang;
+  var changer = function(modifier) { majFichiers(s, modifier); if (x.zone._s === s) afficherFichiers(x.zone); };
+  changer(function(l) { return l.filter(function(p, i) { if (p.path === x.f.path) rang = i; return p.path !== x.f.path; }); });
+  toast('Fichier retiré de la fiche', 'info', { detail: x.f.name, action: { texte: 'Annuler', fn: function() { changer(function(l) { return l.slice(0, rang).concat([x.f], l.slice(rang)); }); } } });
+}
+
+// Envoie des fichiers l'un après l'autre et les inscrit dans la liste affichée par `zone` ;
+// `etat` montre l'avancement. preparer(fichier) → { contentType, fileBase64, filename } ;
+// `plus` : ce que la fiche garde avec le chemin et le nom.
+async function envoyerFichiers(input, etat, zone, mots, preparer, plus) {
+  var files = Array.prototype.slice.call(input.files || []), s = zone._s, i = 0;
+  // Fenêtre fermée ou rouverte sur une autre fiche entre-temps : seul un échec est encore signalé
+  var dire = function(msg, type) {
+    if (zone._s === s && zone.closest('.fen.open')) direEtat(etat, msg, type);
+    else if (type === 'ko') toast('Fichier non envoyé', 'erreur', { detail: msg });
+  };
+  input.value = '';
+  if (!files.length) return;
+  s.envois += files.length;
+  try {
+    for (; i < files.length; i++, s.envois--) {
+      dire('Envoi ' + (i + 1) + ' sur ' + files.length + '…');
+      var corps = await preparer(files[i]);
+      var res = await uploadVehFile(Object.assign({ kind: s.champ.slice(0, -1), vehiculeId: String(s.veh ? s.veh.id : s.id) }, s.col === 'clients' && !s.veh ? { entity: 'client' } : {}, corps));
+      majFichiers(s, function(l) { return l.concat([Object.assign({ path: res.path, name: corps.filename }, plus)]); });
+      if (zone._s === s) afficherFichiers(zone);
+    }
+    dire((files.length > 1 ? files.length + ' ' + mots[1] : '1 ' + mots[0]) + (porteur(s, lireListe(s.col)) ? '' : ' : enregistrez la fiche pour ' + (files.length > 1 ? 'les' : 'le') + ' garder'), 'ok');
+  } catch (e) {
+    s.envois -= files.length - i;
+    dire(e.message, 'ko');
+  }
+}
+
+// Ferme une fenêtre de saisie. Des fichiers qui n'ont encore aucune fiche : la question est posée avant.
+function fermerSaisie(id) {
+  var m = $(id), n = 0, fermer = function() { m.classList.remove('open'); };
+  m.querySelectorAll('.fichiers').forEach(function(z) { if (!porteur(z._s, lireListe(z._s.col))) n += z._s.neuf.length + z._s.envois; });
+  if (!n) { fermer(); return; }
+  confirmer('Fermer sans enregistrer ?', { texte: (n > 1 ? 'Les ' + n + ' fichiers ajoutés ne seront' : 'Le fichier ajouté ne sera') + ' dans aucune fiche.', ok: 'Fermer quand même', annuler: 'Revenir à la fiche', danger: true })
+    .then(function(oui) { if (oui) fermer(); });
+}
+
+// Une fiche a pu changer ailleurs depuis l'ouverture de la fenêtre : seuls les champs modifiés
+// ici (lus à l'ouverture, `depart`, puis à l'enregistrement, `lu`) remplacent ceux de la fiche du moment.
+function reporter(fiche, depart, lu) {
+  var r = Object.assign({}, fiche);
+  Object.keys(lu).forEach(function(k) { if (JSON.stringify(lu[k]) !== JSON.stringify(depart[k])) r[k] = lu[k]; });
+  return r;
 }
 
 // Au chargement : session encore valide → connecter directement
@@ -395,13 +525,11 @@ function addVehicleRow(data) {
   div.className = 'vehc veh-row';
   div.dataset.vehId = data.id || ('cv' + Date.now() + id);
   div._base = data;
-  div._photos = (data.photos || []).slice();
-  div._videos = (data.videos || []).slice();
   var champ = function(cle, libelle, extra) {
     return '<div class="fr"><label for="vr-' + id + '-' + cle + '">' + libelle + '</label>'
       + '<input class="vr-' + cle + '" id="vr-' + id + '-' + cle + '" type="text" autocomplete="off" value="' + escHtml(data[cle]) + '"' + (extra || '') + '/></div>';
   };
-  var plus = data.notes || div._photos.length || div._videos.length;
+  var plus = data.notes || (data.photos || []).length || (data.videos || []).length;
   div.innerHTML =
     '<div class="vehc-tete"><span>Véhicule</span><button type="button" class="ibtn ibtn-s is-rouge" onclick="removeVehRow(this)" aria-label="Retirer ce véhicule" title="Retirer ce véhicule">' + icone('trash') + '</button></div>'
     + '<div class="fr2">' + champ('vm', 'Marque') + champ('vmo', 'Modèle') + '</div>'
@@ -417,136 +545,31 @@ function addVehicleRow(data) {
       + '</div>'
     + '</details>';
   vl.appendChild(div);
-  renderVehRowPhotos(div);
-  renderVehRowVideos(div);
-}
-
-function renderVehRowPhotos(row) {
-  var el = row.querySelector('.vr-photo-list');
-  if (!el) return;
-  el.innerHTML = (row._photos || []).map(function(p, i) {
-    return '<div class="veh-thumb"' + attrFichier(p) + '>'
-      + '<div class="veh-thumb-acts">'
-        + '<button type="button" onclick="openClientVehPhoto(this,' + i + ')">Ouvrir</button>'
-        + '<button type="button" onclick="removeClientVehPhoto(this,' + i + ')">Retirer</button>'
-      + '</div></div>';
-  }).join('');
-}
-
-// Envoi de fichiers l'un après l'autre, avec l'avancement affiché dans `zone`.
-// `mots` : [singulier, pluriel] du message final.
-async function envoyerFichiers(input, zone, mots, un) {
-  var files = Array.prototype.slice.call(input.files || []);
-  input.value = '';
-  if (!files.length) return;
-  for (var i = 0; i < files.length; i++) {
-    direEtat(zone, 'Envoi ' + (i + 1) + ' sur ' + files.length + '…');
-    try { await un(files[i]); }
-    catch(e) { direEtat(zone, e.message, 'ko'); return; }
-  }
-  direEtat(zone, files.length > 1 ? files.length + ' ' + mots[1] : '1 ' + mots[0], 'ok');
-}
-
-function openClientVehPhoto(btn, i) {
-  var row = btn.closest('.veh-row');
-  if (row && row._photos[i]) ouvrirFichier(row._photos[i]);
-}
-
-function removeClientVehPhoto(btn, i) {
-  var row = btn.closest('.veh-row');
-  if (!row) return;
-  row._photos.splice(i, 1);
-  renderVehRowPhotos(row);
-}
-
-// Photos d'un véhicule client → Firebase Storage (même fonction Netlify que le
-// module Parc auto)
-function uploadClientVehPhotos(input) {
-  var row = input.closest('.veh-row');
-  return envoyerFichiers(input, row.querySelector('.vr-etat'), ['photo ajoutée', 'photos ajoutées'], async function(f) {
-    var img = await resizeImage(f, 1600);
-    var ct  = img ? img.contentType : (f.type || '');
-    if (!UPLOAD_EXT[ct]) throw new Error('Format non accepté : ' + (f.name || 'photo'));
-    var name = safeUploadName(f.name || 'photo', UPLOAD_EXT[ct]);
-    var res = await uploadVehFile({ fileBase64: img ? img.base64 : await fileToBase64(f), contentType: ct, kind: 'photo', vehiculeId: row.dataset.vehId, filename: name });
-    row._photos.push({ path: res.path, name: name });
-    renderVehRowPhotos(row);
+  div._depart = lireVehRow(div);
+  [['photos', '.vr-photo-list'], ['videos', '.vr-video-list']].forEach(function(x) {
+    poserFichiers(div.querySelector(x[1]), { col: 'clients', id: acDraftId, veh: { id: div.dataset.vehId, base: data }, champ: x[0], neuf: data[x[0]] || [] });
   });
 }
 
-// Formats vidéo acceptés par upload-vehicule, et taille max associée : la
-// fonction Netlify reçoit le fichier encodé en base64 dans le corps JSON de
-// la requête, plafonné à ~6 Mo par Netlify — d'où cette limite bien plus
-// basse que pour un fichier stocké tel quel.
-var UPLOAD_VIDEO_EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
-var MAX_VIDEO_UPLOAD_BYTES = 4 * 1024 * 1024;
-
-function renderVehRowVideos(row) {
-  var el = row.querySelector('.vr-video-list');
-  if (!el) return;
-  el.innerHTML = (row._videos || []).map(function(v, i) {
-    return '<div class="veh-doc">'
-      + '<a' + attrFichier(v) + ' target="_blank" rel="noopener">' + escHtml(v.name || 'Vidéo') + '</a>'
-      + '<button type="button" class="ibtn ibtn-s is-rouge" onclick="removeClientVehVideo(this,' + i + ')" aria-label="Retirer cette vidéo">' + icone('x') + '</button>'
-      + '</div>';
-  }).join('');
+function lireVehRow(row) {
+  var v = {};
+  ['vm', 'vmo', 'vmot', 'van', 'vim', 'notes'].forEach(function(k) { v[k] = row.querySelector('.vr-' + k).value.trim(); });
+  return v;
 }
 
-function removeClientVehVideo(btn, i) {
-  var row = btn.closest('.veh-row');
-  if (!row) return;
-  row._videos.splice(i, 1);
-  renderVehRowVideos(row);
+function uploadClientVehPhotos(input) {
+  var row = input.closest('.veh-row');
+  return envoyerFichiers(input, row.querySelector('.vr-etat'), row.querySelector('.vr-photo-list'), ['photo ajoutée', 'photos ajoutées'], preparerPhoto);
 }
 
 function uploadClientVehVideos(input) {
   var row = input.closest('.veh-row');
-  return envoyerFichiers(input, row.querySelector('.vr-etat'), ['vidéo ajoutée', 'vidéos ajoutées'], async function(f) {
-    var ct = f.type || '';
-    if (!UPLOAD_VIDEO_EXT[ct]) throw new Error('Format non accepté : ' + (f.name || 'vidéo') + ' (MP4 ou MOV uniquement)');
-    if (f.size > MAX_VIDEO_UPLOAD_BYTES) throw new Error((f.name || 'La vidéo') + ' dépasse 4 Mo : raccourcissez-la avant de l\'envoyer.');
-    var name = safeUploadName(f.name || 'video', UPLOAD_VIDEO_EXT[ct]);
-    var res = await uploadVehFile({ fileBase64: await fileToBase64(f), contentType: ct, kind: 'video', vehiculeId: row.dataset.vehId, filename: name });
-    row._videos.push({ path: res.path, name: name });
-    renderVehRowVideos(row);
-  });
+  return envoyerFichiers(input, row.querySelector('.vr-etat'), row.querySelector('.vr-video-list'), ['vidéo ajoutée', 'vidéos ajoutées'], preparerVideo);
 }
 
-// ── Fichiers rattachés directement à la fiche client (hors véhicule) ────────
-// acDocs reflète le formulaire ouvert ; acDraftId identifie le dossier de
-// stockage Firebase (id du client existant, ou un id généré à l'ouverture du
-// formulaire pour un nouveau client — repris comme id définitif à l'enregistrement
-// pour que les fichiers déjà envoyés restent associés au bon client).
-var acDocs = [];
-var acDraftId = null;
-
-function renderAcDocs() {
-  var el = $('ac-doc-list');
-  if (!el) return;
-  el.innerHTML = acDocs.map(function(d, i) {
-    return '<div class="veh-doc">'
-      + '<a' + attrFichier(d) + ' target="_blank" rel="noopener">' + escHtml(d.name || 'fichier') + '</a>'
-      + '<span class="etat">' + escHtml(CLIENT_DOC_TYPES[d.type] || 'Autre') + '</span>'
-      + '<button type="button" class="ibtn ibtn-s is-rouge" onclick="removeAcDoc(' + i + ')" aria-label="Retirer ce fichier">' + icone('x') + '</button>'
-      + '</div>';
-  }).join('');
-}
-
-function removeAcDoc(i) {
-  acDocs.splice(i, 1);
-  renderAcDocs();
-}
-
+// Fichiers rattachés au client lui-même, hors véhicule
 function uploadClientDocs(input) {
-  var type = $('ac-doc-type').value;
-  return envoyerFichiers(input, $('ac-doc-status'), ['fichier ajouté', 'fichiers ajoutés'], async function(f) {
-    var prep = await prepareDocUpload(f);
-    var ct   = prep.contentType;
-    var name = safeUploadName(f.name || 'fichier', UPLOAD_EXT[ct]);
-    var res = await uploadVehFile({ fileBase64: prep.base64, contentType: ct, kind: 'document', entity: 'client', vehiculeId: String(acDraftId), filename: name });
-    acDocs.push({ path: res.path, name: name, type: type });
-    renderAcDocs();
-  });
+  return envoyerFichiers(input, $('ac-doc-status'), $('ac-doc-list'), ['fichier ajouté', 'fichiers ajoutés'], preparerDoc, { type: $('ac-doc-type').value });
 }
 
 // Véhicules d'une fiche client (anciennes fiches : un seul véhicule à la racine)
@@ -554,6 +577,11 @@ function vehsDe(cl) {
   if (!cl) return [];
   return cl.vehs && cl.vehs.length ? cl.vehs
     : cl.vm || cl.vmo || cl.vim ? [{ vm: cl.vm || '', vmo: cl.vmo || '', vmot: cl.vmot || '', van: cl.van || '', vim: cl.vim || '' }] : [];
+}
+
+// Format d'origine, lu par le connecteur : les champs à plat reflètent le premier véhicule
+function refleterVeh(cl) {
+  ['vm', 'vmo', 'vmot', 'van', 'vim'].forEach(function(k) { cl[k] = (cl.vehs[0] || {})[k] || ''; });
 }
 
 function nomVeh(v) {
@@ -2307,13 +2335,13 @@ function isCaHidden() {
 //  CARNET CLIENTS
 // ============================================================
 var editClientId = null;
+var acDraftId = null; // identifiant de la fiche ouverte ou à venir : ses fichiers sont rangés sous ce nom dès leur envoi
+var acDepart = null;  // champs à l'ouverture (voir reporter)
+var acVehs = [];      // véhicules présents à l'ouverture : { id, base }
 
 function ouvrirFormClient(cl) {
   editClientId = cl ? cl.id : null;
-  // Identifiant choisi dès l'ouverture : les fichiers envoyés avant
-  // l'enregistrement sont rangés dans le dossier de ce client.
   acDraftId = cl ? cl.id : Date.now();
-  acDocs = cl ? (cl.documents || []).slice() : [];
   $('add-client-title').textContent = cl ? 'Modifier ' + cl.nom : 'Nouveau client';
   cl = cl || {};
   [['ac-nom', 'nom'], ['ac-tel', 'tel'], ['ac-email', 'email'], ['ac-adr', 'adr'], ['ac-ville', 'ville'], ['ac-siret', 'siret'], ['ac-tva', 'tvaIntra']]
@@ -2322,14 +2350,16 @@ function ouvrirFormClient(cl) {
   toggleAcPro();
   $('ac-veh-list').innerHTML = '';
   if (vehsDe(cl).length) vehsDe(cl).forEach(addVehicleRow); else addVehicleRow();
-  renderAcDocs();
+  acVehs = Array.prototype.map.call(document.querySelectorAll('#ac-veh-list .veh-row'), function(row) { return { id: row.dataset.vehId, base: row._base }; });
+  poserFichiers($('ac-doc-list'), { col: 'clients', id: acDraftId, champ: 'documents', neuf: cl.documents || [] });
   direEtat($('ac-doc-status'), '');
+  acDepart = lireFormClient(editClientId ? cl : null);
   $('add-client-modal').classList.add('open');
   if (!editClientId && !estMobile()) $('ac-nom').focus();
 }
 
 function openAddClientModal() { ouvrirFormClient(null); }
-function closeAddClientModal() { $('add-client-modal').classList.remove('open'); }
+function closeAddClientModal() { fermerSaisie('add-client-modal'); }
 
 // Client professionnel : affiche SIRET / TVA intracom. (repris sur les devis/factures).
 function toggleAcPro() {
@@ -2344,34 +2374,45 @@ function editClient(cid) {
   if (cl) ouvrirFormClient(cl);
 }
 
+// Ce que contient la fenêtre. cl : la fiche du moment (null : nouvelle fiche), d'où viennent les
+// véhicules ajoutés ailleurs depuis l'ouverture.
+function lireFormClient(cl) {
+  var val = function(id) { return $(id).value.trim(); }, pro = $('ac-type').value === 'pro', enPlace = vehsDe(cl), vehs = [];
+  var connus = acVehs.map(function(x) { return vehDeFiche(enPlace, x); });
+  document.querySelectorAll('#ac-veh-list .veh-row').forEach(function(row) {
+    var lu = lireVehRow(row), listes = [row.querySelector('.vr-photo-list')._s, row.querySelector('.vr-video-list')._s];
+    var v = reporter(Object.assign({}, row._depart, row._base, vehDeFiche(enPlace, { id: row.dataset.vehId, base: row._base })), row._depart, lu);
+    v.id = row.dataset.vehId;
+    listes.forEach(function(s) { v[s.champ] = fichiersDe(s); });
+    // Une ligne restée vide n'est pas un véhicule
+    if (Object.keys(lu).some(function(k) { return v[k]; }) || listes.some(function(s) { return s.envois || v[s.champ].length; })) vehs.push(v);
+  });
+  enPlace.forEach(function(v) { if (connus.indexOf(v) < 0) vehs.push(v); });
+  return {
+    nom: val('ac-nom'), tel: val('ac-tel'), email: val('ac-email'), adr: val('ac-adr'), ville: val('ac-ville'),
+    type: pro ? 'pro' : 'particulier', siret: pro ? val('ac-siret') : '', tvaIntra: pro ? val('ac-tva') : '', vehs: vehs
+  };
+}
+
 async function saveClient() {
-  var val = function(id) { return $(id).value.trim(); }, nom = val('ac-nom'), pro = $('ac-type').value === 'pro';
+  var nom = $('ac-nom').value.trim(), neuf = !editClientId;
   if (!nom) { champManquant('Indiquez le nom du client', 'ac-nom'); return; }
-  var clients = loadClients(), neuf = !editClientId, ancien = neuf ? null : clients.find(function(c) { return c.id === editClientId; });
   // Une fiche au même nom, téléphone ou e-mail existe peut-être déjà
-  var jumeau = neuf && clientDuDoc({ cn: nom, ct: val('ac-tel'), ce: val('ac-email') }, clients);
-  if (jumeau && !await confirmer(jumeau.nom + ' est déjà dans votre carnet', { texte: [jumeau.tel, jumeau.email, jumeau.ville].filter(Boolean).join(' · ') + '\nCréer quand même une deuxième fiche ?', ok: 'Créer quand même', annuler: 'Ouvrir la fiche' })) {
-    closeAddClientModal();
+  var jumeau = neuf && clientDuDoc({ cn: nom, ct: $('ac-tel').value.trim(), ce: $('ac-email').value.trim() }, loadClients()), recus = [];
+  if (jumeau) document.querySelectorAll('#add-client-modal .fichiers').forEach(function(z) { recus = recus.concat(z._s.neuf); });
+  if (jumeau && !await confirmer(jumeau.nom + ' est déjà dans votre carnet', { texte: [jumeau.tel, jumeau.email, jumeau.ville].filter(Boolean).join(' · ') + '\nCréer quand même une deuxième fiche ?' + (recus.length ? ' Si vous ouvrez la première, les fichiers ajoutés y seront rangés.' : ''), ok: 'Créer quand même', annuler: 'Ouvrir la fiche' })) {
+    if (recus.length) majFichiers({ col: 'clients', id: jumeau.id, champ: 'documents' }, function(l) { return l.concat(recus.map(function(f) { return Object.assign({ type: 'autre' }, f); })); });
+    $('add-client-modal').classList.remove('open');
     ouvrirClient(jumeau.id);
     return;
   }
-  var vehs = [];
-  document.querySelectorAll('#ac-veh-list .veh-row').forEach(function(row) {
-    var v = Object.assign({}, row._base, { id: row.dataset.vehId, photos: row._photos || [], videos: row._videos || [] });
-    ['vm', 'vmo', 'vmot', 'van', 'vim', 'notes'].forEach(function(k) { v[k] = row.querySelector('.vr-' + k).value.trim(); });
-    if (v.vm || v.vmo || v.vim) vehs.push(v);
-  });
-  var v1 = vehs[0] || {};
-  // Les champs absents du formulaire (notes, dernier e-mail…) sont conservés ;
-  // vm, vmo… reflètent le premier véhicule (format d'origine, lu par le connecteur).
-  var cl = Object.assign({}, ancien, {
-    id: editClientId || acDraftId, nom: nom, tel: val('ac-tel'), email: val('ac-email'), adr: val('ac-adr'), ville: val('ac-ville'),
-    type: pro ? 'pro' : 'particulier', siret: pro ? val('ac-siret') : '', tvaIntra: pro ? val('ac-tva') : '',
-    vm: v1.vm || '', vmo: v1.vmo || '', vmot: v1.vmot || '', van: v1.van || '', vim: v1.vim || '',
-    vehs: vehs, documents: acDocs
-  });
+  // Les champs absents du formulaire (notes, documents, dernier e-mail…) sont conservés
+  var clients = loadClients(), ancien = clients.find(function(c) { return c.id === acDraftId; }), lu = lireFormClient(ancien);
+  var cl = ancien ? reporter(ancien, acDepart, lu) : Object.assign({ id: acDraftId, documents: $('ac-doc-list')._s.neuf }, lu);
+  cl.vehs = lu.vehs;
+  refleterVeh(cl);
   saveClients(ancien ? clients.map(function(c) { return c.id === cl.id ? cl : c; }) : [cl].concat(clients));
-  closeAddClientModal();
+  $('add-client-modal').classList.remove('open');
   toast(neuf ? 'Client ajouté' : 'Fiche enregistrée', 'ok', { detail: nom });
   if (neuf && (ongletCourant() === 'carnet' || ongletCourant() === 'client')) ouvrirClient(cl.id);
   else rafraichir();
@@ -2469,8 +2510,7 @@ function clientAVehicule(cl, v) {
 
 function ajouterVehiculeAuClient(cl, v) {
   cl.vehs = vehsDe(cl).concat([{ id: 'cv' + Date.now(), vm: v.vm, vmo: v.vmo, vmot: v.vmot, van: v.van, vim: v.vim, notes: '', photos: [], videos: [] }]);
-  // Format d'origine : les champs à plat reflètent le premier véhicule
-  ['vm', 'vmo', 'vmot', 'van', 'vim'].forEach(function(k) { cl[k] = cl.vehs[0][k] || ''; });
+  refleterVeh(cl);
 }
 
 // ============================================================
@@ -4953,8 +4993,7 @@ var CLIENT_DOC_TYPES = {
 var parcFilter    = '';
 var vehModalId    = null;   // id du véhicule ouvert (existant ou futur)
 var vehIsNew      = true;
-var vehPhotos     = [];
-var vehDocs       = [];
+var vehDepart     = null;   // champs à l'ouverture (voir reporter)
 var vehExpSeq     = 0;
 
 // ── Persistance ──────────────────────────────────────────────
@@ -5039,23 +5078,20 @@ function openVehModal(id) {
     var x = v[c[1] || c[0]];
     $('v-' + c[0]).value = x != null && x !== '' ? x : c[2] || '';
   });
-  vehPhotos = (v.photos || []).slice();
-  vehDocs = (v.documents || []).slice();
+  poserFichiers($('veh-photo-list'), { col: 'vehicules', id: vehModalId, champ: 'photos', neuf: v.photos || [] });
+  poserFichiers($('veh-doc-list'), { col: 'vehicules', id: vehModalId, champ: 'documents', neuf: v.documents || [] });
   direEtat($('veh-photo-status'), '');
   direEtat($('veh-doc-status'), '');
   $('veh-exp-list').innerHTML = '';
   vehExpSeq = 0;
   (v.expenses || []).forEach(function(e) { addExpRow(e); });
-  renderVehPhotos();
-  renderVehDocs();
+  vehDepart = lireFormVeh();
   refreshVehRecap();
   $('veh-modal').classList.add('open');
   $('veh-modal').querySelector('.fen-c').scrollTop = 0;
 }
 
-function closeVehModal() {
-  $('veh-modal').classList.remove('open');
-}
+function closeVehModal() { fermerSaisie('veh-modal'); }
 
 function onVehStatusChange() {
   if ($('v-status').value === 'vendu' && !$('v-sale-date').value) $('v-sale-date').value = today();
@@ -5115,19 +5151,24 @@ function refreshVehRecap() {
 }
 
 // ── Enregistrement / suppression ─────────────────────────────
-function saveVehFromModal() {
+function lireFormVeh() {
   var txt = function(k) { return $('v-' + k).value.trim(); }, ent = function(k) { return txt(k) ? parseInt(txt(k), 10) : null; };
-  if (!txt('brand')) { champManquant('Indiquez la marque', 'v-brand'); return; }
-  if (!txt('model')) { champManquant('Indiquez le modèle', 'v-model'); return; }
-  if (txt('sale-price') && !txt('sale-date')) $('v-sale-date').value = today();
-  var avant = loadVehicules().find(function(x) { return String(x.id) === String(vehModalId); }) || { created_at: new Date().toISOString() };
-  var v = Object.assign({}, avant, {
-    id: vehModalId, brand: txt('brand'), model: txt('model'), year: ent('year'), plate: txt('plate').toUpperCase(), vin: txt('vin').toUpperCase(), mileage: ent('mileage'), status: txt('status'),
+  return {
+    brand: txt('brand'), model: txt('model'), year: ent('year'), plate: txt('plate').toUpperCase(), vin: txt('vin').toUpperCase(), mileage: ent('mileage'), status: txt('status'),
     purchase_date: txt('purchase-date'), purchase_price: parseFloat(txt('purchase-price')) || 0, sale_date: txt('sale-date'), sale_price: txt('sale-price') === '' ? null : parseFloat(txt('sale-price')) || 0,
-    notes: txt('notes'), expenses: collectExpenses(), photos: vehPhotos, documents: vehDocs
-  });
+    notes: txt('notes'), expenses: collectExpenses()
+  };
+}
+
+function saveVehFromModal() {
+  if (!$('v-brand').value.trim()) { champManquant('Indiquez la marque', 'v-brand'); return; }
+  if (!$('v-model').value.trim()) { champManquant('Indiquez le modèle', 'v-model'); return; }
+  if ($('v-sale-price').value.trim() && !$('v-sale-date').value) $('v-sale-date').value = today();
+  var avant = loadVehicules().find(function(x) { return String(x.id) === String(vehModalId); });
+  var v = avant ? reporter(avant, vehDepart, lireFormVeh())
+    : Object.assign({ id: vehModalId, created_at: new Date().toISOString(), photos: $('veh-photo-list')._s.neuf, documents: $('veh-doc-list')._s.neuf }, lireFormVeh());
   persistVehicule(v);
-  closeVehModal();
+  $('veh-modal').classList.remove('open');
   renderParc();
   var marge = vehMarge(v);
   toast(vehIsNew ? 'Véhicule ajouté' : 'Véhicule enregistré', 'ok', { detail: vehLabel(v) + ' · ' + (marge === null ? 'prix de revient ' + fmt(vehRevient(v)) : 'marge ' + fmt(marge)) });
@@ -5137,7 +5178,7 @@ async function deleteVehicule() {
   var v = loadVehicules().find(function(x) { return String(x.id) === String(vehModalId); });
   if (!v || !await confirmer('Supprimer ' + vehLabel(v) + ' ?', { texte: 'Ses frais, ses photos et ses documents seront supprimés aussi.', ok: 'Supprimer', danger: true })) return;
   supprimerFiche('vehicules', v.id);
-  closeVehModal();
+  $('veh-modal').classList.remove('open');
   renderParc();
   toast('Véhicule supprimé', 'ok', { action: { texte: 'Annuler', fn: function() { persistVehicule(v); renderParc(); } } });
 }
@@ -5216,62 +5257,35 @@ function uploadVehFile(payload) {
   });
 }
 
+async function preparerPhoto(f) {
+  var img = await resizeImage(f, 1600), ct = img ? img.contentType : f.type || '';
+  if (!UPLOAD_EXT[ct]) throw new Error('Format non accepté : ' + (f.name || 'photo'));
+  return { contentType: ct, fileBase64: img ? img.base64 : await fileToBase64(f), filename: safeUploadName(f.name || 'photo', UPLOAD_EXT[ct]) };
+}
+
+async function preparerDoc(f) {
+  var prep = await prepareDocUpload(f);
+  return { contentType: prep.contentType, fileBase64: prep.base64, filename: safeUploadName(f.name || 'document', UPLOAD_EXT[prep.contentType]) };
+}
+
+// La fonction Netlify reçoit le fichier en base64 dans un corps JSON plafonné à ~6 Mo :
+// une vidéo, qu'on ne sait pas réduire ici, ne peut pas dépasser 4 Mo.
+var UPLOAD_VIDEO_EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
+var MAX_VIDEO_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+async function preparerVideo(f) {
+  var ct = f.type || '';
+  if (!UPLOAD_VIDEO_EXT[ct]) throw new Error('Format non accepté : ' + (f.name || 'vidéo') + ' (MP4 ou MOV uniquement)');
+  if (f.size > MAX_VIDEO_UPLOAD_BYTES) throw new Error((f.name || 'La vidéo') + ' dépasse 4 Mo : raccourcissez-la avant de l\'envoyer.');
+  return { contentType: ct, fileBase64: await fileToBase64(f), filename: safeUploadName(f.name || 'video', UPLOAD_VIDEO_EXT[ct]) };
+}
+
 function uploadVehPhotos(input) {
-  return envoyerFichiers(input, $('veh-photo-status'), ['photo ajoutée', 'photos ajoutées'], async function(f) {
-    var img = await resizeImage(f, 1600), ct = img ? img.contentType : f.type || '';
-    if (!UPLOAD_EXT[ct]) throw new Error('Format non accepté : ' + (f.name || 'photo'));
-    var name = safeUploadName(f.name || 'photo', UPLOAD_EXT[ct]);
-    var res = await uploadVehFile({ fileBase64: img ? img.base64 : await fileToBase64(f), contentType: ct, kind: 'photo', vehiculeId: String(vehModalId), filename: name });
-    vehPhotos.push({ path: res.path, name: name, cover: !vehPhotos.length });
-    renderVehPhotos();
-  });
+  return envoyerFichiers(input, $('veh-photo-status'), $('veh-photo-list'), ['photo ajoutée', 'photos ajoutées'], preparerPhoto);
 }
 
 function uploadVehDocs(input) {
-  var type = $('v-doc-type').value;
-  return envoyerFichiers(input, $('veh-doc-status'), ['document ajouté', 'documents ajoutés'], async function(f) {
-    var prep = await prepareDocUpload(f), name = safeUploadName(f.name || 'document', UPLOAD_EXT[prep.contentType]);
-    var res = await uploadVehFile({ fileBase64: prep.base64, contentType: prep.contentType, kind: 'document', vehiculeId: String(vehModalId), filename: name });
-    vehDocs.push({ path: res.path, name: name, type: type });
-    renderVehDocs();
-  });
-}
-
-function renderVehPhotos() {
-  $('veh-photo-list').innerHTML = vehPhotos.map(function(p, i) {
-    return '<div class="veh-thumb' + (p.cover ? ' cover' : '') + '"' + attrFichier(p) + '><div class="veh-thumb-acts">'
-      + '<button type="button" onclick="setVehCover(' + i + ')" aria-pressed="' + !!p.cover + '" aria-label="Photo principale" title="Photo principale">' + icone('star') + '</button>'
-      + '<button type="button" onclick="openVehPhoto(' + i + ')" aria-label="Ouvrir la photo" title="Ouvrir">' + icone('external') + '</button>'
-      + '<button type="button" onclick="removeVehPhoto(' + i + ')" aria-label="Retirer la photo" title="Retirer">' + icone('trash') + '</button></div></div>';
-  }).join('');
-}
-
-function openVehPhoto(i) {
-  if (vehPhotos[i]) ouvrirFichier(vehPhotos[i]);
-}
-
-function setVehCover(i) {
-  vehPhotos.forEach(function(p, j){ p.cover = (i === j); });
-  renderVehPhotos();
-}
-
-function removeVehPhoto(i) {
-  var wasCover = vehPhotos[i] && vehPhotos[i].cover;
-  vehPhotos.splice(i, 1);
-  if (wasCover && vehPhotos.length) vehPhotos[0].cover = true;
-  renderVehPhotos();
-}
-
-function renderVehDocs() {
-  $('veh-doc-list').innerHTML = vehDocs.map(function(d, i) {
-    return '<div class="veh-doc"><a' + attrFichier(d) + ' target="_blank" rel="noopener">' + escHtml(d.name || 'Document') + '</a><span class="etat">' + escHtml(DOC_TYPES[d.type] || 'Autre') + '</span>'
-      + '<button type="button" class="ibtn ibtn-s is-rouge" onclick="removeVehDoc(' + i + ')" aria-label="Retirer ce document">' + icone('x') + '</button></div>';
-  }).join('');
-}
-
-function removeVehDoc(i) {
-  vehDocs.splice(i, 1);
-  renderVehDocs();
+  return envoyerFichiers(input, $('veh-doc-status'), $('veh-doc-list'), ['document ajouté', 'documents ajoutés'], preparerDoc, { type: $('v-doc-type').value });
 }
 
 // ── Export CSV ───────────────────────────────────────────────

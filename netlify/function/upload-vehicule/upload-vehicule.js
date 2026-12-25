@@ -10,6 +10,8 @@
 //                                     → enregistre un fichier : {path, url, fin}
 // POST {action:'liens', chemins:[…]}  → {liens: {<chemin>: <url>}, fin}
 // POST {action:'contenu', chemin}     → {contenu} en base64, pour une pièce jointe
+// POST {action:'lister', suite}       → {fichiers: [[<chemin>, <empreinte>]…], suite}, 1000 par
+//                                       appel : la gestion y cherche ceux qu'aucune fiche ne cite
 // POST {action:'fermer', suite}       → retire l'accès public à tout ce que contient déjà
 //                                       le stockage, 100 fichiers par appel : {traites, suite}
 
@@ -80,6 +82,12 @@ async function contenu(chemin) {
   return { status: 200, body: { contenu: octets.toString('base64') } };
 }
 
+// L'empreinte (md5) sert à reconnaître un même fichier envoyé deux fois
+async function lister(suite) {
+  const [files, reste] = await admin.storage().bucket().getFiles({ maxResults: 1000, autoPaginate: false, pageToken: suite || undefined });
+  return { status: 200, body: { fichiers: files.filter((f) => CHEMIN.test(f.name)).map((f) => [f.name, f.metadata.md5Hash]), suite: (reste && reste.pageToken) || '' } };
+}
+
 // Avant de fermer quoi que ce soit : un fichier d'essai privé doit s'ouvrir avec un lien
 // temporaire et rester fermé sans lien. Renvoie ce qui cloche, ou ''.
 async function essaiPrive(bucket) {
@@ -141,9 +149,11 @@ exports.handler = async function(event) {
 
     const body        = JSON.parse(event.body || '{}');
     if (body.action) {
+      const suite = typeof body.suite === 'string' ? body.suite : '';
       const r = body.action === 'liens' ? await liens(body.chemins)
         : body.action === 'contenu' ? await contenu(body.chemin)
-        : body.action === 'fermer' ? await fermer(typeof body.suite === 'string' ? body.suite : '')
+        : body.action === 'lister' ? await lister(suite)
+        : body.action === 'fermer' ? await fermer(suite)
         : { status: 400, body: { error: 'Action inconnue' } };
       return { statusCode: r.status, headers: Object.assign({ 'Cache-Control': 'no-store' }, cors), body: JSON.stringify(r.body) };
     }
