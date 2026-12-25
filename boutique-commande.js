@@ -49,7 +49,7 @@
     $('ref-req').hidden = option() !== 'clonage';
   }
 
-  // ── 2. Véhicule : seulement les marques et modèles compatibles avec le calculateur choisi ──
+  // ── 2. Véhicule : seulement les marques, modèles et années compatibles avec le calculateur choisi ──
   var AUTRE = '__autre';
   var MARQUES2 = ['Alfa Romeo', 'Land Rover'];
   function decouper(m) {
@@ -80,12 +80,28 @@
     $('f-modele').disabled = !m;
     $('f-modele').innerHTML = m
       ? '<option value="">Choisir le modèle</option>' + liste.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '<option value="' + AUTRE + '">Autre version de ' + esc(m) + '…</option>'
-      : '<option value="">Choisissez d\'abord la marque</option>';
+      : '<option value="">D\'abord la marque</option>';
     if (avant && (liste.indexOf(avant) >= 0 || avant === AUTRE)) $('f-modele').value = avant;
     $('modele-autre').hidden = $('f-modele').value !== AUTRE;
+    remplirAnnees();
+  }
+  // Années où ce calculateur a été monté (un an de marge) et où le modèle a été
+  // vendu (vehicules-data.js). « Je ne sais pas » reste toujours possible.
+  function remplirAnnees() {
+    var V = window.AreprogVehicule, modele = $('f-modele').value, avant = $('f-annee').value;
+    var bornes = B.annees(produit()) || [1990, 9999], toutes = [], liste;
+    for (var a = new Date().getFullYear(); a >= 1990; a--) toutes.push(String(a));
+    function compatible(x) { return +x >= bornes[0] - 1 && +x <= bornes[1] + 1; }
+    liste = (V ? V.annees($('f-marque').value, modele === AUTRE ? '' : modele) : toutes).filter(compatible);
+    if (!liste.length) liste = toutes.filter(compatible);
+    $('f-annee').disabled = !modele;
+    $('f-annee').innerHTML = modele
+      ? '<option value="">Choisir l\'année</option>' + liste.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '<option value="">Je ne sais pas</option>'
+      : '<option value="">D\'abord le modèle</option>';
+    if (liste.indexOf(avant) >= 0) $('f-annee').value = avant;
   }
   $('f-marque').addEventListener('change', remplirModeles);
-  $('f-modele').addEventListener('change', function () { $('modele-autre').hidden = this.value !== AUTRE; if (!$('modele-autre').hidden) $('f-modele-autre').focus(); });
+  $('f-modele').addEventListener('change', function () { $('modele-autre').hidden = this.value !== AUTRE; remplirAnnees(); if (!$('modele-autre').hidden) $('f-modele-autre').focus(); });
   function modeleChoisi() { return $('f-modele').value === AUTRE ? $('f-modele-autre').value.trim() : $('f-modele').value; }
 
   // ── 3. Livraison ──

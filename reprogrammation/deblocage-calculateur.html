@@ -217,6 +217,7 @@
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
   <link rel="stylesheet" href="/services.css?v=20261206"/>
   <link rel="stylesheet" href="/contact.css?v=20261225"/>
+  <link rel="stylesheet" href="/vehicule-select.css?v=20261225"/>
   <link rel="stylesheet" href="/deblocage-calculateur.css?v=20261211"/>
 </head>
 <body data-page="deblocage-calculateur" data-universe="calculateur" data-service="deblocage">
@@ -534,30 +535,35 @@
               <span class="form-section-num">2</span>
               <span class="form-section-label">Véhicule &amp; calculateur</span>
             </div>
-            <div class="form-row form-row-3">
-              <div class="form-group">
-                <label class="form-label" for="f-marque">Marque <span class="required">*</span></label>
-                <input type="text" class="form-input" id="f-marque" required aria-describedby="err-marque" placeholder="Mercedes, BMW…"/>
-                <div class="form-error-msg" id="err-marque" role="alert" aria-live="polite">Champ requis</div>
+            <!-- vehicule-select.js remplace marque/modèle/année par des listes ;
+                 sans JS, les champs texte restent utilisables. -->
+            <div data-vehicule-picker data-marque="f-marque" data-modele="f-modele" data-annee="f-annee"
+                 data-moteur="f-moteur" data-required="true">
+              <div class="form-row form-row-3">
+                <div class="form-group">
+                  <label class="form-label" for="f-marque">Marque <span class="required">*</span></label>
+                  <input type="text" class="form-input" id="f-marque" required aria-describedby="err-marque" placeholder="Mercedes, BMW…" autocomplete="off"/>
+                  <div class="form-error-msg" id="err-marque" role="alert" aria-live="polite">Indiquez la marque (ou « Autre » si elle n'est pas dans la liste).</div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-modele">Modèle <span class="required">*</span></label>
+                  <input type="text" class="form-input" id="f-modele" required aria-describedby="err-modele" placeholder="Classe C, 308…" autocomplete="off"/>
+                  <div class="form-error-msg" id="err-modele" role="alert" aria-live="polite">Indiquez le modèle (ou « Autre modèle »).</div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-annee">Année</label>
+                  <input type="text" class="form-input" id="f-annee" placeholder="ex. 2022" maxlength="10" inputmode="numeric"/>
+                </div>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="f-modele">Modèle <span class="required">*</span></label>
-                <input type="text" class="form-input" id="f-modele" required aria-describedby="err-modele" placeholder="Classe C, 308…"/>
-                <div class="form-error-msg" id="err-modele" role="alert" aria-live="polite">Champ requis</div>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-annee">Année</label>
-                <input type="text" class="form-input" id="f-annee" placeholder="ex: 2022" maxlength="4" inputmode="numeric"/>
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label" for="f-moteur">Motorisation</label>
-                <input type="text" class="form-input" id="f-moteur" placeholder="220d OM654, 1.5 BlueHDi…"/>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-immat">Immatriculation <span class="form-label-opt">— facultatif</span></label>
-                <input type="text" class="form-input" id="f-immat" placeholder="AB-123-CD" style="text-transform:uppercase" maxlength="10"/>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="f-moteur">Motorisation</label>
+                  <input type="text" class="form-input" id="f-moteur" placeholder="220d OM654, 1.5 BlueHDi…"/>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-immat">Immatriculation <span class="form-label-opt">— facultatif</span></label>
+                  <input type="text" class="form-input" id="f-immat" placeholder="AB-123-CD" style="text-transform:uppercase" maxlength="10"/>
+                </div>
               </div>
             </div>
             <div class="form-row">
@@ -792,7 +798,13 @@
   <div id="footer-container"></div>
   <script src="/nav.js?v=20261222"></script>
   <script src="/whatsapp-widget.js?v=20261207"></script>
+  <script src="/vehicules-data.js?v=20261225"></script>
+  <script src="/vehicule-select.js?v=20261225"></script>
   <script>
+    // Champ visible à marquer en erreur : la liste créée par vehicule-select.js
+    // quand le champ d'origine est masqué.
+    const cible = id => (window.AreprogVehicule ? AreprogVehicule.cible(id) : document.getElementById(id));
+
     const CHAMPS = [
       { id: 'f-prenom', err: 'err-prenom' },
       { id: 'f-tel',    err: 'err-tel' },
@@ -811,8 +823,8 @@
     function envoyerDemande() {
       let premier = null;
       CHAMPS.forEach(({ id, err, test }) => {
-        const el = document.getElementById(id);
-        const val = el.value.trim();
+        const el = cible(id);
+        const val = document.getElementById(id).value.trim();
         const ok = !!val && (!test || test(val));
         marquer(el, document.getElementById(err), ok);
         if (!ok && !premier) premier = el;
@@ -875,7 +887,7 @@
 
     CHAMPS.forEach(({ id, err }) => {
       const el = document.getElementById(id);
-      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => marquer(el, document.getElementById(err), true));
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => marquer(cible(id), document.getElementById(err), true));
     });
 
     document.getElementById('deb-form').addEventListener('submit', e => {

@@ -1,4 +1,4 @@
-/* Sélecteur véhicule (vehicule-select.js) — contact, rdv, simulateur.
+/* Sélecteur véhicule (vehicule-select.js) — contact, rdv, simulateur, réparation, déblocage.
    Les <select> créés reprennent la classe de l'input d'origine (.form-input
    sur contact/rdv) : ce fichier n'ajoute que ce qui leur est propre. */
 
@@ -10,16 +10,22 @@
   min-height: 48px;
   padding-right: 2.6rem !important;
   background-color: var(--surface, #fff);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230d5baf' stroke-width='2'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 1rem center;
-  background-size: 12px 8px;
+  /* !important : sinon le `background` de .rc-input (réparation, boutique) efface la flèche. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230d5baf' stroke-width='2'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 1rem center !important;
+  background-size: 12px 8px !important;
   cursor: pointer;
   text-overflow: ellipsis;
 }
 .vp-select:disabled { opacity: .6; cursor: not-allowed; background-color: var(--bg, #f4f5f7); }
 .vp-select.error, .vp-select[aria-invalid="true"] { border-color: var(--red, #c22f2f); }
 .vp-select:focus-visible { outline: 2px solid var(--blue, #0d5baf); outline-offset: 1px; }
+
+/* Réparation et boutique : champs texte à la même hauteur que les listes voisines,
+   et « Précisez le modèle » réellement masqué (le display de .rc-fg l'emportait). */
+.rd-row-3 .rc-input { min-height: 48px; }
+.rc-fg[hidden] { display: none; }
 
 /* Input « Autre » qui apparaît sous le select */
 .vp-autre-label {
@@ -50,6 +56,12 @@
   border-color: var(--blue, #0d5baf);
   background: var(--blue-dim, rgba(13,91,175,.10));
   color: var(--blue, #0d5baf); font-weight: 600;
+}
+/* Carburant qui n'a pas existé pour l'année choisie */
+.fuel-chip input:disabled { cursor: not-allowed; }
+.fuel-chip input:disabled + span {
+  border-style: dashed; border-color: var(--border, #d4d8df);
+  background: transparent; color: var(--muted, #5b6470); opacity: .55;
 }
 .fuel-chip input:focus-visible + span { outline: 2px solid var(--blue, #0d5baf); outline-offset: 2px; }
 

@@ -56,7 +56,7 @@
 .form-row-3 { grid-template-columns: 1fr 1fr 1fr; }
 .form-group { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1rem; }
 .form-label { font-family: var(--font-display); font-size: .62rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
-.form-label-opt { font-weight: 300; color: var(--muted2); text-transform: none; letter-spacing: 0; font-family: var(--font-body); font-size: .72rem; }
+.form-label-opt { font-weight: 300; color: var(--muted2); text-transform: none; letter-spacing: 0; font-family: var(--font-body); font-size: .72rem; line-height: 1; }
 .required { color: var(--blue); }
 .form-error-msg { display: none; font-size: .72rem; color: var(--red); }
 .form-error-msg.visible { display: block; }
