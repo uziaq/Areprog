@@ -119,6 +119,8 @@ EOF
 
 Netlify serves clean URLs (no `.html` extension). GitHub Pages would require `.html` suffixes — avoid deploying there. The `_redirects` and `_headers` files handle Netlify-specific HTTP rules.
 
+Folder hubs (`/blog`, `/boutique`, `/diagnostic`, `/reparation`, `/reprogrammation`) are rewritten with **`200!`**: without the `!`, Netlify serves the folder and 301s to the trailing-slash URL, contradicting the canonical, the sitemap and every internal link (all without slash). Both `/blog` and `/blog/` answer 200, the canonical settles it; never redirect one to the other (rules match with or without the slash, and browsers keep the old 301 in cache → loop). Their assets must therefore stay absolute.
+
 Because the repo root is the publish directory, internal files (`/netlify/*`, `*.md`, `package*.json`, `netlify.toml`) are forced to 404 at the top of `_redirects` (`404!`). Add any new internal file there too.
 
 ## Required Environment Variables (Netlify Dashboard)
