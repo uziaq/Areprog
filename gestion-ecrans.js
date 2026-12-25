@@ -78,7 +78,7 @@ function syncNav() {
     b.classList.toggle('on', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  if (m[0] === 'parc' || m[0] === 'codage' || m[1] === 'ordres') $('side-plus').open = true;
+  if (document.querySelector('#side-plus .on')) $('side-plus').open = true;
   majBadgesNav();
 }
 
@@ -3498,6 +3498,7 @@ function renderReglages() {
   ]) + groupe('Sécurité', [
     ligne('lock', 'Fichiers des clients', 'Fermer les anciens liens publics des photos, papiers et devis', 'fermerFichiers()', '<span class="btn-s btn-sm" id="ferm-b">Fermer</span>') + _fermeture
   ]) + groupe('Autres outils', [
+    ligne('folder', 'Fichiers', 'Toutes les photos, vidéos et papiers, au même endroit', 'showTab(\'fichiers\')'),
     ligne('car', 'Parc auto', 'Achat et revente de véhicules', 'showTab(\'parc\')'),
     ligne('bolt', 'Options codage', 'Ce qui peut être activé, par marque et modèle', 'showTab(\'codage\')'),
     ligne('wrench', 'Ordres de réparation', 'Vos ordres de réparation signés', 'ouvrirVentes(\'ordres\')'),
