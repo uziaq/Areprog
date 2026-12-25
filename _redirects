@@ -39,7 +39,10 @@
 
 # ── Univers (dossiers) : /reprogrammation/…, /diagnostic/…, /reparation/…, /entretien/…, /activation/…
 #    Pages dans des sous-dossiers : tous leurs assets en chemin absolu (/shared.css…).
-/reprogrammation                             /reprogrammation/index.html                      200
+#    Accueil d'un dossier (/blog, /boutique, /diagnostic, /reparation, /reprogrammation) : « 200! »
+#    obligatoire. Sans le « ! », Netlify sert le dossier et redirige (301) vers l'adresse avec barre
+#    finale, alors que liens, sitemap et balise canonique annoncent l'adresse sans barre.
+/reprogrammation                             /reprogrammation/index.html                      200!
 /reprogrammation/stage1                      /reprogrammation/stage1.html                     200
 /reprogrammation/stage2                      /reprogrammation/stage2.html                     200
 /reprogrammation/conversion-e85              /reprogrammation/conversion-e85.html             200
@@ -49,11 +52,11 @@
 /reprogrammation/optimisation-consommation   /reprogrammation/optimisation-consommation.html  200
 /reprogrammation/boite-vitesse               /reprogrammation/boite-vitesse.html              200
 /reprogrammation/deblocage-calculateur       /reprogrammation/deblocage-calculateur.html      200
-/diagnostic                                  /diagnostic/index.html                           200
+/diagnostic                                  /diagnostic/index.html                           200!
 /diagnostic/vag                              /diagnostic/vag.html                             200
 /diagnostic/bmw                              /diagnostic/bmw.html                             200
 # REPARATION:START (tools/build-reparation.js)
-/reparation                                  /reparation/index.html                           200
+/reparation                                  /reparation/index.html                           200!
 /reparation/cas3-bmw-mini                    /reparation/cas3-bmw-mini.html                   200
 /reparation/bcm2-audi                        /reparation/bcm2-audi.html                       200
 /reparation/elv-esl-mercedes                 /reparation/elv-esl-mercedes.html                200
@@ -98,7 +101,7 @@
 /reparation/avis                             /reparation/avis.html                            200
 # REPARATION:END
 # BOUTIQUE:START (tools/build-boutique.js)
-/boutique                                    /boutique/index.html                             200
+/boutique                                    /boutique/index.html                             200!
 /boutique/bosch-edc17c60                     /boutique/bosch-edc17c60.html                    200
 /boutique/bosch-md1cs003                     /boutique/bosch-md1cs003.html                    200
 /boutique/bosch-edc17c64                     /boutique/bosch-edc17c64.html                    200
@@ -140,7 +143,7 @@
 /sitemap-visuel                     /sitemap-visuel.html                200
 
 # ── Blog ────────────────────────────────────────────────
-/blog                               /blog/index.html                    200
+/blog                               /blog/index.html                    200!
 /blog/reprogrammation-ou-boitier-additionnel   /blog/reprogrammation-ou-boitier-additionnel.html  200
 /blog/conversion-e85-rentabilite               /blog/conversion-e85-rentabilite.html  200
 /blog/voyant-moteur-allume                     /blog/voyant-moteur-allume.html  200
@@ -188,8 +191,7 @@
 # /codage-vag/:brand[/:model]) a été retiré du site.
 
 # ── Redirections 301 anciennes URLs ─────────────────────────
-/boutique                           /contact                            301
-/boutique.html                      /contact                            301
+/boutique.html                      /boutique                           301
 /produit                            /contact                            301
 /produit.html                       /contact                            301
 /confirmation                       /                                   301

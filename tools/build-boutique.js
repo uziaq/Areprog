@@ -621,7 +621,7 @@ function main() {
   const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));
   remplacerBloc('_redirects', '# BOUTIQUE:START (tools/build-boutique.js)', '# BOUTIQUE:END',
     pages.map((s) => s === 'index'
-      ? pad('/boutique', 45) + pad('/boutique/index.html', 49) + '200'
+      ? pad('/boutique', 45) + pad('/boutique/index.html', 49) + '200!'   // « ! » : sinon 301 vers /boutique/
       : pad('/boutique/' + s, 45) + pad('/boutique/' + s + '.html', 49) + '200').join('\n') + '\n');
 
   console.log(`hub + commande + ${PRODUITS.length} fiches générées, ${urls.length} URL dans le sitemap`);
