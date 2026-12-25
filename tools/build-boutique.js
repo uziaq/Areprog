@@ -27,7 +27,7 @@ const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   data: '20261225',
   compte: '20261209',
   vsel: '20261225',
-  nav: '20261222',
+  nav: '20261225',
   wa: '20261207',
 };
 const TODAY = new Date().toISOString().slice(0, 10);
