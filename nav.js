@@ -278,6 +278,7 @@ const REPARATION_ARTICLES = {
   '/blog/bsi-hs-symptomes': 'bsi-peugeot-citroen',
   '/blog/calculateur-moteur-hs-symptomes': '',
   '/blog/mecatronique-dsg7-dq200-hs': 'mecatronique-dq200-dsg7',
+  '/blog/clonage-calculateur-moteur': 'calculateur-moteur-bosch-edc17-med17',
 };
 function reparationUrl() {
   const demande = '/reparation/demande';
