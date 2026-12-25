@@ -37,6 +37,7 @@ const MB = require('../_lib/mails-boutique');
 const SC = require('../_lib/sendcloud');
 const SUIVI = require('../_lib/suivi');
 const MA = require('../_lib/mails-auto');
+const FACT = require('../_lib/facture');
 const { buildFiche } = require('../reparation/fiche');
 const REP = require('../../../reparation-data.js');
 
@@ -512,16 +513,20 @@ async function mailsCommande(lead, facture, montant) {
       + `<p>Notez le n° <strong>${escape(lead.dossier)}</strong> sur le colis. Près de Biarritz, vous pouvez aussi le déposer à l\'atelier.</p>`
       + `<p>Une fois le clonage terminé, la facture du clonage (${escape(eur(b.prix.plusTard != null ? b.prix.plusTard : BQ.BTQ.CONFIG.CLONAGE_TTC))} TTC) apparaît dans votre espace client, avec un bouton de paiement par carte. Vos deux calculateurs repartent dès son règlement.</p>`
     : `<p>Nous vérifions la compatibilité avec vos références puis ${b.livraison === 'retrait' ? 'vous appelons pour fixer le retrait à l\'atelier' : 'expédions le calculateur en envoi suivi'}.</p>`;
+  const db = admin.firestore();
+  const pj = await FACT.piece(db, facture);
   const html = `<div style="${style}"><p>Bonjour ${escape(ct.prenom || '')},</p>`
-    + `<p>Merci pour votre commande <strong>${escape(lead.dossier)}</strong> : ${escape(r.boitierNom)}. Nous avons bien reçu votre paiement de <strong>${escape(eur(montant))}</strong>${facture ? ` (facture ${escape(facture.num)})` : ''}.</p>`
+    + `<p>Merci pour votre commande <strong>${escape(lead.dossier)}</strong> : ${escape(r.boitierNom)}. Nous avons bien reçu votre paiement de <strong>${escape(eur(montant))}</strong>.</p>`
+    + (facture ? `<p>Votre facture <strong>${escape(facture.num)}</strong> ${pj ? 'est jointe à cet e-mail et reste disponible' : 'est à télécharger'} dans votre espace client.</p>` : '')
     + suite
     + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma commande</a></p>`
     + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
-  await mail('commande-client', ct.email, `Commande ${lead.dossier} confirmée`, html, null, lead.dossier).catch((e) => console.warn('boutique : mail client —', e.message));
+  const parti = await mailPj('commande-client', ct.email, `Commande ${lead.dossier} confirmée`, html, pj, lead.dossier).catch((e) => { console.warn('boutique : mail client —', e.message); return false; });
+  if (parti && pj) await FACT.noterEnvoi(db, facture, ct.email);
   const v = lead.vehicle || {};
   const atelier = `<div style="${style}"><p>🛒 Nouvelle commande payée : <strong>${escape(lead.dossier)}</strong></p>`
     + '<table style="font-size:14px;border-collapse:collapse">'
-    + [['Article', r.boitierNom], ['Payé', eur(montant) + (facture ? ' — facture ' + facture.num : ' — ⚠️ facture à créer')],
+    + [['Article', r.boitierNom], ['Payé', eur(montant) + (!facture ? ' — ⚠️ facture à créer' : ' — facture ' + facture.num + (parti && pj ? ', envoyée au client' : ' — ⚠️ non envoyée au client : envoyez-la depuis la gestion'))],
       ['Clonage', clonage ? eur(b.prix.plusTard != null ? b.prix.plusTard : BQ.BTQ.CONFIG.CLONAGE_TTC) + ' TTC à facturer avant renvoi' : ''],
       ['Livraison', b.livraison === 'retrait' ? 'Retrait atelier' : 'Envoi suivi' + (r.retour ? ` à ${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ` à ${ct.adresse || ''}, ${ct.cp || ''} ${ct.ville || ''}`)],
       ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],

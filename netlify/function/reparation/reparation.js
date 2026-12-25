@@ -19,6 +19,7 @@
 //                             leurs factures (reste dû, lien de paiement en ligne)
 //     {action:'profil'}       mise à jour des coordonnées
 //     {action:'fiche'}        fiche de prise en charge PDF d'un de ses dossiers
+//     {action:'facture'}      facture PDF d'un de ses dossiers ou d'une de ses commandes (dossier + num)
 //     {action:'complement'}  réponse au devis complémentaire d'un de ses dossiers :
 //                             accepter (→ réparation) ou refuser (→ retour sans réparation)
 //     {action:'etiquette'}    étiquette d'envoi prépayée (Sendcloud, créée au paiement
@@ -55,6 +56,7 @@ const SC = require('../_lib/sendcloud');
 const AV = require('./avis');
 const S = require('../_lib/suivi');
 const MA = require('../_lib/mails-auto');
+const FACT = require('../_lib/facture');
 const BTQ = BQ.BTQ;
 
 const ALLOWED_ORIGINS = ['https://areprog.fr', 'https://www.areprog.fr'];
@@ -403,7 +405,7 @@ function avancement(doc) {
     etiquetteAller: !!(r.colisAller && r.colisAller.parcelId),
     suiviAller: r.suiviAller || '',
     // Devis complémentaire proposé après diagnostic (détail ajouté par moi()).
-    complement: r.complement && ['propose', 'accepte', 'refuse'].indexOf(r.complement.statut) >= 0
+    complement: S.complementVisible(r)
       ? { statut: r.complement.statut, proposeLe: r.complement.proposeLe || null, reponduLe: r.complement.reponduLe || null, fraisDiagnostic: S.FRAIS_DIAGNOSTIC_TTC }
       : null,
     // Étiquette retour programmée : créée automatiquement au paiement du solde.
@@ -441,9 +443,9 @@ function avancementBoutique(doc) {
   };
 }
 
-// Factures émises pour un dossier (posées sur le devis créé depuis la demande via
-// `demandeRef`, recopié sur la facture) : montant, reste dû et lien de paiement en ligne.
-async function factures(leadId, etape) {
+// Factures d'un dossier que son client peut voir (posées sur le devis créé depuis la
+// demande via `demandeRef`, recopié sur la facture) : documents complets.
+async function facturesVisibles(leadId, etape) {
   const prete = etape === 'prete' || etape === 'expediee' || etape === 'non_reparee';
   const db = admin.firestore();
   // Une facture groupée de fin de mois (compte pro) couvre plusieurs dossiers : `demandeRefs`.
@@ -460,13 +462,32 @@ async function factures(leadId, etape) {
     // Une facture « créée » mais pas encore envoyée peut être un brouillon : on ne la
     // montre qu'une fois le boîtier réparé (étape « prête » ou « expédiée »).
     if (d.type !== 'facture' || d.statut === 'annulé' || (d.statut === 'créé' && !prete)) continue;
-    const reste = PAY.resteDu(d);
-    out.push({
-      num: d.num || '', date: d.date || '', ttc: PAY.round2(d.ttc), reste, groupee: Array.isArray(d.demandeRefs) && d.demandeRefs.length > 1,
-      lien: reste > 0 && PAY.actif() ? await PAY.assurerLien(db, d) : '',
-    });
+    out.push(d);
   }
   return out;
+}
+
+// Ce que l'espace client en affiche : montant, reste dû et lien de paiement en ligne.
+async function factures(leadId, etape) {
+  const db = admin.firestore();
+  return Promise.all((await facturesVisibles(leadId, etape)).map(async (d) => {
+    const reste = PAY.resteDu(d);
+    return {
+      num: d.num || '', date: d.date || '', ttc: PAY.round2(d.ttc), reste, groupee: Array.isArray(d.demandeRefs) && d.demandeRefs.length > 1,
+      lien: reste > 0 && PAY.actif() ? await PAY.assurerLien(db, d) : '',
+    };
+  }));
+}
+
+// PDF d'une de ces factures (réparation ou commande de la boutique).
+async function facture(s, body) {
+  const t = await trouverDossier(s, body.dossier, true) || await trouverCommande(s, body.dossier);
+  const num = texte(body.num, 40);
+  const d = t && num && (await facturesVisibles(t.ref.id, (t.doc.reparation || {}).etape)).find((x) => x.num === num);
+  if (!d) return { status: 404, body: { error: 'Facture introuvable' } };
+  const pj = await FACT.piece(admin.firestore(), d);
+  if (!pj) return { status: 502, body: { error: 'Facture momentanément indisponible. Réessayez, ou demandez-la-nous au 06 67 92 46 30.' } };
+  return { status: 200, body: { ok: true, num: d.num, nom: pj[0].filename, pdf: pj[0].content } };
 }
 
 async function moi(s) {
@@ -804,17 +825,20 @@ async function mailsCommande30j(lead, facture) {
       + (adr.length ? ', à l\'adresse :</p><p style="padding:10px 14px;background:#f4f5f7;border-radius:6px">' + adr.map(escape).join('<br>') + '</p>' : '. Nous vous envoyons l\'adresse par retour.</p>')
       + `<p>Notez le n° <strong>${escape(lead.dossier)}</strong> sur le colis. Le clonage (${escape(eur(b.prix.plusTard))} TTC) sera facturé au renvoi, lui aussi à ${BTQ.CONFIG.ECHEANCE_JOURS} jours.</p>`
     : `<p>Nous vérifions la compatibilité avec vos références puis ${b.livraison === 'retrait' ? 'vous appelons pour fixer le retrait à l\'atelier' : 'expédions le calculateur en envoi suivi'}.</p>`;
+  const db = admin.firestore();
+  const pj = await FACT.piece(db, facture);
   const html = `<div style="${style}"><p>Bonjour ${escape(ct.prenom || '')},</p>`
     + `<p>Votre commande <strong>${escape(lead.dossier)}</strong> est confirmée : ${escape(r.boitierNom)}, au tarif pro.</p>`
-    + (facture ? `<p>Facture <strong>${escape(facture.num)}</strong> de <strong>${escape(eur(facture.ttc))} TTC</strong>, payable à ${BTQ.CONFIG.ECHEANCE_JOURS} jours, <strong>avant le ${escape(ech)}</strong>, par virement ou par carte depuis votre espace client.</p>` : `<p>Votre facture, payable à ${BTQ.CONFIG.ECHEANCE_JOURS} jours, sera disponible dans votre espace client.</p>`)
+    + (facture ? `<p>Facture <strong>${escape(facture.num)}</strong> de <strong>${escape(eur(facture.ttc))} TTC</strong>${pj ? ' (jointe à cet e-mail)' : ''}, payable à ${BTQ.CONFIG.ECHEANCE_JOURS} jours, <strong>avant le ${escape(ech)}</strong>, par virement ou par carte depuis votre espace client.</p>` : `<p>Votre facture, payable à ${BTQ.CONFIG.ECHEANCE_JOURS} jours, sera disponible dans votre espace client.</p>`)
     + suite
     + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma commande</a></p>`
     + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
-  await envoyerMail({ type: 'commande-30j-client', ref: lead.dossier, to: ct.email, subject: `Commande ${lead.dossier} confirmée (paiement à ${BTQ.CONFIG.ECHEANCE_JOURS} jours)`, html }).catch((e) => console.warn('boutique : mail client 30 j —', e.message));
+  const parti = await envoyerMail({ type: 'commande-30j-client', ref: lead.dossier, to: ct.email, subject: `Commande ${lead.dossier} confirmée (paiement à ${BTQ.CONFIG.ECHEANCE_JOURS} jours)`, html, attachments: pj }).catch((e) => { console.warn('boutique : mail client 30 j —', e.message); return false; });
+  if (parti && pj) await FACT.noterEnvoi(db, facture, ct.email);
   const v = lead.vehicle || {};
   const atelier = `<div style="${style}"><p>🏢 Nouvelle commande pro <strong>à ${BTQ.CONFIG.ECHEANCE_JOURS} jours</strong> : <strong>${escape(lead.dossier)}</strong></p>`
     + tableau([['Article', r.boitierNom], ['Société', `${r.societe} (SIRET ${r.siret})`],
-      ['Facture', facture ? `${facture.num} — ${eur(facture.ttc)} TTC, échéance ${ech}` : '⚠️ facture à créer'],
+      ['Facture', facture ? `${facture.num} — ${eur(facture.ttc)} TTC, échéance ${ech}${parti && pj ? ', envoyée au client' : ' — ⚠️ non envoyée au client : envoyez-la depuis la gestion'}` : '⚠️ facture à créer'],
       ['Clonage', clonage ? eur(b.prix.plusTard) + ' TTC à facturer au renvoi' : ''],
       ['Livraison', b.livraison === 'retrait' ? 'Retrait atelier' : 'Envoi suivi' + (r.retour ? ` à ${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ` à ${ct.adresse || ''}, ${ct.cp || ''} ${ct.ville || ''}`)],
       ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],
@@ -976,6 +1000,7 @@ function mailAvisAtelier(lead, avis) {
 const LIMITES = {
   connexion: ['reparation-auth', 10], inscription: ['reparation-auth', 10], oubli: ['reparation-auth', 10], reinit: ['reparation-auth', 10],
   demande: ['reparation', 8], commande: ['reparation', 8], conditionsPro: ['reparation-lecture', 60], stock: ['reparation-lecture', 60], moi: ['reparation-lecture', 60], profil: ['reparation-lecture', 60], fiche: ['reparation-lecture', 60], etiquette: ['reparation-lecture', 60], retour: ['reparation', 8], etiquetteRetour: ['reparation-lecture', 60],
+  facture: ['reparation-lecture', 60],
   complement: ['reparation', 8],
   'avis-lien': ['reparation-lecture', 60], avis: ['reparation', 8],
 };
@@ -1044,6 +1069,7 @@ exports.handler = async (event) => {
       else if (a === 'profil') res = await profil(s, body);
       else if (a === 'fiche') res = await fiche(s, body);
       else if (a === 'etiquette') res = await etiquette(s, body);
+      else if (a === 'facture') res = await facture(s, body);
       else if (a === 'complement') res = await complement(s, body);
       else if (a === 'commande') res = await commande(s, body, event);
       else if (a === 'conditionsPro') res = await conditionsPro(s);

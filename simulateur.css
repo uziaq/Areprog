@@ -201,6 +201,8 @@
   color: var(--green);
 }
 
+.sim-iframe-live[hidden] { display: none; }
+
 .sim-iframe-live::before {
   content: '';
   display: block;
@@ -256,6 +258,16 @@
   color: var(--muted);
 }
 
+.sim-loading-lent {
+  max-width: 340px;
+  padding: 0 1.5rem;
+  text-align: center;
+  font-size: .95rem;
+  line-height: 1.6;
+  color: var(--text2);
+}
+.sim-loading-lent a { color: var(--blue); font-weight: 600; }
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -273,38 +285,40 @@
   z-index: 1;
 }
 
-/* Iframe error fallback */
+/* OLSX indisponible : message, puis formulaire de devis à la place du simulateur */
 .sim-iframe-fallback {
   display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   text-align: center;
-  padding: 4rem 2rem;
-  gap: 1.2rem;
+  padding: 3rem 2rem 0;
 }
 
 .sim-iframe-fallback.visible {
-  display: flex;
+  display: block;
 }
 
-.sim-iframe-fallback-icon {
-  font-size: 3rem;
-  opacity: .4;
-}
-
-.sim-iframe-fallback h3 {
+.sim-iframe-fallback h2 {
   font-family: var(--font-display, 'Barlow Condensed'), sans-serif;
   font-weight: 800;
-  font-size: 1.8rem;
+  font-size: 1.5rem;
+  line-height: 1.1;
   text-transform: uppercase;
+  text-wrap: balance;
 }
+.sim-iframe-fallback h2 em { font-style: italic; font-weight: 300; }
 
 .sim-iframe-fallback p {
-  color: var(--muted);
-  max-width: 380px;
+  max-width: 480px;
+  margin: .7rem auto 0;
+  color: var(--text2);
   line-height: 1.65;
-  font-size: .9rem;
+  font-size: .95rem;
+}
+.sim-iframe-fallback a { color: var(--blue); font-weight: 600; white-space: nowrap; }
+
+.sim-iframe-wrapper .sim-capture {
+  border-top: 0;
+  background: none;
+  padding-top: 2.4rem;
 }
 
 /* ── SIDEBAR ───────────────────────────── */

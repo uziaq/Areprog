@@ -2528,9 +2528,11 @@ function loadOlsxIframe() {
   if (frame.src.indexOf('api.olsx.eu') !== -1) return;
   if (_olsxUrl) { frame.src = _olsxUrl; return; }
   fetch('/.netlify/functions/olsx-token').then(function(r) { return r.json(); }).then(function(j) {
-    if (!j.url) throw new Error('URL absente');
+    if (!j.url) throw new Error(j.code || 'URL absente');
     frame.src = _olsxUrl = j.url;
-  }).catch(function() { $('olsx-gains-preview').textContent = 'Le simulateur ne répond pas. Réessayez plus tard.'; });
+  }).catch(function(e) {
+    $('olsx-gains-preview').textContent = e.message === 'jeton' ? 'OLSX refuse la clé du simulateur. Demandez-leur une nouvelle clé, puis mettez-la dans OLSX_TOKEN sur Netlify.' : 'Le simulateur ne répond pas. Réessayez plus tard.';
+  });
 }
 
 // Puissance, couple et consommation, avant → après

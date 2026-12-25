@@ -24,9 +24,9 @@ const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
   rep: '20261215147',
   css: '202612152',
-  data: '202612152',
-  compte: '20261224',
-  vsel: '20261211',
+  data: '20261225',
+  compte: '20261225',
+  vsel: '20261225',
   nav: '20261222',
   wa: '20261207',
 };
@@ -80,9 +80,9 @@ function head({ title, description, canonical, ogTitle, schemas, robots, image, 
 ${(schemas || []).map((s) => `  <script type="application/ld+json">\n${json(s)}\n  </script>`).join('\n')}
 ${fonts()}
   <link rel="stylesheet" href="/shared.css?v=${V.shared}"/>
-  <link rel="stylesheet" href="/reparation.css?v=${V.rep}"/>
+${extraCss || ''}  <link rel="stylesheet" href="/reparation.css?v=${V.rep}"/>
   <link rel="stylesheet" href="/boutique.css?v=${V.css}"/>
-${extraCss || ''}</head>`;
+</head>`;
 }
 
 function foot(extraScripts = '', sticky = '') {
@@ -486,7 +486,7 @@ ${foot(script)}`;
 function commande() {
   const u = SITE + '/boutique/commande';
   return `${head({ title: 'Commander un calculateur | AREPROG', description: 'Commande d\'un calculateur moteur d\'occasion AREPROG : option, véhicule, livraison et paiement par carte.', canonical: u, robots: 'noindex, follow',
-    extraCss: '' })}
+    extraCss: `  <link rel="stylesheet" href="/vehicule-select.css?v=${V.vsel}"/>\n` })}
 <body data-page="boutique" data-universe="reparation">
   <div id="nav-container"></div>
   <div class="page-wrap" id="contenu">
@@ -505,7 +505,7 @@ function commande() {
             <h2 id="t-calc"><span class="rd-num">1</span>Calculateur et option</h2>
             <div class="rc-fg">
               <label for="f-produit" class="rd-label">Calculateur</label>
-              <select id="f-produit" class="rc-input"></select>
+              <select id="f-produit" class="rc-input vp-select"></select>
             </div>
             <div class="rd-tuiles" id="f-options">
               <label class="rd-tuile"><input type="radio" name="option" value="etat"/><span><b>${esc(OPTIONS.etat.nom)}</b><small id="o-etat"></small></span></label>
@@ -517,12 +517,12 @@ function commande() {
           <section class="rd-bloc" aria-labelledby="t-veh">
             <h2 id="t-veh"><span class="rd-num">2</span>Votre véhicule et votre calculateur</h2>
             <div class="rc-row">
-              <div class="rc-fg"><label for="f-marque">Marque <i aria-hidden="true">*</i></label><select id="f-marque" class="rc-input" required></select></div>
-              <div class="rc-fg"><label for="f-modele">Modèle <i aria-hidden="true">*</i></label><select id="f-modele" class="rc-input" required></select></div>
+              <div class="rc-fg"><label for="f-marque">Marque <i aria-hidden="true">*</i></label><select id="f-marque" class="rc-input vp-select" required></select></div>
+              <div class="rc-fg"><label for="f-modele">Modèle <i aria-hidden="true">*</i></label><select id="f-modele" class="rc-input vp-select" required></select></div>
             </div>
             <div class="rc-fg" id="modele-autre" hidden><label for="f-modele-autre">Précisez le modèle et la version <i aria-hidden="true">*</i></label><input id="f-modele-autre" class="rc-input" maxlength="80" placeholder="ex. Peugeot 308 SW 1.6 BlueHDi 120"/><small class="bt-aide">Seuls les véhicules compatibles avec ce calculateur sont proposés. Pour une autre version, nous vérifierons la compatibilité avec l'étiquette de votre calculateur avant l'expédition.</small></div>
             <div class="rc-row rd-row-3">
-              <div class="rc-fg"><label for="f-annee">Année</label><input id="f-annee" class="rc-input" maxlength="10" inputmode="numeric" placeholder="ex. 2016"/></div>
+              <div class="rc-fg"><label for="f-annee">Année</label><select id="f-annee" class="rc-input vp-select"></select></div>
               <div class="rc-fg"><label for="f-moteur">Motorisation</label><input id="f-moteur" class="rc-input" maxlength="60" placeholder="ex. 1.6 BlueHDi 120"/></div>
               <div class="rc-fg"><label for="f-vin">N° de châssis (VIN)</label><input id="f-vin" class="rc-input" maxlength="17" placeholder="17 caractères" autocapitalize="characters"/></div>
             </div>
@@ -585,6 +585,8 @@ function commande() {
     </div>
   </div>
   <script src="/boutique-data.js?v=${V.data}"></script>
+  <script src="/vehicules-data.js?v=${V.vsel}"></script>
+  <script src="/vehicule-select.js?v=${V.vsel}"></script>
   <script src="/reparation-compte.js?v=${V.compte}"></script>
   <script src="/boutique-commande.js?v=${V.data}"></script>
 ${foot('', ' ')}`;

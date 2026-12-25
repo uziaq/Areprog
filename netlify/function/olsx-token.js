@@ -58,6 +58,32 @@ function reponse(statusCode, body, extra) {
   };
 }
 
+// ── OLSX répond-il ? ──
+// Le navigateur ne peut pas lire l'intérieur du cadre (autre domaine). Quand OLSX
+// refusait le jeton, le visiteur voyait donc son message brut à la place du
+// simulateur. On vérifie d'ici, et la page affiche alors le formulaire de devis.
+// Au moindre doute (réponse inattendue, serveur Netlify bloqué par OLSX), on
+// rend l'adresse : un simulateur qui marche ne doit jamais être masqué.
+const DELAI_MS = 4000; // OLSX répond d'habitude en moins d'une seconde
+const GARDE_MS = { ok: 10 * 60 * 1000, ko: 60 * 1000 };
+let dernier = { url: '', code: '', jusqua: 0 };
+
+// → '' (rien à signaler), 'jeton' (clé refusée) ou 'panne' (OLSX en erreur ou muet)
+async function etatOlsx(url) {
+  if (dernier.url === url && dernier.jusqua > Date.now()) return dernier.code;
+  let code = '';
+  try {
+    const r = await fetch(url, { headers: { Accept: 'text/html', Referer: ACAO + '/' }, redirect: 'manual', signal: AbortSignal.timeout(DELAI_MS) });
+    if (r.status >= 500 && !r.headers.get('cf-mitigated')) code = 'panne';
+    else if ((r.status === 401 || r.status === 403) && /token/i.test(JSON.parse(await r.text()).message)) code = 'jeton';
+  } catch (e) {
+    if (e.name === 'TimeoutError') code = 'panne';
+  }
+  if (code) console.error(code === 'jeton' ? 'olsx-token : OLSX refuse le jeton, renouveler OLSX_TOKEN' : 'olsx-token : OLSX ne répond pas');
+  dernier = { url, code, jusqua: Date.now() + (code ? GARDE_MS.ko : GARDE_MS.ok) };
+  return code;
+}
+
 exports.handler = async function(event) {
   const h = event.headers || {};
 
@@ -97,5 +123,8 @@ exports.handler = async function(event) {
     mailcontact: 'arthur@areprog.fr',
   });
 
-  return reponse(200, { url: 'https://api.olsx.eu/iframe?' + params.toString() });
+  const url = 'https://api.olsx.eu/iframe?' + params.toString();
+  const code = await etatOlsx(url);
+  if (code) return reponse(503, { error: code === 'jeton' ? 'OLSX refuse le jeton du simulateur' : 'OLSX ne répond pas', code });
+  return reponse(200, { url });
 };
