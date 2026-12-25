@@ -25,6 +25,7 @@
     REMISE_PRO: 10,           // % sur le HT pour les comptes professionnels
     RETOUR_INCLUS: true,      // retour en envoi suivi compris dans le forfait
     GARANTIE_MOIS: 12,        // garantie sur la réparation effectuée
+    FRAIS_DIAGNOSTIC_TTC: 59, // facturés si le client refuse le devis complémentaire, acompte déduit (décision d'Arthur)
     DELAI: 'Diagnostic sous 24 h ouvrées après réception, réparation le plus souvent en 2 à 5 jours ouvrés',
   };
 

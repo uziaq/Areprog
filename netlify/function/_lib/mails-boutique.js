@@ -7,7 +7,7 @@
 // envoyée par le webhook Stripe, cf. paiement.js `mailsCommande`) :
 //   recue        (clonage) calculateur d'origine reçu
 //   preparation  (retrait à l'atelier seulement) prêt à retirer
-//   prete        (clonage) clone prêt + lien de paiement de la facture du clonage
+//   prete        (clonage) clone prêt + lien de paiement de la facture du clonage, jointe
 //   expediee     (envoi) expédié, avec transporteur, n° et lien de suivi Sendcloud
 // Chaque envoi est noté dans `reparation.mails.<étape>` (date ISO) : un même
 // e-mail ne part qu'une fois, sauf renvoi forcé depuis la gestion.
@@ -19,6 +19,7 @@
 const P = require('./paiement');
 const BTQ = require('../../../boutique-data.js');
 const MA = require('./mails-auto');
+const FACT = require('./facture');
 
 const SITE = P.SITE;
 const ATELIER = 'contact@areprog.fr';
@@ -107,7 +108,8 @@ async function factureClonage(db, leadId) {
   return { facture: null, lien: '' };
 }
 
-// Contenu de l'e-mail d'une étape, ou { raison } si l'étape n'en envoie pas.
+// Contenu de l'e-mail d'une étape, ou { raison } si l'étape n'en envoie pas. `facture` : celle
+// que l'e-mail présente, `pj` : son PDF (null s'il n'a pas pu être généré).
 async function contenuEtape(db, leadId, lead, etape) {
   const r = lead.reparation || {}, b = r.boutique || {};
   const clonage = b.option === 'clonage';
@@ -147,12 +149,14 @@ async function contenuEtape(db, leadId, lead, etape) {
     const { facture, lien } = await factureClonage(db, leadId);
     if (!facture) return { raison: 'facture-clonage', message: 'Aucune facture de clonage à régler sur ce dossier : créez-la (→ Devis clonage, puis facture), puis renvoyez l\'e-mail.' };
     const reste = P.resteDu(facture);
+    const pj = await FACT.piece(db, facture);
     const corps = `<p>Bonne nouvelle : le clonage est terminé. Le calculateur d'occasion porte maintenant les données de votre calculateur d'origine et a été contrôlé.</p>`
-      + `<p style="${ENCART}">Facture <strong>${escape(facture.num)}</strong> — clonage : <strong>${escape(eur(reste))} TTC</strong> à régler</p>`
+      + `<p style="${ENCART}">Facture <strong>${escape(facture.num)}</strong>${pj ? ' (jointe)' : ''} — clonage : <strong>${escape(eur(reste))} TTC</strong> à régler</p>`
       + `<p>${retrait ? 'Dès le règlement, vous pourrez retirer vos deux calculateurs à l\'atelier.' : 'Dès le règlement, nous vous renvoyons vos deux calculateurs en envoi suivi, et vous recevez le n° de suivi par e-mail.'}</p>`
       + (lien ? '' : `<p>Règlement par virement, par téléphone au ${TEL} ou à l'atelier.</p>`);
     return {
       type: 'commande-prete',
+      facture, pj,
       sujet: `Clone prêt : ${eur(reste)} à régler — commande ${lead.dossier}`,
       html: cadre(lead, corps, lien ? { href: lien, texte: `Payer ${eur(reste)} par carte` } : undefined),
     };
@@ -195,23 +199,33 @@ async function notifierEtape(db, leadId, opts) {
   if (!c.html) return { envoye: false, raison: c.raison, message: c.message };
   const to = destinataire(lead);
   if (!to) return { envoye: false, raison: 'sans-adresse' };
-  const ok = await mail(c.type, { to, subject: c.sujet, html: c.html, ref: lead.dossier });
+  const ok = await mail(c.type, { to, subject: c.sujet, html: c.html, attachments: c.pj, ref: lead.dossier });
   if (ok === 'desactive') return { envoye: false, raison: 'desactive', message: 'Cet e-mail est désactivé (Communication › Mails auto).' };
   if (!ok) return { envoye: false, raison: 'non-envoye' };
   await ref.update({ ['reparation.mails.' + etape]: new Date().toISOString() });
+  if (c.pj) await FACT.noterEnvoi(db, c.facture, to);
   return { envoye: true, etape };
 }
 
-// Facture réglée en ligne sur une commande de la boutique (en pratique : le clonage).
+// Facture réglée en ligne sur une commande de la boutique : le clonage, ou une commande pro
+// à 30 jours. La facture acquittée est jointe.
 async function notifierFacturePayee(db, leadId, facture) {
   const snap = await db.collection('leads').doc(String(leadId)).get();
   if (!snap.exists || snap.data().source !== 'boutique') return false;
   const lead = snap.data();
   const b = lead.reparation.boutique || {};
   const retrait = b.livraison === 'retrait';
-  const html = cadre(lead, `<p>Nous avons bien reçu votre règlement de la facture <strong>${escape(facture.num || '')}</strong>. Merci !</p>`
-    + `<p>${retrait ? `Vos calculateurs vous attendent à l'atelier de Biarritz : appelez-nous au ${TEL} pour convenir du retrait.` : 'Vos calculateurs repartent sous 24 h ouvrées. Vous recevrez le n° de suivi par e-mail dès l\'expédition.'}</p>`);
-  return mail('commande-reglement', { to: destinataire(lead), subject: `Règlement reçu — commande ${lead.dossier}`, html, ref: lead.dossier });
+  // Le règlement du clonage déclenche le renvoi. À 30 jours, les pièces sont parties sans l'attendre.
+  const renvoi = b.option === 'clonage' && b.paiementMode !== '30j' && lead.reparation.etape !== 'expediee';
+  const to = destinataire(lead);
+  const aJour = await db.collection('docs').doc(String(facture.id)).get(); // avec le règlement
+  const doc = aJour.exists ? aJour.data() : facture;
+  const pj = await FACT.piece(db, doc);
+  const html = cadre(lead, `<p>Nous avons bien reçu votre règlement de la facture <strong>${escape(facture.num || '')}</strong>${pj ? ', jointe à cet e-mail' : ''}. Merci !</p>`
+    + (!renvoi ? '' : `<p>${retrait ? `Vos calculateurs vous attendent à l'atelier de Biarritz : appelez-nous au ${TEL} pour convenir du retrait.` : 'Vos calculateurs repartent sous 24 h ouvrées. Vous recevrez le n° de suivi par e-mail dès l\'expédition.'}</p>`));
+  const ok = await mail('commande-reglement', { to, subject: `Règlement reçu — commande ${lead.dossier}`, html, attachments: pj, ref: lead.dossier });
+  if (ok === true && pj) await FACT.noterEnvoi(db, doc, to);
+  return ok;
 }
 
 // ── Retours / garantie ──────────────────────────────────────────────────

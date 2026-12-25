@@ -106,13 +106,22 @@ function genNum(prefix, docs) {
   return pre + String(max + 1).padStart(3, '0');
 }
 
+// Fiche du carnet incomplète : la facture reprend ce qui manque dans la commande (adresse
+// prise en bloc, jamais une rue d'un côté et une ville de l'autre). Le carnet n'est pas modifié.
+function completer(cl, r) {
+  const ct = r.contact || {};
+  const ville = `${ct.cp || ''} ${ct.ville || ''}`.trim();
+  const adresse = (cl.adr && cl.ville) || !(ct.adresse && ville) ? {} : { adr: ct.adresse, ville };
+  return { ...cl, ...adresse, tel: cl.tel || ct.tel || '', email: cl.email || ct.email || '', siret: cl.siret || r.siret || '', tvaIntra: cl.tvaIntra || r.tva || '' };
+}
+
 // Client du carnet (retrouvé par e-mail, sinon créé), comme le connecteur Claude.
 async function clientPour(db, lead) {
   const ct = lead.reparation.contact || {};
   const email = String(ct.email || '').toLowerCase();
   const snap = await db.collection('clients').get();
   const cl = snap.docs.map((x) => x.data()).find((c) => c && email && String(c.email || '').toLowerCase() === email);
-  if (cl) return cl;
+  if (cl) return completer(cl, lead.reparation);
   const v = lead.vehicle || {};
   const veh = { id: 'cv' + Date.now(), vm: v.brand || '', vmo: v.model || '', vmot: v.engine || '', van: v.year || '', vim: '', notes: '', photos: [], videos: [] };
   const r = lead.reparation;

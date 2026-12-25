@@ -78,8 +78,8 @@
   </noscript>
   <link rel="stylesheet" href="shared.css?v=20261211" />
 
-  <link rel="stylesheet" href="simulateur.css?v=20261206"/>
-  <link rel="stylesheet" href="/vehicule-select.css?v=20261206"/>
+  <link rel="stylesheet" href="simulateur.css?v=20261224"/>
+  <link rel="stylesheet" href="/vehicule-select.css?v=20261225"/>
 </head>
 
 <body data-page="simulateur">
@@ -133,7 +133,7 @@
       <div class="sim-iframe-section">
         <div class="sim-iframe-header">
           <div class="sim-iframe-title">Simulateur interactif</div>
-          <div class="sim-iframe-live">En ligne</div>
+          <div class="sim-iframe-live" id="iframeLive" hidden>En ligne</div>
         </div>
 
         <div class="sim-iframe-wrapper" id="iframeWrapper">
@@ -142,6 +142,7 @@
           <div class="sim-iframe-loading" id="iframeLoading">
             <div class="sim-loading-spinner"></div>
             <div class="sim-loading-text">Chargement du simulateur…</div>
+            <p class="sim-loading-lent" id="iframeLent" hidden>Il met du temps à s'afficher. Vous pouvez aussi <a href="#sc-title">demander votre devis par e-mail</a>.</p>
           </div>
 
           <!-- src est renseigné au chargement depuis /.netlify/functions/olsx-token,
@@ -149,21 +150,16 @@
 
           <iframe id="sim-iframe"
             src="about:blank"
-            title="Simulateur de gains reprogrammation moteur AREPROG" loading="lazy" allow="fullscreen" allowfullscreen
+            title="Simulateur de gains reprogrammation moteur AREPROG" allow="fullscreen" allowfullscreen
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
             aria-label="Simulateur de gains moteur interactif"></iframe>
 
-          <!-- Fallback si l'iframe ne charge pas ou si src est vide -->
-          <div class="sim-iframe-fallback" id="iframeFallback">
-            <div class="sim-iframe-fallback-icon">⚙️</div>
-            <h3>Simulateur <em style="font-style:italic;font-weight:300;color:var(--blue-light,#42A5F5)">bientôt
-                disponible</em></h3>
-            <p>Notre simulateur interactif est en cours de déploiement. En attendant, demandez une estimation
-              personnalisée directement par téléphone ou via WhatsApp — réponse garantie sous 24h.</p>
-            <div style="display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center;margin-top:.5rem;">
-              <a href="/contact?service=stage1" class="btn btn-primary">Devis gratuit → 24h</a>
-              <a href="tel:+33667924630" class="btn btn-outline">📞 06 67 92 46 30</a>
-            </div>
+          <!-- OLSX indisponible : ce message, suivi du formulaire de devis (.sim-capture,
+               plus bas dans la page) que le script amène ici. -->
+          <div class="sim-iframe-fallback" id="iframeFallback" role="status">
+            <h2>Simulateur <em>momentanément indisponible</em></h2>
+            <p>Nous faisons l'estimation nous-mêmes : indiquez votre véhicule ci&#8209;dessous, ou appelez-nous au
+              <a href="tel:+33667924630">06&nbsp;67&nbsp;92&nbsp;46&nbsp;30</a>.</p>
           </div>
 
         </div><!-- /sim-iframe-wrapper -->
@@ -312,7 +308,7 @@
     <!-- ══ CAPTURE E-MAIL ═══════════════════════ -->
     <section class="sim-capture" aria-labelledby="sc-title">
       <div class="sc-inner">
-        <h2 id="sc-title">Recevez votre <em>devis chiffré</em> par e‑mail</h2>
+        <h2 id="sc-title">Recevez votre <em>devis personnalisé</em> par e‑mail</h2>
         <p class="sc-sub">Le simulateur donne les gains. Nous, on donne le prix exact pour votre véhicule — sous 24h, sans engagement.</p>
         <form id="sc-form" novalidate>
           <!-- Véhicule : vehicule-select.js transforme marque/modèle/année en
@@ -330,6 +326,7 @@
               <label for="sc-annee">Année</label>
               <input type="text" id="sc-annee" autocomplete="off" inputmode="numeric" maxlength="10" placeholder="ex. 2019"/>
             </div>
+            <p class="vp-note sc-note" data-vp-note-elec hidden>La reprogrammation moteur ne concerne pas les véhicules 100 % électriques ; le diagnostic et les activations restent possibles.</p>
           </div>
           <div class="sc-row">
             <div class="sc-field sc-field-email">
@@ -391,58 +388,39 @@
   <div id="footer-container"></div>
   <script src="nav.js?v=20261222"></script>
   <script src="whatsapp-widget.js?v=20261207"></script>
-  <script src="/vehicules-data.js?v=20261209"></script>
-  <script src="/vehicule-select.js?v=20261207"></script>
+  <script src="/vehicules-data.js?v=20261225"></script>
+  <script src="/vehicule-select.js?v=20261225"></script>
 
   <script>
-    // ── IFRAME LOADING MANAGEMENT ─────────────────
+    // ── SIMULATEUR OLSX ───────────────────────────
     (function () {
-      var iframe = document.getElementById('sim-iframe');
-      var loading = document.getElementById('iframeLoading');
-      var fallback = document.getElementById('iframeFallback');
-      var wrapper = document.getElementById('iframeWrapper');
+      var $ = function (id) { return document.getElementById(id); };
+      var iframe = $('sim-iframe'), attente = $('iframeLoading');
 
-      function showFallback() {
-        loading.classList.add('hidden');
-        fallback.classList.add('visible');
+      // OLSX indisponible : le formulaire de devis prend la place du simulateur
+      function secours() {
+        attente.classList.add('hidden');
         iframe.style.display = 'none';
+        $('iframeFallback').classList.add('visible');
+        $('iframeWrapper').appendChild(document.querySelector('.sim-capture'));
+        document.querySelector('.sc-sub').textContent = 'Gains attendus et prix exact pour votre véhicule, sous 24\u00a0h, sans engagement.';
       }
 
-      // Charger l'URL depuis la Netlify Function (token non exposé dans le HTML)
+      // La fonction garde le jeton hors du code de la page, et vérifie qu'OLSX répond
       fetch('/.netlify/functions/olsx-token')
-        .then(function(r) { return r.ok ? r.json() : null; })
-        .then(function(data) {
-          if (!data || !data.url) { showFallback(); return; }
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !data.url) return secours();
+          // Connexion lente : on propose le devis, sans masquer un simulateur qui va s'afficher
+          var lent = setTimeout(function () { $('iframeLent').hidden = false; }, 8000);
+          iframe.addEventListener('load', function () {
+            clearTimeout(lent);
+            attente.classList.add('hidden');
+            $('iframeLive').hidden = false;
+          });
           iframe.src = data.url;
         })
-        .catch(function() { showFallback(); });
-
-      // Hide loading when iframe loaded
-      iframe.addEventListener('load', function () {
-        if (iframe.src === 'about:blank') return; // ignorer le chargement initial
-        loading.classList.add('hidden');
-      });
-
-      // Timeout fallback — if iframe doesn't load in 8s
-      var timeout = setTimeout(function () {
-        if (!loading.classList.contains('hidden')) {
-          loading.classList.add('hidden');
-          fallback.classList.add('visible');
-          iframe.style.display = 'none';
-        }
-      }, 8000);
-
-      iframe.addEventListener('load', function () {
-        clearTimeout(timeout);
-      });
-
-      // Error fallback
-      iframe.addEventListener('error', function () {
-        clearTimeout(timeout);
-        loading.classList.add('hidden');
-        fallback.classList.add('visible');
-        iframe.style.display = 'none';
-      });
+        .catch(secours);
     })();
 
     // ── SIDEBAR FAQ MINI ──────────────────────────
@@ -532,7 +510,7 @@
           .then(function (r) {
             if (!r.ok) throw new Error('http ' + r.status);
             form.style.display = 'none';
-            dire('C’est noté — votre devis chiffré arrive sous 24h.', 'ok');
+            dire('C’est noté. Votre devis arrive sous 24 h.', 'ok');
             var suite = document.getElementById('sc-suite');
             if (suite) suite.hidden = false;
           })
@@ -544,8 +522,6 @@
       });
     })();
   </script>
-  <script src="https://api.olsx.eu/assets/iframe-resizer-parent.min.js"></script>
-<script src="https://api.olsx.eu/assets/iframe-olsx.js"></script>
 </body>
 
 </html>

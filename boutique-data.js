@@ -11,7 +11,9 @@
 
    Ajouter une référence : une entrée dans PRODUITS (modèles toujours avec la
    marque devant, « Peugeot 208 », pour le SEO ; `cible` = véhicules mis dans
-   le titre de la page ; `note` = paragraphe propre à la fiche), son visuel dans
+   le titre de la page ; `note` = paragraphe propre à la fiche ; `annees` =
+   '2010-2019' ou '2010 et après', seulement si `moteurs` ne donne pas les
+   années : la page de commande ne propose que celles-là), son visuel dans
    boutique/img/<slug>.jpg + .webp (1200 × 1200), puis
        node tools/build-boutique.js
    et bumper ?v= sur boutique-data.js (cf. CLAUDE.md).
@@ -158,7 +160,7 @@
       oem: [],
       image: '/boutique/img/bosch-edc16c34', prixVierge: 260, prixEtat: 180 },
     { slug: 'delphi-dcm6-2', marque: 'Delphi', famille: 'DCM6.2A', priorite: 'B',
-      moteurs: 'PSA 2.0 BlueHDi 120, 150 et 180 ch (plateforme EMP2)',
+      moteurs: 'PSA 2.0 BlueHDi 120, 150 et 180 ch (plateforme EMP2)', annees: '2013 et après',
       cible: 'Peugeot 308, 508, Expert 2.0 BlueHDi',
       modeles: ['Peugeot 308 II 2.0 BlueHDi', 'Peugeot 508', 'Peugeot 3008', 'Peugeot 5008', 'Peugeot Expert', 'Peugeot Traveller', 'Peugeot RCZ 2.0 HDi 163', 'Peugeot Boxer 2.0 BlueHDi', 'Citroën C4', 'Citroën C4 Picasso', 'Citroën C4 Grand Picasso', 'Citroën C5', 'Citroën SpaceTourer', 'Citroën Jumpy', 'DS4', 'DS5', 'Opel Vivaro C', 'Opel Zafira Life', 'Toyota Proace 2.0', 'Toyota Proace Verso'],
       groupes: ['psa', 'opel', 'toyota'],
@@ -167,7 +169,7 @@
       oem: [['28447158', 'PSA 9810764880']],
       image: '/boutique/img/delphi-dcm6-2', prixVierge: 590, prixEtat: 450 },
     { slug: 'bosch-edc17c42', marque: 'Bosch', famille: 'EDC17C42', priorite: 'B',
-      moteurs: 'Renault / Dacia / Nissan 1.5, 1.6, 2.0 et 2.3 dCi',
+      moteurs: 'Renault / Dacia / Nissan 1.5, 1.6, 2.0 et 2.3 dCi', annees: '2010-2019',
       cible: 'Renault Trafic, Clio, Mégane dCi',
       modeles: ['Renault Trafic II', 'Renault Trafic III 1.6 dCi (2014-2015)', 'Opel Vivaro A', 'Renault Clio 1.5 dCi 75 / 90', 'Renault Captur 1.5 dCi 90', 'Renault Kangoo 1.5 dCi', 'Renault Symbol', 'Renault Mégane 1.6 dCi', 'Renault Scénic 1.6 dCi', 'Renault Fluence', 'Renault Laguna 2.0 dCi 180', 'Renault Espace 2.0 dCi', 'Renault Master 2.3 dCi', 'Opel Movano', 'Dacia Logan', 'Dacia Sandero', 'Dacia Duster', 'Dacia Dokker', 'Nissan Note', 'Nissan Qashqai 1.6 dCi', 'Mercedes Citan'],
       groupes: ['renault', 'opel', 'mercedes'],
@@ -212,7 +214,7 @@
       oem: [],
       image: '/boutique/img/bosch-edc17c69', prixVierge: 490, prixEtat: 390 },
     { slug: 'bosch-edc17cp57', marque: 'Bosch', famille: 'EDC17CP57', priorite: 'C',
-      moteurs: 'Mercedes 2.2 et 3.0 diesel (générations récentes)',
+      moteurs: 'Mercedes 2.2 et 3.0 diesel (générations récentes)', annees: '2010 et après',
       cible: 'Mercedes Sprinter, Classe E diesel',
       modeles: ['Mercedes Sprinter 3.0 V6', 'Mercedes Classe E', 'Mercedes CLS', 'Mercedes Classe S 350 BlueTEC / 300 h', 'Mercedes GLC 220d / 250d', 'Mercedes GLE', 'Mercedes GLS', 'Mercedes Classe X'],
       groupes: ['mercedes'],
@@ -230,7 +232,7 @@
       oem: [],
       image: '/boutique/img/bosch-med17-5', prixVierge: 390, prixEtat: 290 },
     { slug: 'bosch-edc17cp44', marque: 'Bosch', famille: 'EDC17CP44', priorite: 'C',
-      moteurs: 'VAG 3.0 TDI V6 et 4.2 TDI V8',
+      moteurs: 'VAG 3.0 TDI V6 et 4.2 TDI V8', annees: '2008-2018',
       cible: 'Audi A6, Q7 3.0 TDI',
       modeles: ['Audi A6 C7', 'Audi A7', 'Audi A8', 'Audi Q7 4L', 'Audi A4 B8 3.0 TDI', 'Audi A5 3.0 TDI', 'Audi Q5 3.0 TDI', 'Audi SQ5', 'VW Touareg 7P', 'Porsche Cayenne Diesel', 'Porsche Cayenne S Diesel 4.2', 'Porsche Macan', 'Porsche Panamera'],
       groupes: ['vag'],
@@ -246,6 +248,11 @@
     return null;
   }
   function nom(p) { return 'Calculateur ' + p.marque + ' ' + p.famille; }
+  // Années de montage du calculateur : [première, dernière], ou null si inconnues.
+  function annees(p) {
+    var m = /(\d{4})(?:\s*-\s*(\d{4})| et après)/.exec(p.annees || p.moteurs);
+    return m && [+m[1], m[2] ? +m[2] : 9999];
+  }
   // Prix pro d'un montant TTC public : remise en % sur le HT, TTC recalculé.
   function remisePro(ttc, pct) {
     var h = arrondi(arrondi(ttc / (1 + CONFIG.TVA)) * (100 - pct) / 100);
@@ -299,7 +306,7 @@
   }
   function ht(ttc) { return arrondi(ttc / (1 + CONFIG.TVA)); }
 
-  var API = { CONFIG: CONFIG, OPTIONS: OPTIONS, PRODUITS: PRODUITS, GROUPES: GROUPES, groupes: groupes, formatRef: formatRef, numeros: numeros, trouver: trouver, nom: nom, prix: prix, ht: ht, remisePro: remisePro, echeance: echeance };
+  var API = { CONFIG: CONFIG, OPTIONS: OPTIONS, PRODUITS: PRODUITS, GROUPES: GROUPES, groupes: groupes, formatRef: formatRef, numeros: numeros, trouver: trouver, nom: nom, annees: annees, prix: prix, ht: ht, remisePro: remisePro, echeance: echeance };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.BOUTIQUE = API;
 })(typeof window !== 'undefined' ? window : this);
