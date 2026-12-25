@@ -130,6 +130,7 @@
     options();
     // Règlement : le choix « 30 jours » n'apparaît que pour un compte pro activé.
     $('t-pro').hidden = estPro();
+    $('l-delai').hidden = estPro() || o !== 'clonage'; // délai de rétractation : particuliers, service de clonage
     $('t-paiement').hidden = !(cond && cond.paiement30j);
     var depasse = false;
     if (cond && cond.paiement30j) {
@@ -191,7 +192,7 @@
       vehicule: { marque: $('f-marque').value.trim(), modele: modeleChoisi(), annee: $('f-annee').value.trim(), moteur: $('f-moteur').value.trim(), vin: $('f-vin').value.trim() },
       adresse: autre ? { nom: $('f-r-nom').value.trim(), adresse: $('f-r-adresse').value.trim(), cp: $('f-r-cp').value.trim(), ville: $('f-r-ville').value.trim() } : null,
       paiement: terme ? '30j' : 'carte',
-      cgv: true, website: $('f-website').value,
+      cgv: true, debutImmediat: $('f-delai').checked, website: $('f-website').value,
       page: location.pathname + location.search,
     }).then(function (j) {
       if (j.url) location.href = j.url;

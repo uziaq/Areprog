@@ -21,10 +21,10 @@ const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
-  css: '20261215147',
+  css: '20261225',
   avis: '20261214',
   data: '20261224',
-  nav: '20261222',
+  nav: '20261225',
   wa: '20261207',
 };
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -131,7 +131,7 @@ function faqGenerale() {
   return [
     { q: 'Comment envoyer mon boîtier ?', a: 'Faites votre demande en ligne : vous recevez par e-mail votre n° de dossier, la fiche de prise en charge à glisser dans le colis et l\'adresse d\'expédition. Emballez la pièce dans un sachet antistatique puis un carton rigide calé, et expédiez-la en envoi suivi.' },
     { q: 'Combien de temps dure une réparation ?', a: CONFIG.DELAI + ', hors temps de transport. Chaque étape (réception, diagnostic, réparation, expédition) s\'affiche, datée, dans votre espace client.' },
-    { q: 'Que se passe-t-il si mon boîtier est irréparable ?', a: 'Nous vous prévenons avant toute intervention et vous proposons une solution, par exemple le clonage de vos données vers un boîtier de remplacement. Rien n\'est fait sans votre accord.' },
+    { q: 'Que se passe-t-il si mon boîtier est irréparable ?', a: `Nous vous prévenons avant toute intervention et vous proposons une solution sur devis, par exemple un échange standard ou le clonage de vos données vers un boîtier de remplacement. Rien n'est fait sans votre accord. Si vous refusez ou si aucune solution n'existe, vous ne réglez que les frais de diagnostic : ${CONFIG.FRAIS_DIAGNOSTIC_TTC} € TTC, retour compris.` },
     { q: 'Quand et comment payer ?', a: 'Après la réparation : vous recevez la facture et réglez par virement ou par carte bancaire via un lien de paiement. Le boîtier repart dès réception du paiement. Au dépôt à l\'atelier, le paiement se fait sur place.' },
     ...(g ? [{ q: 'La réparation est-elle garantie ?', a: `Oui, la réparation effectuée est garantie ${g} mois, hors dommages extérieurs (infiltration d'eau, choc, surtension) et démontage du boîtier par un tiers.` }] : []),
     { q: 'Je suis garagiste, y a-t-il un tarif professionnel ?', a: `Oui : les professionnels de l'automobile bénéficient de ${CONFIG.REMISE_PRO} % de remise sur le tarif HT et d'une facturation HT. Ouvrez votre compte professionnel en ligne.` },

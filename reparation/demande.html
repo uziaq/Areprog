@@ -18,7 +18,7 @@
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
   <link rel="stylesheet" href="/vehicule-select.css?v=20261225"/>
-  <link rel="stylesheet" href="/reparation.css?v=20261215147"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261225"/>
 </head>
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
@@ -134,8 +134,9 @@
             <div class="rd-t-compte" id="t-compte"></div>
             <label class="rd-check rd-cgv"><input type="checkbox" id="f-cgv"/><span>J'accepte les <a href="#conditions" id="lien-cond">conditions de prise en charge</a> <i aria-hidden="true">*</i></span></label>
             <div id="conditions" class="rd-cond" hidden>
-              <p>Le boîtier est sauvegardé avant toute intervention. Si la panne dépasse le forfait, un devis vous est envoyé et rien n'est fait sans votre accord. Si vous le refusez, le boîtier vous est renvoyé sans réparation et vous ne réglez que les frais de diagnostic : <span id="cond-frais">59 €</span> TTC, acompte déduit. Un boîtier jugé irréparable vous est renvoyé (frais de retour seuls). Le colis aller voyage sous la responsabilité de l'expéditeur. Le boîtier réparé repart après règlement de la facture.</p>
+              <p>Le boîtier est sauvegardé avant toute intervention. Si la panne dépasse le forfait, un devis vous est envoyé et rien n'est fait sans votre accord. Si vous le refusez, le boîtier vous est renvoyé sans réparation et vous ne réglez que les frais de diagnostic : <span id="cond-frais">59 €</span> TTC, acompte déduit. Si le boîtier est irréparable, nous vous proposons un échange standard sur devis quand une pièce compatible existe ; si vous le refusez ou si aucun échange n'est possible, vous réglez ces mêmes frais de diagnostic. Le colis aller voyage sous la responsabilité de l'expéditeur. Le boîtier réparé repart après règlement de la facture. <a href="/conditions-atelier" target="_blank" rel="noopener">Conditions complètes</a>.</p>
             </div>
+            <label class="rd-check rd-cgv" id="l-delai"><input type="checkbox" id="f-delai"/><span>Commencez sans attendre la fin de mon délai de rétractation de 14 jours. Je peux me rétracter tant que la réparation n'est pas terminée, en payant la part déjà réalisée. Ensuite, je perds ce droit.<small>Facultatif. Sans cette demande, le travail commence après 14 jours.</small></span></label>
             <input type="text" name="website" id="f-website" tabindex="-1" autocomplete="off" class="rd-leurre" aria-hidden="true"/>
             <p class="rc-err" role="alert" id="rd-err"></p>
             <button type="button" class="btn btn-primary rd-go" id="rd-go">Valider et recevoir ma fiche</button>
@@ -282,6 +283,7 @@
 
     // ── Récapitulatif ──
     function recap() {
+      $('l-delai').hidden = profil() === 'pro'; // délai de rétractation : particuliers seulement
       var nom = boitier === 'autre' ? 'Boîtier à identifier' : boitier ? boitier.nom : 'Boîtier à choisir';
       $('t-boitier-nom').textContent = nom;
       var veh = [$('f-marque').value, $('f-modele').value, $('f-annee').value && '(' + $('f-annee').value + ')'].filter(Boolean).join(' ');
@@ -335,7 +337,7 @@
         symptomes: $('f-symptomes').value.trim(), codes: $('f-codes').value.trim(), permanente: perm ? perm.value : '',
         envoi: envoi(),
         retour: autre ? { nom: $('f-r-nom').value.trim(), adresse: $('f-r-adresse').value.trim(), cp: $('f-r-cp').value.trim(), ville: $('f-r-ville').value.trim() } : null,
-        cgv: true, website: $('f-website').value,
+        cgv: true, debutImmediat: $('f-delai').checked, website: $('f-website').value,
         page: location.pathname + location.search,
       }).then(function (j) {
         dossier = j.dossier; pdfB64 = j.pdf || null;
@@ -384,7 +386,7 @@
     setTimeout(recap, 0);
   })();
   </script>
-  <script src="/nav.js?v=20261222"></script>
+  <script src="/nav.js?v=20261225"></script>
   <script src="/whatsapp-widget.js?v=20261207"></script>
 </body>
 </html>

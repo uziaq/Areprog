@@ -33,6 +33,7 @@
 //     {action:'avis-lien'}    public, lien personnel ?d=&t= : boîtier, avis déjà donné
 //     {action:'avis'}         public, même lien : dépôt de l'avis (statut 'attente')
 //     GET ?avis=<slug|tous>   public, avis publiés + moyenne (fiches boîtiers, hub)
+//     {action:'retractation'} public : rétractation en ligne (page /retractation, cf. retractation.js)
 //     {action:'retour'}       client connecté : demande de retour / garantie sur une de
 //                             ses commandes expédiées (reparation.sav), e-mails client + atelier
 //     {action:'etiquetteRetour'} PDF de l'étiquette retour Sendcloud, une fois le retour accepté
@@ -54,6 +55,8 @@ const BQ = require('../_lib/boutique');
 const MB = require('../_lib/mails-boutique');
 const SC = require('../_lib/sendcloud');
 const AV = require('./avis');
+const RT = require('./retractation');
+const RI = require('../_lib/retractation-info');
 const S = require('../_lib/suivi');
 const MA = require('../_lib/mails-auto');
 const FACT = require('../_lib/facture');
@@ -176,6 +179,7 @@ function mailClient(lead, atelier) {
     + `<p style="margin-top:18px;background:#eef7f2;border-radius:8px;padding:12px 16px"><strong>L'avancement de la réparation</strong> s'affiche dans votre espace client, mis à jour à chaque étape : <a href="${espace}">${SITE.replace('https://', '')}/reparation/compte</a>${atelier && atelier.sansMotDePasse ? `<br>Première connexion ? Cliquez « Mot de passe oublié » avec l'adresse ${escape(r.contact.email)} pour choisir votre mot de passe.` : ''}</p>`
     + '<p style="margin-top:20px">Une question ? Répondez simplement à cet e-mail ou appelez-nous au <a href="tel:+33667924630">06 67 92 46 30</a>.</p>'
     + '<p>À très vite,<br><strong>AREPROG</strong> — Réparation électronique automobile · Biarritz<br><a href="https://areprog.fr">areprog.fr</a></p>'
+    + (r.profil !== 'pro' && (!atelier || r.envoi === 'postal') ? RI.bloc({ n: lead.dossier, attente: r.debutImmediat === false ? RI.finDelai(Date.now()) : null }) : '')
     + '</div>';
 }
 
@@ -191,6 +195,7 @@ function mailAtelier(lead) {
       ['Adresse', `${c.adresse}, ${c.cp} ${c.ville}, ${c.pays}`],
       ['Retour', r.retour ? `${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ''],
       ['VIN', r.vin], ['Panne permanente', r.permanente], ['Codes défaut', r.codes], ['Symptômes', r.symptomes],
+      ['Rétractation', r.debutImmediat === false ? `ne pas commencer avant la fin du délai de 14 jours (${RI.finDelai(Date.now()).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })})` : r.debutImmediat ? 'le client demande de commencer tout de suite' : ''],
     ])
     + `<p>Mail client : ${lead.clientNotified ? 'envoyé' : '<strong>non envoyé</strong> — instructions à transmettre'}</p>`
     + '</div>';
@@ -378,6 +383,21 @@ async function reinit(body) {
   return { status: 200, body: { ok: true, jeton: C.jetonSession(p.c, hash), compte: C.publicCompte(p.c, c) } };
 }
 
+// Droit de rétractation d'un particulier : déclaration déjà faite, ou lien « Renoncer au
+// contrat ici » tant que le délai court ; et date avant laquelle le travail ne commence pas.
+function retractation(doc, etape) {
+  const r = doc.reparation || {};
+  if (r.retractation) return { retractation: { at: r.retractation.at } };
+  if (r.profil === 'pro' || etape === 'annulee' || etape === 'attente_paiement') return {};
+  if (doc.source === 'boutique') {
+    const sav = MB.savPossible(doc);
+    return { renoncer: etape !== 'expediee' || !!(sav.ok && sav.motifs.includes('retractation')) };
+  }
+  const fin = RI.finDelaiDossier(doc);
+  if (!fin || fin < Date.now() || etape === 'expediee') return {};
+  return { renoncer: true, attenteJusquau: r.debutImmediat === false && ['enregistree', 'recue'].includes(etape) ? fin.toISOString() : null };
+}
+
 function avancement(doc) {
   if (doc.source === 'boutique') return avancementBoutique(doc);
   const r = doc.reparation || {};
@@ -408,6 +428,7 @@ function avancement(doc) {
     complement: S.complementVisible(r)
       ? { statut: r.complement.statut, proposeLe: r.complement.proposeLe || null, reponduLe: r.complement.reponduLe || null, fraisDiagnostic: S.FRAIS_DIAGNOSTIC_TTC }
       : null,
+    ...retractation(doc, etape),
     // Étiquette retour programmée : créée automatiquement au paiement du solde.
     retourAuPaiement: !!(r.retourAuto && r.retourAuto.statut === 'attente' && !(r.colis && r.colis.parcelId)),
   };
@@ -434,6 +455,7 @@ function avancementBoutique(doc) {
     tarif: null, profil: r.profil || 'part',
     boutique: { option: b.option, livraison: b.livraison, prix: b.prix, paiementMode: b.paiementMode || 'carte' },
     sav: savPublic(r.sav),
+    ...retractation(doc, etape),
     retour: (() => { const p = MB.savPossible(doc); return p.ok ? { motifs: p.motifs.map((k) => ({ k, t: MB.SAV_MOTIFS[k] })), jusquau: p.jusquau } : null; })(),
     creeLe: doc.createdAt && doc.createdAt.toDate ? doc.createdAt.toDate().toISOString() : null,
     etapes: liste.map((e) => ({ k: e.k, titre: e.t, desc: e.d, at: passees[e.k] || null })),
@@ -566,6 +588,8 @@ async function complement(s, body) {
     tx.update(t.ref, {
       'reparation.complement.statut': choix === 'accepter' ? 'accepte' : 'refuse',
       'reparation.complement.reponduLe': maintenant,
+      // Accepter = demander de commencer sans attendre 14 jours (écrit au-dessus du bouton).
+      ...(choix === 'accepter' && r.profil !== 'pro' ? { 'reparation.debutImmediat': true } : {}),
       'reparation.etape': etape,
       etapes: admin.firestore.FieldValue.arrayUnion({ etape, at: maintenant, par: 'client' }),
       status: 'nouveau', // l'atelier voit la réponse en tête de liste
@@ -638,6 +662,9 @@ async function demande(s, body, event, atelier) {
     compteId: s.id,
     profil: profilClient,
     societe: compte.societe || '', siret: compte.siret || '', tva: compte.tva || '',
+    // Particulier : a-t-il demandé que le travail commence avant la fin des 14 jours de
+    // rétractation (art. L.221-25 C. conso) ? Absent pour un pro ou un dossier saisi à l'atelier.
+    ...(profilClient === 'part' && !atelier ? { debutImmediat: body.debutImmediat === true } : {}),
     boitier: b ? b.slug : 'autre',
     boitierNom: b ? b.nom : 'Boîtier électronique (à identifier)',
     ref: texte(body.ref, 80),
@@ -753,6 +780,7 @@ function nouvelleCommande(s, body, event, { p, option, livraison, prix, ref, adr
     boitier: 'boutique-' + p.slug,
     boitierNom: `${nomProduit} — ${BTQ.OPTIONS[option].nom}`,
     ref, vin: texte(v.vin, 17).toUpperCase(),
+    ...(profilClient === 'part' && option === 'clonage' ? { debutImmediat: body.debutImmediat === true } : {}),
     envoi: livraison === 'retrait' ? 'atelier' : 'postal',
     contact: { prenom: compte.prenom, nom: compte.nom, email: compte.email, tel: compte.tel, adresse: compte.adresse, cp: compte.cp, ville: compte.ville, pays: compte.pays || 'France' },
     retour: adresse,
@@ -949,6 +977,12 @@ async function retour(s, body) {
   if (possible.motifs.indexOf(motif) < 0) return { status: 400, body: { error: 'Choisissez un motif de retour' } };
   const message = texte(body.message, 1500);
   if (message.length < 10 && motif !== 'retractation') return { status: 400, body: { error: 'Décrivez le problème en quelques mots (au moins 10 caractères)' } };
+  // Rétractation : même déclaration que sur /retractation (accusé de réception daté, retour ouvert).
+  if (motif === 'retractation') {
+    const r = c.doc.reparation, ct = r.contact || {};
+    const res = await RT.declarer(admin.firestore(), { nom: `${ct.prenom || ''} ${ct.nom || ''}`.trim() || c.doc.name, email: String(s.c.email || ct.email || '').toLowerCase(), contrat: c.doc.dossier }, { message, cible: { ref: c.ref, id: c.ref.id, lead: c.doc } });
+    return { status: 200, body: { ok: true, accuse: res.accuse, sav: savPublic(res.sav) } };
+  }
   const at = new Date().toISOString();
   const sav = { statut: 'demandee', motif, message, demandeLe: at, note: '', colis: null, historique: [{ statut: 'demandee', at, par: 'client', note: '' }] };
   const maj = { 'reparation.sav': sav, status: 'nouveau' };
@@ -974,7 +1008,7 @@ function savPublic(sav) {
   if (!sav) return null;
   const c = sav.colis || {};
   return {
-    statut: sav.statut, titre: MB.SAV_STATUTS[sav.statut] || sav.statut, motif: MB.SAV_MOTIFS[sav.motif] || sav.motif,
+    statut: sav.statut, cle: sav.motif, titre: MB.SAV_STATUTS[sav.statut] || sav.statut, motif: MB.SAV_MOTIFS[sav.motif] || sav.motif,
     demandeLe: sav.demandeLe || null, note: sav.note || '',
     etiquette: !!c.parcelId, suivi: sav.suivi || c.suivi || '', suiviUrl: /^https:\/\//.test(c.suiviUrl || '') ? c.suiviUrl : '', etatColis: c.statut || '',
   };
@@ -1003,6 +1037,7 @@ const LIMITES = {
   facture: ['reparation-lecture', 60],
   complement: ['reparation', 8],
   'avis-lien': ['reparation-lecture', 60], avis: ['reparation', 8],
+  retractation: ['retractation', 8],
 };
 
 exports.handler = async (event) => {
@@ -1061,6 +1096,7 @@ exports.handler = async (event) => {
     else if (a === 'stock') res = await stock();
     else if (a === 'avis-lien') res = await AV.infos(db, body);
     else if (a === 'avis') res = await AV.deposer(db, body, mailAvisAtelier);
+    else if (a === 'retractation') res = await RT.deposer(db, body);
     else {
       const s = await session(event);
       if (s) await noterVisite(s);

@@ -29,6 +29,7 @@
       font-weight: 800;
       font-size: clamp(2rem, 4vw, 3rem);
       text-transform: uppercase;
+      line-height: 1.05;
       margin-bottom: 2.5rem;
     }
     .mentions-body h2 {
@@ -49,6 +50,11 @@
     .mentions-body ul { padding-left: 1.2rem; }
     .mentions-body a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
     .mentions-body a:hover { text-decoration: underline; }
+    .mentions-body h3 { font-size: 1rem; font-weight: 600; color: var(--text); margin: 1.2rem 0 .4rem; }
+    .mentions-body .encadre { border: 1px solid var(--border); border-left: 4px solid var(--blue); background: var(--surface); padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 3px; }
+    .mentions-body .sommaire { columns: 2; column-gap: 2rem; padding-left: 1.2rem; margin-bottom: 2rem; }
+    .mentions-body h2[id] { scroll-margin-top: calc(var(--nav-h, 64px) + 1rem); }
+    @media (max-width: 600px) { .mentions-body { padding: 3rem 1.2rem; } .mentions-body .sommaire { columns: 1; } }
     .section-tag { margin-bottom: 1rem; }
   </style>
   <meta property="og:image" content="https://areprog.fr/og-image.jpg"/>
@@ -70,13 +76,12 @@
     <div class="mentions-body">
       <div class="section-tag">Boutique · informations légales</div>
       <h1>Conditions générales<br>de vente</h1>
-      <p><em>Vente à distance de calculateurs moteur d'occasion et service de clonage, sur areprog.fr/boutique. Version du 13 décembre 2026.</em></p>
+      <p><em>Vente à distance de calculateurs moteur d'occasion et service de clonage, sur areprog.fr/boutique. Version du 25 décembre 2026.</em></p>
+      <p>Les prestations de l'atelier et la réparation de boîtiers suivent les <a href="/conditions-atelier">conditions atelier et réparation</a>.</p>
 
       <h2>1. Vendeur</h2>
-      <p>
-        AREPROG, SASU au capital de 500,00 €, siège social 47 rue Vivienne, 75002 Paris, RCS Paris 130 785 355, SIRET 130 785 355 00012, TVA FR01 130 785 355.
-        Atelier : Biarritz (64). Téléphone : 06 67 92 46 30. E-mail : <a href="mailto:contact@areprog.fr">contact@areprog.fr</a>.
-      </p>
+      <p>AREPROG, société par actions simplifiée unipersonnelle (SASU) au capital de 500,00 €, siège social 47 rue Vivienne, 75002 Paris, RCS Paris 130 785 355, SIRET 130 785 355 00012, TVA FR01 130 785 355.<br>
+        Atelier : Biarritz (64), adresse communiquée à la prise de rendez-vous. Téléphone : <a href="tel:+33667924630">06 67 92 46 30</a>. E-mail : <a href="mailto:contact@areprog.fr">contact@areprog.fr</a>.</p>
 
       <h2>2. Objet et champ d'application</h2>
       <p>Les présentes conditions s'appliquent aux commandes passées sur la boutique en ligne d'AREPROG (<a href="/boutique">areprog.fr/boutique</a>) par des clients particuliers (« consommateurs ») ou professionnels. Elles portent sur :</p>
@@ -93,7 +98,7 @@
       <p><strong>Calculateur vierge, immo off.</strong> Réinitialisé (vierge) et antidémarrage désactivé (immo off), il ne demande pas d'apprentissage de clé mais doit être programmé avec le logiciel du véhicule par un professionnel équipé. La désactivation de l'antidémarrage peut avoir des conséquences sur la couverture vol du contrat d'assurance du véhicule : il appartient au client de s'en informer.</p>
 
       <h2>4. Prix</h2>
-      <p>Les prix sont indiqués en euros toutes taxes comprises (TVA 20 %). Ils comprennent le calculateur et son envoi suivi en France métropolitaine, offert (ou le retrait gratuit à l'atelier de Biarritz). Le prix du clonage est affiché sur chaque fiche produit et au récapitulatif de la commande. Le prix applicable est celui en vigueur au moment de la validation de la commande.</p>
+      <p>Les prix sont indiqués en euros toutes taxes comprises (TVA 20 %). Ils comprennent le calculateur et son envoi suivi en France métropolitaine, offert (ou le retrait gratuit à l'atelier de Biarritz). Le prix du clonage est affiché sur chaque fiche produit et au récapitulatif de la commande. Le prix applicable est celui en vigueur au moment de la validation de la commande. Les comptes professionnels bénéficient d'un tarif remisé, affiché hors taxes au récapitulatif.</p>
 
       <h2>5. Commande</h2>
       <p>La commande se passe depuis l'espace client AREPROG : choix du calculateur et de l'option, renseignement du véhicule et des références, choix de la livraison, acceptation des présentes conditions puis paiement. La commande est ferme une fois le paiement accepté ; un e-mail de confirmation récapitule la commande, son numéro (BTQ-…) et, pour l'option clonage, l'adresse d'envoi du calculateur d'origine. Le suivi de la commande est consultable dans l'espace client.</p>
@@ -111,36 +116,70 @@
 
       <h2>8. Livraison</h2>
       <p>Les calculateurs sont expédiés en France métropolitaine par un transporteur avec numéro de suivi, communiqué au client par e-mail et dans son espace. Délais indicatifs : calculateur vierge, expédition sous 48 heures ouvrées après paiement ; clonage, sous 24 à 48 heures ouvrées après réception du calculateur d'origine et règlement. Conformément à l'article L.216-1 du Code de la consommation, à défaut d'indication, la livraison intervient au plus tard 30 jours après la commande.</p>
-      <p>Les risques sont transférés au consommateur à la remise du colis. En cas de colis abîmé, le client émet des réserves auprès du transporteur et prévient AREPROG sous 48 heures.</p>
+      <p>Les risques sont transférés au consommateur à la remise du colis. En cas de colis abîmé, le client émet des réserves auprès du transporteur et prévient AREPROG si possible sous 48 heures : cela facilite la réclamation, sans limiter ses droits.</p>
 
-      <h2>9. Droit de rétractation (consommateurs)</h2>
-      <p>Le consommateur dispose d'un délai de <strong>14 jours</strong> à compter de la réception du calculateur pour se rétracter, sans avoir à se justifier (articles L.221-18 et suivants du Code de la consommation). Il notifie sa décision par e-mail à <a href="mailto:contact@areprog.fr">contact@areprog.fr</a>, par exemple avec le formulaire ci-dessous, puis renvoie le calculateur dans les 14 jours suivants, à ses frais, non monté, non programmé et dans son état d'origine. AREPROG rembourse la totalité des sommes versées, frais d'envoi initiaux compris (au tarif standard), dans les 14 jours suivant la notification ; le remboursement peut être différé jusqu'à la réception du calculateur.</p>
-      <p><strong>Exceptions</strong> (article L.221-28 du Code de la consommation) : le droit de rétractation ne s'applique pas :</p>
-      <ul>
-        <li>au calculateur cloné, qui est personnalisé avec les données du véhicule du client ;</li>
-        <li>au service de clonage pleinement exécuté, lorsque le consommateur a demandé son exécution avant la fin du délai de rétractation et reconnu perdre son droit de rétractation une fois le service exécuté, ce qu'il fait en choisissant l'option clonage et en envoyant son calculateur d'origine.</li>
-      </ul>
+      <h2 id="retractation">9. Droit de rétractation (consommateurs)</h2>
+      <p>Le consommateur dispose d'un délai de <strong>14 jours</strong> à compter de la réception du calculateur pour se rétracter, sans avoir à se justifier (articles L.221-18 et suivants du Code de la consommation). Il peut aussi se rétracter dès la commande, avant la livraison.</p>
+      <p><strong>Comment faire.</strong> Utilisez le formulaire en ligne : <a href="/retractation"><strong>Renoncer au contrat ici</strong></a>. Un accusé de réception daté est envoyé aussitôt par e-mail. Vous pouvez aussi écrire à <a href="mailto:contact@areprog.fr">contact@areprog.fr</a>, avec ou sans le modèle ci-dessous.</p>
+      <p><strong>Renvoi et remboursement.</strong> Le calculateur est renvoyé dans les 14 jours suivant la rétractation, aux frais du consommateur, non monté, non programmé et dans son état d'origine. AREPROG rembourse la totalité des sommes versées, frais d'envoi initiaux compris (au tarif standard), dans les 14 jours suivant la notification, par le même moyen de paiement ; le remboursement peut être différé jusqu'à la réception du calculateur ou la preuve de son expédition.</p>
       <p>Un calculateur monté, programmé ou ouvert peut subir une dépréciation dont le consommateur est responsable (article L.221-23).</p>
-      <p><strong>Formulaire de rétractation</strong> (à envoyer à AREPROG, <a href="mailto:contact@areprog.fr">contact@areprog.fr</a>) :<br>
-        « Je vous notifie par la présente ma rétractation du contrat portant sur la vente du bien ci-dessous : n° de commande, calculateur, commandé le / reçu le, nom du consommateur, adresse du consommateur, date. »</p>
+      <p><strong>Clonage.</strong> Tant que le clonage n'a pas commencé, le consommateur peut se rétracter de toute la commande. À la commande, il peut demander, en cochant la case prévue, que le clonage soit réalisé dès la réception de son calculateur d'origine, sans attendre la fin du délai ; sans cette demande, le clonage commence 14 jours après la commande. Le droit de rétractation ne s'applique plus (article L.221-28 du Code de la consommation) :</p>
+      <ul>
+        <li>au service de clonage, une fois pleinement exécuté à la demande expresse du consommateur ;</li>
+        <li>au calculateur cloné, nettement personnalisé avec les données du véhicule du client.</li>
+      </ul>
+      <div class="encadre">
+        <p><strong>Modèle de formulaire de rétractation</strong> (à compléter et à renvoyer seulement si vous souhaitez vous rétracter)</p>
+        <p>À l'attention d'AREPROG, 47 rue Vivienne, 75002 Paris, <a href="mailto:contact@areprog.fr">contact@areprog.fr</a> :<br>
+        Je vous notifie par la présente ma rétractation du contrat portant sur la vente du bien / la prestation de services ci-dessous :<br>
+        N° de commande, de dossier ou de devis : …<br>
+        Commandé le / reçu le : …<br>
+        Nom du consommateur : …<br>
+        Adresse du consommateur : …<br>
+        Date (et signature si le formulaire est envoyé sur papier) : …</p>
+      </div>
 
       <h2>10. Garanties légales (consommateurs)</h2>
-      <p>Le consommateur dispose d'un délai de deux ans à compter de la délivrance du bien pour obtenir la mise en œuvre de la garantie légale de conformité en cas d'apparition d'un défaut de conformité. Pour un bien d'occasion, le consommateur n'est tenu d'établir que l'existence du défaut, et non sa date d'apparition, pendant les <strong>douze mois</strong> suivant la délivrance (article L.217-7).</p>
-      <p>La garantie légale de conformité permet au consommateur d'obtenir la réparation ou le remplacement du bien, ou, à défaut, une réduction du prix ou la résolution du contrat (articles L.217-3 et suivants). Toute période d'immobilisation du bien en vue de sa remise en conformité suspend la garantie qui restait à courir. Le vendeur peut refuser la réparation ou le remplacement si ce choix entraîne des coûts disproportionnés au regard de l'autre modalité. Le professionnel qui fait obstacle de mauvaise foi à la mise en œuvre de la garantie légale de conformité encourt une amende civile d'un montant maximal de 300 000 euros.</p>
-      <p>Le consommateur bénéficie également de la garantie légale des vices cachés (articles 1641 à 1649 du Code civil), pendant deux ans à compter de la découverte du défaut, qui permet d'obtenir une réduction du prix ou la résolution de la vente.</p>
+      <div class="encadre">
+        <p>Le consommateur dispose d'un délai de deux ans à compter de la délivrance du bien pour obtenir la mise en œuvre de la garantie légale de conformité en cas d'apparition d'un défaut de conformité. Durant ce délai, le consommateur n'est tenu d'établir que l'existence du défaut de conformité et non la date d'apparition de celui-ci. <strong>Pour un bien d'occasion, cette dispense de preuve dure douze mois</strong> (article L.217-7).</p>
+        <p>La garantie légale de conformité donne au consommateur droit à la réparation ou au remplacement du bien dans un délai de trente jours suivant sa demande, sans frais et sans inconvénient majeur pour lui.</p>
+        <p>Si le bien est réparé dans le cadre de la garantie légale de conformité, le consommateur bénéficie d'une extension d'au moins six mois de la garantie initiale. Si le consommateur demande la réparation du bien, mais que le vendeur impose le remplacement, la garantie légale de conformité est renouvelée pour une période de deux ans à compter de la date de remplacement du bien.</p>
+        <p>Le consommateur peut obtenir une réduction du prix d'achat en conservant le bien, ou mettre fin au contrat en se faisant rembourser intégralement contre restitution du bien, si :</p>
+        <ul>
+          <li>le professionnel refuse de réparer ou de remplacer le bien ;</li>
+          <li>la réparation ou le remplacement du bien intervient après un délai de trente jours ;</li>
+          <li>la réparation ou le remplacement du bien occasionne un inconvénient majeur pour le consommateur, notamment lorsqu'il supporte définitivement les frais de reprise ou d'enlèvement du bien non conforme, ou les frais d'installation du bien réparé ou de remplacement ;</li>
+          <li>la non-conformité du bien persiste en dépit de la tentative de mise en conformité du vendeur restée infructueuse.</li>
+        </ul>
+        <p>Le consommateur a également droit à une réduction du prix du bien ou à la résolution du contrat lorsque le défaut de conformité est si grave qu'il justifie que la réduction du prix ou la résolution du contrat soit immédiate. Il n'est alors pas tenu de demander la réparation ou le remplacement du bien au préalable. Le consommateur n'a pas droit à la résolution de la vente si le défaut de conformité est mineur.</p>
+        <p>Toute période d'immobilisation du bien en vue de sa réparation ou de son remplacement suspend la garantie qui restait à courir jusqu'à la délivrance du bien remis en état.</p>
+        <p>Les droits mentionnés ci-dessus résultent de l'application des articles L.217-1 à L.217-32 du Code de la consommation. Le vendeur qui fait obstacle de mauvaise foi à la mise en œuvre de la garantie légale de conformité encourt une amende civile d'un montant maximal de 300 000 euros, qui peut être porté jusqu'à 10 % du chiffre d'affaires moyen annuel (article L.241-5 du Code de la consommation).</p>
+        <p>Le consommateur bénéficie également de la garantie légale des vices cachés en application des articles 1641 à 1649 du Code civil, pendant une durée de deux ans à compter de la découverte du défaut. Cette garantie donne droit à une réduction de prix si le bien est conservé ou à un remboursement intégral contre restitution du bien.</p>
+      </div>
       <p>Ces garanties ne couvrent pas les dommages causés par un montage, une programmation ou un usage non conformes, ni les dommages extérieurs (eau, choc, surtension, ouverture du boîtier).</p>
 
       <h2>11. Garantie commerciale</h2>
       <p>En plus des garanties légales de l'article 10 (garantie légale de conformité de 2 ans et garantie des vices cachés), qui s'appliquent indépendamment et ne sont pas réduites par elle, AREPROG garantit le bon fonctionnement du calculateur vendu pendant <strong>3 mois</strong> à compter de sa réception, hors exclusions de l'article 10 : réparation, remplacement ou remboursement au choix d'AREPROG, après retour de la pièce à l'atelier.</p>
 
       <h2>12. Clients professionnels</h2>
-      <p>Les clients professionnels ne bénéficient ni du droit de rétractation ni de la garantie légale de conformité du Code de la consommation. Ils bénéficient de la garantie commerciale de l'article 11 et de la garantie des vices cachés. La responsabilité d'AREPROG est limitée au prix de la pièce ; elle ne couvre pas les pertes d'exploitation, ni les frais de montage et de démontage.</p>
+      <p>Les clients professionnels ne bénéficient ni du droit de rétractation, sauf les cas prévus à l'article L.221-3 du Code de la consommation, ni de la garantie légale de conformité du même code. Ils bénéficient de la garantie commerciale de l'article 11 et de la garantie des vices cachés. Sauf faute lourde ou intentionnelle, la responsabilité d'AREPROG est limitée au prix de la pièce ; elle ne couvre pas les pertes d'exploitation, ni les frais de montage et de démontage.</p>
+      <p><strong>Paiement à 30 jours.</strong> AREPROG peut l'accorder à un compte professionnel, dans la limite d'un plafond d'encours. La facture est payable 30 jours après sa date. Tout retard entraîne de plein droit des pénalités au taux de 3 fois le taux d'intérêt légal et une indemnité forfaitaire de recouvrement de 40 €. Pas d'escompte pour paiement anticipé. Le calculateur reste la propriété d'AREPROG jusqu'au paiement complet.</p>
+      <p>Les litiges avec un client professionnel relèvent des tribunaux compétents de Paris.</p>
 
       <h2>13. Données personnelles</h2>
       <p>Les données nécessaires à la commande (identité, coordonnées, véhicule) sont traitées par AREPROG pour l'exécution de la commande, la facturation et le suivi, et conservées selon les durées légales. Le paiement est traité par Stripe. Voir la <a href="/politique-confidentialite">politique de confidentialité</a>.</p>
 
-      <h2>14. Médiation et litiges</h2>
-      <p>En cas de réclamation, le client contacte d'abord AREPROG à <a href="mailto:contact@areprog.fr">contact@areprog.fr</a>. À défaut de solution amiable, le consommateur peut recourir gratuitement au médiateur de la consommation dont relève AREPROG : <strong>CM2C (Centre de la Médiation de la Consommation de Conciliateurs de Justice)</strong>, 14 rue Saint Jean, 75017 Paris, <a href="https://www.cm2c.net" rel="noopener" target="_blank">www.cm2c.net</a>, où le consommateur peut déposer sa demande en ligne. Les présentes conditions sont soumises au droit français.</p>
+      <h2>14. Réclamation, médiation et droit applicable</h2>
+      <p>En cas de réclamation, le client s'adresse d'abord à AREPROG : <a href="mailto:contact@areprog.fr">contact@areprog.fr</a> ou <a href="tel:+33667924630">06 67 92 46 30</a>.</p>
+      <p>Si aucune solution n'est trouvée, le client consommateur peut recourir gratuitement au médiateur de la consommation dont relève AREPROG, dans l'année qui suit sa réclamation écrite (articles L.611-1 et suivants du Code de la consommation) :</p>
+      <p>
+        <strong>CM2C</strong>, Centre de la Médiation de la Consommation de Conciliateurs de Justice<br>
+        49 rue de Ponthieu, 75008 Paris<br>
+        Téléphone : <a href="tel:+33189470014">01 89 47 00 14</a><br>
+        Site : <a href="https://www.cm2c.net" target="_blank" rel="noopener noreferrer">www.cm2c.net</a>
+      </p>
+      <p>Le client dépose sa demande <a href="https://www.cm2c.net/declarer-un-litige.php" target="_blank" rel="noopener noreferrer">en ligne sur le site de CM2C</a> ou par courrier à cette adresse, avec une copie de sa réclamation.</p>
+      <p>Les présentes conditions sont soumises au droit français.</p>
     </div>
   </main>
 
@@ -151,7 +190,7 @@
     <span>06 67 92 46 30<span class="mobile-call-bar-sub">Calculateurs moteur · Biarritz</span></span>
   </a>
 
-  <script src="/nav.js?v=20261222"></script>
+  <script src="/nav.js?v=20261225"></script>
   <script src="/whatsapp-widget.js?v=20261207"></script>
 </body>
 </html>

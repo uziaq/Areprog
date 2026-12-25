@@ -766,7 +766,7 @@ var PRESTA_FICHES = [
     garantie: ['2 ans sur le logiciel installé', 'Effets sonores : sollicitent davantage l\'échappement'] },
 ];
 
-var DECHARGE_TEXTE = 'Prestation(s) de désactivation (EGR / FAP / AdBlue) : le client déclare avoir été informé que la désactivation d\'un dispositif antipollution rend le véhicule non conforme à son homologation pour la circulation sur la voie publique. Cette prestation est réalisée à sa demande, pour un usage hors voie publique (circuit, compétition, export). Le client en assume seul l\'utilisation et les conséquences réglementaires, et dégage AREPROG de toute responsabilité à ce titre.';
+var DECHARGE_TEXTE = 'Prestation(s) de désactivation (EGR / FAP / AdBlue) : réservée(s) aux véhicules qui ne circulent pas sur la voie publique (compétition, circuit ou terrain privé, export). Neutraliser un dispositif antipollution sur un véhicule routier est interdit (article L.318-3 du Code de la route). Le client atteste que le véhicule ne circulera pas sur la voie publique et remet à AREPROG un justificatif de cet usage. Sans ces deux éléments, AREPROG ne réalise pas la prestation.';
 
 function _normLabel(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -821,12 +821,12 @@ var CGV_DEFAULT = [
   '1 – À la demande du client, AREPROG établit un devis gratuit détaillant les prestations à réaliser sur son véhicule. Sauf mention contraire, le devis est valable {validite} jours à compter de sa date d\'émission.',
   '2 – Le devis accepté par le client (signature, ou « bon pour accord » transmis par écrit, e-mail ou SMS) vaut commande. Si, au cours de l\'intervention, des travaux ou fournitures non prévus s\'avéraient nécessaires, AREPROG s\'engage à n\'y procéder qu\'après accord préalable du client sur un devis complémentaire.',
   '3 – Avant toute reprogrammation, un contrôle du véhicule (lecture des codes défaut, état général) est réalisé. AREPROG peut refuser ou reporter l\'intervention si l\'état du véhicule ne permet pas de la réaliser dans de bonnes conditions ; seul le diagnostic éventuellement réalisé est alors facturé, après information du client.',
-  '4 – Aucun acompte n\'est demandé pour les interventions standard : le règlement intervient après l\'intervention et la validation des résultats. Un acompte peut être demandé pour les prestations sur mesure ou nécessitant une commande de pièces ; il est alors indiqué sur le devis.',
+  '4 – Aucun acompte n\'est demandé pour les interventions standard : le règlement intervient après l\'intervention et la validation des résultats, par carte bancaire en ligne, virement, chèque ou espèces (1 000 € maximum). Un acompte peut être demandé pour les prestations sur mesure, une commande de pièces ou l\'envoi d\'un boîtier ; il est alors indiqué sur le devis. Le véhicule ou le boîtier est restitué après règlement complet.',
   '5 – Les gains de puissance, de couple et de consommation communiqués sont des estimations constatées sur des motorisations similaires. Les résultats réels dépendent de l\'état du moteur, de son entretien et du carburant utilisé. AREPROG s\'engage sur une amélioration mesurable et perceptible ; à défaut, un ajustement ou un retour au fichier d\'origine est réalisé sans frais. Le fichier d\'origine du calculateur est sauvegardé avant toute modification et conservé par AREPROG.',
   '## II – Garanties',
   '### A – Garantie contractuelle AREPROG',
   '1 – Indépendamment de la garantie contractuelle, AREPROG reste tenu, le cas échéant, de la garantie légale de conformité (articles L.217-3 à L.217-20 et L.224-25-1 à L.224-25-31 du Code de la consommation) et de la garantie des vices cachés (articles 1641 à 1649 et 2232 du Code civil).',
-  '2 – Durée : la garantie contractuelle est de deux (2) ans à compter de la date d\'intervention indiquée sur la facture, sans limitation de kilométrage.',
+  '2 – Durée : la garantie contractuelle est de deux (2) ans à compter de la date d\'intervention indiquée sur la facture, sans limitation de kilométrage ; douze (12) mois pour la réparation ou l\'échange standard d\'un boîtier électronique.',
   '3 – Objet : sont garantis le logiciel (cartographie) installé par AREPROG et la main-d\'œuvre de l\'intervention. La garantie comprend la correction ou l\'ajustement de la cartographie, sa réinstallation après une mise à jour réalisée par un concessionnaire, et le retour au fichier d\'origine sur simple demande, sans frais. Les pièces fournies par AREPROG sont couvertes par la garantie de leur fabricant.',
   '4 – Mise en œuvre : la demande doit être adressée à AREPROG dès la constatation du défaut, accompagnée de la facture acquittée. L\'intervention sous garantie est réalisée en atelier AREPROG.',
   '5 – Avant toute intervention chez un concessionnaire ou au titre de la garantie constructeur, le client peut demander la remise du véhicule au fichier d\'origine : cette opération est incluse dans la garantie.',
@@ -837,11 +837,16 @@ var CGV_DEFAULT = [
   '### B – Garantie légale',
   'Conformément aux articles D.211-2 et D.211-3 du Code de la consommation, il est rappelé au client agissant en qualité de consommateur que :',
   '• Le consommateur dispose d\'un délai de deux ans à compter de la délivrance du bien (ou de la fourniture du contenu ou service numérique) pour obtenir la mise en œuvre de la garantie légale de conformité en cas d\'apparition d\'un défaut de conformité. Durant ce délai (un an pour un contenu ou service numérique fourni de manière ponctuelle), le consommateur n\'est tenu d\'établir que l\'existence du défaut de conformité et non la date d\'apparition de celui-ci.',
-  '• La garantie légale de conformité donne au consommateur droit à la réparation ou au remplacement du bien (ou à la mise en conformité du contenu numérique) dans un délai de trente jours suivant sa demande, sans frais et sans inconvénient majeur pour lui. Si le bien est réparé dans ce cadre, le consommateur bénéficie d\'une extension de six mois de la garantie initiale.',
+  '• La garantie légale de conformité donne au consommateur droit à la réparation ou au remplacement du bien (ou à la mise en conformité du contenu numérique) dans un délai de trente jours suivant sa demande, sans frais et sans inconvénient majeur pour lui. Si le bien est réparé dans ce cadre, le consommateur bénéficie d\'une extension d\'au moins six mois de la garantie initiale. Pour un bien d\'occasion, la dispense de preuve ci-dessus dure douze mois.',
   '• Le consommateur peut obtenir une réduction du prix ou mettre fin au contrat contre remboursement intégral si le professionnel refuse la mise en conformité, si celle-ci intervient après trente jours ou occasionne un inconvénient majeur, si la non-conformité persiste, ou si le défaut est si grave qu\'il justifie une réduction de prix ou la résolution immédiate. La résolution est exclue si le défaut de conformité est mineur.',
   '• Toute période d\'immobilisation du bien en vue de sa réparation suspend la garantie qui restait à courir jusqu\'à la délivrance du bien remis en état.',
   '• Ces droits résultent de l\'application des articles L.217-1 à L.217-32 et L.224-25-1 à L.224-25-31 du Code de la consommation. Le professionnel qui fait obstacle de mauvaise foi à la mise en œuvre de la garantie légale de conformité encourt une amende civile d\'un montant maximal de 300 000 euros, qui peut être porté jusqu\'à 10 % du chiffre d\'affaires moyen annuel (articles L.241-5 et L.242-18-1 du Code de la consommation).',
   '• Le consommateur bénéficie également de la garantie légale des vices cachés en application des articles 1641 à 1649 du Code civil, pendant une durée de deux ans à compter de la découverte du défaut. Cette garantie donne droit à une réduction de prix si le bien est conservé, ou à un remboursement intégral contre restitution du bien.',
+  '## III – Rétractation, restitution et litiges',
+  '1 – Contrat conclu à distance (devis accepté par e-mail, SMS ou en ligne) : le client consommateur dispose de quatorze jours pour se rétracter sans motif, sur areprog.fr/retractation ou par écrit à contact@areprog.fr. S\'il demande expressément que le travail commence avant la fin de ce délai, il règle en cas de rétractation la part déjà réalisée ; une fois la prestation entièrement exécutée, il ne peut plus se rétracter (articles L.221-18 à L.221-28 du Code de la consommation).',
+  '2 – Un véhicule ou un boîtier non récupéré malgré une relance écrite peut être vendu dans les conditions de la loi du 31 décembre 1903 (trois mois pour un véhicule, un an pour un autre objet). Aucun frais de garde n\'est facturé.',
+  '3 – Client professionnel : tout retard de paiement entraîne des pénalités au taux de trois fois le taux d\'intérêt légal et une indemnité forfaitaire de 40 €. Pas d\'escompte pour paiement anticipé.',
+  '4 – Réclamation : contact@areprog.fr ou 06 67 92 46 30. Sans solution, le client consommateur peut recourir gratuitement au médiateur de la consommation (articles L.611-1 et suivants) : CM2C, 49 rue de Ponthieu, 75008 Paris, www.cm2c.net. Conditions complètes : areprog.fr/conditions-atelier.',
 ].join('\n\n');
 
 function renderCgvHTML(text, tpl) {
@@ -874,7 +879,7 @@ function buildAnnexeHTML(doc, tpl) {
     : fiches.length ? 'Détail des prestations &amp; garanties' : 'Conditions générales de vente et de réparation';
   var html = '<div class="d-annexe pdf-newpage">'
     + '<div class="d-annexe-head"><div class="d-annexe-title">' + titre + '</div><div class="d-annexe-ref">' + ref + '</div>'
-    + '<div class="d-annexe-gar">✓ Garantie AREPROG 2 ans sur chaque prestation, sans limite de kilométrage — fichier d\'origine conservé, retour à l\'origine gratuit'
+    + '<div class="d-annexe-gar">✓ Garantie AREPROG : 2 ans sur la reprogrammation, sans limite de kilométrage, 12 mois sur la réparation de boîtier — fichier d\'origine conservé, retour à l\'origine gratuit'
     + (showCgv ? ' (détail : article II des conditions ci-dessous)' : '') + '</div></div>';
   if (fiches.length) {
     html += '<div class="d-fiches">' + fiches.map(function(f) {
@@ -885,8 +890,8 @@ function buildAnnexeHTML(doc, tpl) {
       var ac = doc.accordUsage || {};
       html += '<div class="d-decharge"><b>Mention d\'usage — </b>' + escHtml(DECHARGE_TEXTE)
         + (ac.ok
-          ? '<div class="d-accord-ok">✓ Accord du client enregistré' + (ac.date ? ' le ' + fmtDate(ac.date) : '') + (ac.mode ? ' — ' + escHtml(ac.mode) : '') + '</div>'
-          : '<div class="d-sign"><div>Lu et approuvé — Date :</div><div>Signature du client :</div></div>')
+          ? '<div class="d-accord-ok">✓ Attestation du client enregistrée' + (ac.date ? ' le ' + fmtDate(ac.date) : '') + (ac.mode ? ' — ' + escHtml(ac.mode) : '') + (ac.justificatif ? ' — justificatif : ' + escHtml(ac.justificatif) : '') + '</div>'
+          : '<div class="d-sign"><div>Justificatif remis :</div><div>Lu et approuvé, date et signature du client :</div></div>')
         + '</div>';
     }
   }
@@ -1003,12 +1008,13 @@ function newDoc(type) { resetForm(true, type); }
 // Accord du client sur la mention d'usage des désactivations (annexe du document)
 function getAccordUsage() {
   if (!$('f-accord') || !$('f-accord').checked) return null;
-  return { ok: true, mode: $('f-accord-mode').value, date: $('f-accord-date').value || today() };
+  return { ok: true, mode: $('f-accord-mode').value, date: $('f-accord-date').value || today(), justificatif: $('f-accord-justif').value.trim() };
 }
 function setAccordUsage(ac) {
   $('f-accord').checked = !!(ac && ac.ok);
   $('f-accord-mode').value = (ac && ac.mode) || 'sur place';
   $('f-accord-date').value = (ac && ac.date) || '';
+  $('f-accord-justif').value = (ac && ac.justificatif) || '';
 }
 function onAccordChange() {
   if ($('f-accord').checked && !$('f-accord-date').value) $('f-accord-date').value = today();
@@ -2867,7 +2873,7 @@ var TPL_DEFAULT = {
   zones:'Pays Basque (64) · Landes (40)',
   tel:'06 67 92 46 30', email:'contact@areprog.fr', web:'areprog.fr',
   adresse:'Atelier : Biarritz (64)', legal:TPL_LEGAL_DEFAULT,
-  footer:'AREPROG — Reprogrammation moteur en atelier · Biarritz · Pays Basque (64) · Landes (40)\n06 67 92 46 30 · areprog.fr · Garantie 2 ans sur chaque prestation · 100% réversible',
+  footer:'AREPROG — Reprogrammation moteur en atelier · Biarritz · Pays Basque (64) · Landes (40)\n06 67 92 46 30 · areprog.fr · Reprogrammation garantie 2 ans, 100% réversible',
   color:'#1E90FF', titleColor:'#111111', logoStyle:'split',
   showGains:true, showVeh:true, showFooter:true, showLegal:true,
   showAnnexe:true, showCgv:true, cgv:'',

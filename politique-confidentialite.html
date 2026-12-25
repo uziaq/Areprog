@@ -75,6 +75,15 @@
       letter-spacing: .12em; text-transform: uppercase;
       padding: .2rem .6rem; border-radius: 3px; margin-bottom: 1.5rem;
     }
+    @media (max-width: 700px) {
+      .policy-table, .policy-table tbody, .policy-table tr, .policy-table td { display: block; width: auto; }
+      .policy-table thead { display: none; }
+      .policy-table tr { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: .5rem 0; margin-bottom: .7rem; }
+      .policy-table td { border: 0; padding: .2rem .9rem; }
+      .policy-table td:first-child { color: var(--text); font-weight: 600; }
+      .policy-table td:nth-child(3)::before { content: 'Pourquoi : '; }
+      .policy-table td:nth-child(4)::before { content: 'Base légale : '; }
+    }
   </style>
   <meta property="og:title" content="Politique de confidentialité — AREPROG"/>
   <meta property="og:description" content="Politique de confidentialité AREPROG — traitement des données personnelles, droits RGPD, cookies. Reprogrammation moteur en atelier."/>
@@ -98,83 +107,85 @@
       <div class="badge-legal">RGPD — Règlement UE 2016/679</div>
       <h1>Politique de<br>confidentialité</h1>
 
-      <p>La présente politique de confidentialité décrit la manière dont <strong>AREPROG</strong> collecte, utilise et protège vos données personnelles lorsque vous utilisez le site <strong>areprog.fr</strong>.</p>
+      <p>Cette page explique quelles données <strong>AREPROG</strong> recueille sur <strong>areprog.fr</strong> et à l'atelier, pourquoi, combien de temps elles sont gardées et comment exercer vos droits.</p>
 
       <h2>Responsable du traitement</h2>
       <p>
-        <strong>AREPROG</strong> — Reprogrammation moteur en atelier<br>
-        Téléphone : <a href="tel:+33667924630">06 67 92 46 30</a><br>
-        Email : <a href="mailto:contact@areprog.fr">contact@areprog.fr</a><br>
-        Lieu d'intervention : atelier à Biarritz (64), Pays Basque
+        <strong>AREPROG</strong>, SASU, 47 rue Vivienne, 75002 Paris, RCS Paris 130 785 355<br>
+        Contact pour vos données : <a href="mailto:contact@areprog.fr">contact@areprog.fr</a> ou <a href="tel:+33667924630">06 67 92 46 30</a>
       </p>
 
-      <h2>Données collectées</h2>
-      <p>Lors de l'utilisation du formulaire de devis, les données suivantes peuvent être collectées :</p>
+      <h2>Données collectées, raisons et bases légales</h2>
       <div class="table-scroll">
       <table class="policy-table">
         <thead>
-          <tr><th>Donnée</th><th>Finalité</th><th>Base légale</th></tr>
+          <tr><th>Situation</th><th>Données</th><th>Pourquoi</th><th>Base légale</th></tr>
         </thead>
         <tbody>
-          <tr><td>Prénom, nom</td><td>Identification pour le devis</td><td>Intérêt légitime / Consentement</td></tr>
-          <tr><td>Téléphone</td><td>Contact pour le devis et l'intervention</td><td>Consentement</td></tr>
-          <tr><td>Email</td><td>Envoi du devis et suivi</td><td>Consentement</td></tr>
-          <tr><td>Informations véhicule (marque, modèle, moteur, km)</td><td>Établissement du devis technique</td><td>Nécessité contractuelle</td></tr>
-          <tr><td>Zone géographique</td><td>Vérification de la zone d'intervention</td><td>Nécessité contractuelle</td></tr>
-          <tr><td>Immatriculation (facultatif)</td><td>Identification précise du calculateur moteur</td><td>Mesures précontractuelles</td></tr>
-          <tr><td>Prestations souhaitées</td><td>Établissement du devis</td><td>Mesures précontractuelles</td></tr>
-          <tr><td>Message libre</td><td>Traitement de votre demande</td><td>Consentement</td></tr>
-          <tr><td>Adresse e-mail seule (simulateur)</td><td>Envoi du devis demandé</td><td>Consentement</td></tr>
+          <tr><td>Demande de devis, simulateur, déblocage de calculateur</td><td>Nom, téléphone, e-mail, véhicule (dont immatriculation si vous l'indiquez), références du calculateur, message</td><td>Répondre et établir le devis</td><td>Mesures prises à votre demande avant un contrat</td></tr>
+          <tr><td>Rendez-vous</td><td>Nom, téléphone, e-mail, véhicule, créneau, motif</td><td>Confirmer et rappeler le rendez-vous</td><td>Mesures prises avant un contrat, contrat</td></tr>
+          <tr><td>Espace client</td><td>Nom, e-mail, téléphone, adresse, mot de passe (conservé sous forme chiffrée irréversible), date de dernière connexion ; pour un professionnel : société, SIRET, n° de TVA</td><td>Donner accès au suivi, aux factures et aux commandes</td><td>Contrat</td></tr>
+          <tr><td>Réparation, prestation à l'atelier, commande boutique</td><td>Coordonnées, adresse de livraison, véhicule et n° de châssis (VIN), pannes et codes défaut, photos ou vidéos du véhicule, documents remis, justificatif d'usage hors voie publique, suivi du dossier et des colis</td><td>Réaliser la prestation, livrer, assurer la garantie</td><td>Contrat</td></tr>
+          <tr><td>Facturation et paiement</td><td>Devis, factures, règlements (jamais le numéro de votre carte)</td><td>Facturer, encaisser, tenir la comptabilité</td><td>Contrat, obligation légale</td></tr>
+          <tr><td>Rétractation, retour, réclamation</td><td>Nom, e-mail, n° de commande ou de dossier, date et heure de la demande</td><td>Traiter la demande et en garder la preuve</td><td>Obligation légale</td></tr>
+          <tr><td>Avis client</td><td>Note, texte, prénom et initiale du nom, véhicule, boîtier réparé</td><td>Publier l'avis après vérification</td><td>Votre consentement (vous choisissez de déposer un avis)</td></tr>
+          <tr><td>Relance d'un devis ou d'une facture, demande d'avis</td><td>Nom, e-mail, dossier concerné</td><td>Suivre la relation avec nos clients</td><td>Intérêt légitime</td></tr>
+          <tr><td>Sécurité du site</td><td>Adresse IP, type de navigateur</td><td>Bloquer les envois abusifs et les tentatives d'intrusion</td><td>Intérêt légitime</td></tr>
         </tbody>
       </table></div>
-      <p>Le formulaire de devis a deux effets : il ouvre WhatsApp avec votre message pré-rempli, <strong>et il enregistre votre demande dans notre base de données</strong> (Google Cloud Firestore), afin que nous puissions y répondre même si le message WhatsApp n'est finalement pas envoyé. Le formulaire du simulateur enregistre uniquement votre adresse e-mail et le véhicule que vous indiquez.</p>
-
-      <h3>Espace client, réparations et boutique</h3>
-      <p>Pour une réparation de boîtier ou une commande sur la boutique (<a href="/boutique">areprog.fr/boutique</a>), nous traitons en plus : vos identifiants de compte (e-mail, mot de passe chiffré) et la date de votre dernière connexion, votre adresse postale et, le cas échéant, une adresse de livraison, le numéro de châssis (VIN) et les références de votre calculateur, le suivi de votre dossier et vos paiements. Finalité : exécution de la commande ou de la réparation, livraison, facturation et service après-vente. Base légale : exécution du contrat et obligations légales (facturation).</p>
+      <p>Les champs marqués d'un astérisque sont nécessaires pour traiter votre demande. Nous n'achetons aucune donnée et n'envoyons pas de lettre d'information.</p>
 
       <h2>Durée de conservation</h2>
-      <p>Les demandes de devis sont conservées <strong>3 ans à compter du dernier contact</strong>, conformément à la recommandation de la CNIL en matière de prospection commerciale, puis supprimées. Les données d'un espace client sont conservées tant que le compte est actif, puis 3 ans après la dernière commande ou le dernier dossier ; les factures sont conservées 10 ans (obligation comptable). Les données transmises via WhatsApp restent par ailleurs dans l'historique de messagerie conformément aux conditions de Meta.</p>
-
-      <h2>Partage des données</h2>
-      <p>Vos données ne sont jamais vendues ni cédées à des tiers à des fins commerciales. Elles peuvent être partagées uniquement avec :</p>
       <ul>
-        <li><strong>Meta (WhatsApp)</strong> — pour la transmission du message de devis (voir la <a href="https://www.whatsapp.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">politique de confidentialité de WhatsApp</a>)</li>
-        <li><strong>Google Ireland Ltd</strong> — hébergement des demandes de devis (Firebase Firestore), en qualité de sous-traitant (voir la <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">politique de confidentialité de Firebase</a>)</li>
-        <li><strong>Resend</strong> — acheminement de l'e-mail de notification qui nous prévient d'une nouvelle demande (voir la <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">politique de confidentialité de Resend</a>)</li>
-        <li><strong>Netlify, Inc.</strong> — hébergement du site et des fonctions serveur</li>
-        <li><strong>Stripe Payments Europe</strong> — paiement par carte ; AREPROG n'a jamais accès aux données de votre carte (voir la <a href="https://stripe.com/fr/privacy" target="_blank" rel="noopener noreferrer">politique de confidentialité de Stripe</a>)</li>
-        <li><strong>Sendcloud</strong> — préparation des envois et suivi des colis (nom, adresse, téléphone, e-mail du destinataire), ainsi que le transporteur choisi pour la livraison</li>
-        <li><strong>Umami Software</strong> — mesure d'audience anonyme, sans cookie ni donnée personnelle</li>
+        <li><strong>Demandes, devis sans suite, rendez-vous</strong> : 3 ans après le dernier contact.</li>
+        <li><strong>Espace client et dossiers</strong> : tant que le compte est actif, puis 3 ans après la dernière commande ou le dernier dossier.</li>
+        <li><strong>Factures et pièces comptables</strong> : 10 ans (obligation légale).</li>
+        <li><strong>Rétractations, réclamations, attestations et justificatifs d'usage</strong> : 5 ans, durée pendant laquelle un litige est possible.</li>
+        <li><strong>Avis publiés</strong> : tant qu'ils sont en ligne ; vous pouvez demander leur retrait.</li>
       </ul>
+
+      <h2>Qui reçoit vos données</h2>
+      <p>Vos données ne sont <strong>jamais vendues</strong>. Seuls AREPROG et les prestataires nécessaires au service y ont accès :</p>
+      <ul>
+        <li><strong>Netlify, Inc.</strong> : hébergement du site et de ses fonctions.</li>
+        <li><strong>Google (Firebase)</strong> : base de données et stockage des fichiers (<a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">confidentialité</a>). Les polices de caractères du site viennent aussi de Google Fonts : votre navigateur lui transmet alors votre adresse IP.</li>
+        <li><strong>Resend</strong> : envoi des e-mails (<a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">confidentialité</a>).</li>
+        <li><strong>Stripe Payments Europe</strong> : paiement par carte (<a href="https://stripe.com/fr/privacy" target="_blank" rel="noopener noreferrer">confidentialité</a>). AREPROG n'a jamais accès aux données de votre carte.</li>
+        <li><strong>Sendcloud</strong> et le transporteur choisi : étiquettes et suivi des colis (nom, adresse, téléphone, e-mail du destinataire).</li>
+        <li><strong>Anthropic (assistant Claude)</strong> : aide à la préparation des devis et à la gestion des dossiers. Aucune décision n'est prise automatiquement : AREPROG relit et valide.</li>
+        <li><strong>OLSX</strong> : outil de simulation de gains affiché sur la page <a href="/simulateur">Simulateur</a> ; il reçoit votre adresse IP et le véhicule choisi dans l'outil.</li>
+        <li><strong>Meta (WhatsApp)</strong> : seulement si vous choisissez de nous écrire par WhatsApp (<a href="https://www.whatsapp.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">confidentialité</a>).</li>
+        <li>Notre comptable et les administrations, quand la loi l'exige.</li>
+      </ul>
+      <p>Certains de ces prestataires sont établis aux États-Unis ou peuvent y traiter des données. Ces transferts sont encadrés par la décision d'adéquation de la Commission européenne (Data Privacy Framework) ou par ses clauses contractuelles types.</p>
 
       <h2>Cookies et stockage local</h2>
-      <p>Ce site n'utilise <strong>aucun cookie publicitaire ou de tracking</strong>. Le seul stockage utilisé est :</p>
+      <p>Le site ne dépose <strong>aucun cookie publicitaire ni de suivi</strong>, il n'y a donc pas de bandeau à accepter. Il garde seulement dans votre navigateur ce qui est nécessaire à son fonctionnement :</p>
       <ul>
-        <li><strong>sessionStorage</strong> : mémorise si vous avez fermé le widget WhatsApp flottant, afin de ne pas le réafficher durant la session. Aucune donnée personnelle n'est stockée.</li>
+        <li><strong>Pendant votre visite</strong> (sessionStorage) : le véhicule que vous avez choisi et le message commencé, pour ne pas les ressaisir d'une page à l'autre, et la fermeture de la bulle WhatsApp. Tout s'efface quand vous fermez l'onglet.</li>
+        <li><strong>Espace client</strong> (localStorage) : votre connexion, valable 30 jours, et vos coordonnées pour l'affichage. Elles s'effacent quand vous vous déconnectez.</li>
       </ul>
-      <p><strong>Aucun cookie tiers publicitaire ou de tracking</strong> (Google Analytics, Facebook Pixel, etc.) n'est déposé sur votre navigateur.</p>
-      <p>La mesure d'audience du site est assurée par <strong>Umami</strong>, qui fonctionne <strong>sans cookie et sans identifiant persistant</strong> : aucune information n'est lue ni inscrite dans votre navigateur à cette fin, et aucune donnée ne permet de vous identifier. Pour vous en exclure, activez l'option « Do Not Track » de votre navigateur.</p>
+      <p>Le site n'utilise pas d'outil de mesure d'audience. La page de paiement de Stripe et l'outil OLSX suivent leurs propres règles.</p>
 
-      <h2>Vos droits (RGPD)</h2>
-      <p>Conformément au Règlement Général sur la Protection des Données (RGPD) et à la loi Informatique et Libertés, vous disposez des droits suivants :</p>
+      <h2>Vos droits</h2>
+      <p>Vous pouvez à tout moment demander :</p>
       <ul>
-        <li><strong>Droit d'accès</strong> : obtenir une copie de vos données personnelles</li>
-        <li><strong>Droit de rectification</strong> : corriger des données inexactes</li>
-        <li><strong>Droit à l'effacement</strong> : demander la suppression de vos données</li>
-        <li><strong>Droit à la portabilité</strong> : recevoir vos données dans un format structuré</li>
-        <li><strong>Droit d'opposition</strong> : vous opposer à un traitement basé sur l'intérêt légitime</li>
+        <li>une copie de vos données (accès) et leur correction (rectification) ;</li>
+        <li>leur suppression (effacement) ou la limitation de leur usage ;</li>
+        <li>leur remise dans un format lisible par un autre service (portabilité) ;</li>
+        <li>l'arrêt d'un traitement fondé sur notre intérêt légitime (opposition) ou le retrait de votre consentement ;</li>
+        <li>et donner des consignes sur le sort de vos données après votre décès.</li>
       </ul>
-      <p>Pour exercer ces droits, contactez-nous à <a href="mailto:contact@areprog.fr">contact@areprog.fr</a>. Réponse sous 30 jours.</p>
-      <p>Vous pouvez également introduire une réclamation auprès de la <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer">CNIL</a> (Commission Nationale de l'Informatique et des Libertés).</p>
+      <p>Écrivez à <a href="mailto:contact@areprog.fr">contact@areprog.fr</a> : nous répondons sous un mois. Nous gardons toutefois ce que la loi impose de conserver, comme les factures. Si la réponse ne vous convient pas, vous pouvez saisir la <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener noreferrer">CNIL</a> (3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07).</p>
 
       <h2>Sécurité</h2>
-      <p>Le site areprog.fr est servi exclusivement en HTTPS. Des headers de sécurité (CSP, HSTS, X-Frame-Options) sont activés sur l'ensemble du site pour protéger votre navigation.</p>
+      <p>Le site est accessible uniquement en HTTPS. L'accès aux dossiers est réservé à AREPROG et protégé par mot de passe ; les mots de passe des clients ne sont jamais conservés en clair.</p>
 
       <h2>Modifications</h2>
-      <p>Cette politique peut être mise à jour à tout moment. La date de dernière mise à jour est indiquée ci-dessous.</p>
+      <p>Cette politique peut évoluer. La version en vigueur est celle affichée sur cette page.</p>
 
       <p style="margin-top:3rem;font-size:.8rem;color:var(--muted);">
-        Dernière mise à jour : décembre 2026
+        Dernière mise à jour : 25 décembre 2026
       </p>
 
       <div style="margin-top:2rem;display:flex;gap:1rem;flex-wrap:wrap;">
@@ -185,7 +196,7 @@
   </main>
 
   <div id="footer-container"></div>
-  <script src="nav.js?v=20261222"></script>
+  <script src="nav.js?v=20261225"></script>
   <script src="whatsapp-widget.js?v=20261207"></script>
 </body>
 </html>

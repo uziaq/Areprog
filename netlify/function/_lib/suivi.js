@@ -20,6 +20,7 @@
 const P = require('./paiement');
 const BQ = require('./boutique');
 const MA = require('./mails-auto');
+const RI = require('./retractation-info');
 const REP = require('../../../reparation-data.js');
 
 const SITE = P.SITE;
@@ -39,7 +40,7 @@ const ETAPES = [
   { k: 'diagnostic', t: 'Diagnostic en cours', d: 'Sauvegarde et tests du boîtier.' },
   { k: 'attente_accord', t: 'Devis complémentaire à valider', d: 'La panne dépasse le forfait : acceptez ou refusez le devis dans votre espace.', option: true },
   { k: 'reparation', t: 'Réparation en cours', d: 'Intervention sur la carte et essais.' },
-  { k: 'non_reparee', t: 'Retour sans réparation', d: 'Devis refusé : le boîtier vous est renvoyé en l\'état.', option: true },
+  { k: 'non_reparee', t: 'Retour sans réparation', d: 'Le boîtier vous est renvoyé en l\'état.', option: true },
   { k: 'prete', t: 'Réparée, en attente de règlement', d: 'Réglez la facture en ligne : le boîtier repart dès le paiement.' },
   { k: 'expediee', t: 'Expédiée', d: 'Votre boîtier est en route.' },
 ];
@@ -230,7 +231,11 @@ async function contenuMail(db, leadId, lead, etape) {
   const objet = btq ? 'commande' : 'réparation';
   let corps = '', sujet = `${e.t} — ${btq ? 'commande' : 'dossier'} ${lead.dossier}`, cta = bouton(lienEspace, btq ? 'Suivre ma commande' : 'Suivre ma réparation');
 
-  if (etape === 'recue') {
+  // Travail non demandé avant la fin du délai de rétractation : il attend.
+  const fin = r.debutImmediat === false ? RI.finDelaiDossier(lead) : null;
+  if (etape === 'recue' && !btq && fin && fin > Date.now()) {
+    corps = `<p>Votre boîtier est bien arrivé à l'atelier. Le diagnostic démarre après votre délai de rétractation, soit après le <strong>${fin.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' })}</strong>. Pour commencer plus tôt, répondez à cet e-mail : « Je demande que le travail commence sans attendre la fin du délai de rétractation. »</p>`;
+  } else if (etape === 'recue') {
     corps = btq ? '<p>Votre calculateur d\'origine est bien arrivé à l\'atelier. Nous lançons le clonage.</p>'
       : `<p>Votre boîtier est bien arrivé à l'atelier${r.envoi === 'atelier' ? '' : ' en bon état'}. Le diagnostic démarre : vous êtes prévenu par e-mail à chaque étape.</p>`;
   } else if (etape === 'diagnostic') {
@@ -238,11 +243,11 @@ async function contenuMail(db, leadId, lead, etape) {
   } else if (etape === 'attente_accord') {
     const dv = await devisComplement(db, r);
     sujet = `Devis complémentaire à valider — dossier ${lead.dossier}`;
-    corps = '<p>Le diagnostic est terminé : la panne de votre boîtier dépasse le forfait de réparation. Voici le devis complémentaire'
+    corps = '<p>Le diagnostic est terminé : votre boîtier demande plus que le forfait de réparation (panne plus étendue, ou échange standard s\'il n\'est pas réparable). Voici le devis complémentaire'
       + (dv && dv.num ? ` <strong>${escape(dv.num)}</strong>` : '') + ' :</p>'
       + (dv ? tableauDevis(dv) : '')
       + '<p>Dans votre espace client, vous pouvez :</p><ul style="padding-left:18px;margin:0 0 12px">'
-      + '<li><strong>accepter</strong> le devis : nous lançons la réparation ;</li>'
+      + '<li><strong>accepter</strong> le devis : nous lançons le travail aussitôt ;</li>'
       + '<li>ou le <strong>refuser</strong> : votre boîtier vous est renvoyé <strong>sans réparation</strong>, en l\'état. '
       + `Vous ne réglez alors que les frais de diagnostic : <strong>${escape(eur(FRAIS_DIAGNOSTIC_TTC))} TTC</strong>, acompte déduit.</li></ul>`;
     cta = bouton(lienEspace, 'Répondre au devis', '#0b7a52');
@@ -253,13 +258,21 @@ async function contenuMail(db, leadId, lead, etape) {
       // Devis soumis mais sans réponse notée : on ne dit surtout pas que la panne entre dans le forfait.
       : c && c.statut === 'propose' ? '<p>La réparation est en cours : intervention sur la carte puis essais sur banc.</p>'
       : '<p>Le diagnostic est fait et la panne entre dans le forfait : la réparation est en cours (intervention sur la carte puis essais sur banc).</p>';
+  } else if (etape === 'non_reparee' && r.retractation) {
+    corps = '<p>Suite à votre rétractation, votre boîtier vous est renvoyé <strong>sans réparation</strong>, dans l\'état où nous l\'avons reçu.</p>'
+      + '<p>Les sommes que vous avez versées vous sont remboursées sous 14 jours à compter de votre rétractation, moins la part de travail déjà réalisée si vous aviez demandé de commencer tout de suite.</p>';
   } else if (etape === 'non_reparee') {
     const s = await soldeDossier(db, leadId);
     const liens = [];
     if (P.actif()) for (const f of s.factures) if (P.resteDu(f) > 0) liens.push({ f, url: await P.assurerLien(db, f) });
     const fd = r.factureDiagnostic;
-    corps = '<p>Vous avez choisi de ne pas faire réaliser le devis complémentaire : votre boîtier vous est renvoyé <strong>sans réparation</strong>, dans l\'état où nous l\'avons reçu.</p>'
-      + (fd ? `<p>Seuls les <strong>frais de diagnostic (${escape(eur(fd.ttc))} TTC)</strong> sont facturés${fd.acompte ? `, acompte de ${escape(eur(fd.acompte))} déduit` : ''}.</p>` : '')
+    // Sans devis refusé, c'est l'atelier qui rend le boîtier : irréparable, sans échange possible.
+    const refuse = r.complement && r.complement.statut === 'refuse';
+    corps = (refuse
+      ? '<p>Vous avez choisi de ne pas faire réaliser le devis complémentaire : votre boîtier vous est renvoyé <strong>sans réparation</strong>, dans l\'état où nous l\'avons reçu.</p>'
+      : '<p>Après diagnostic, votre boîtier n\'a pas pu être réparé : il vous est renvoyé dans l\'état où nous l\'avons reçu.</p>')
+      + (fd ? `<p>Seuls les <strong>frais de diagnostic (${escape(eur(fd.ttc))} TTC)</strong> sont facturés${fd.acompte ? `, acompte de ${escape(eur(fd.acompte))} déduit` : ''}.</p>`
+        : s.aucune ? `<p>Comme prévu dans nos conditions, seuls les <strong>frais de diagnostic (${escape(eur(FRAIS_DIAGNOSTIC_TTC))} TTC)</strong> restent dus, acompte déduit.</p>` : '')
       + (s.reste > 0 ? `<p>Reste à régler avant le retour : <strong>${escape(eur(s.reste))}</strong>. Le boîtier repart en envoi suivi dès le paiement.</p>`
           + liens.map((x) => `<p>${bouton(x.url, `Payer ${escape(eur(P.resteDu(x.f)))} par carte`, '#0b7a52')} <span style="color:#666;font-size:12.5px">facture ${escape(x.f.num || '')}</span></p>`).join('')
         // Sans facture (refus par téléphone), les frais de diagnostic annoncés restent dus : ne pas écrire « rien à régler ».

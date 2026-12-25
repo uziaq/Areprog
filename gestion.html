@@ -294,7 +294,7 @@
           <!-- Affiché seulement si une ligne désactive l'EGR, le FAP ou l'AdBlue -->
           <section class="card" id="form-accord" hidden>
             <h2 class="card-title">Accord du client : usage hors voie publique</h2>
-            <label class="case"><input type="checkbox" id="f-accord" onchange="onAccordChange()"/> <span>Le client a accepté la mention d'usage (EGR, FAP, AdBlue)</span></label>
+            <label class="case"><input type="checkbox" id="f-accord" onchange="onAccordChange()"/> <span>Le client a signé l'attestation d'usage hors voie publique (EGR, FAP, AdBlue)</span></label>
             <div class="fr2" id="f-accord-plus">
               <div class="fr"><label for="f-accord-mode">Recueilli</label><select id="f-accord-mode">
                 <option value="sur place">sur place</option>
@@ -303,8 +303,9 @@
                 <option value="par téléphone">par téléphone</option>
               </select></div>
               <div class="fr"><label for="f-accord-date">Le</label><input type="date" id="f-accord-date"/></div>
+              <div class="fr"><label for="f-accord-justif">Justificatif remis</label><input id="f-accord-justif" maxlength="80" placeholder="Passeport compétition, dossier d'export…" oninput="onFormChange()"/></div>
             </div>
-            <p class="fr-aide">Sans accord coché, une zone « Lu et approuvé / Signature » est imprimée dans l'annexe.</p>
+            <p class="fr-aide">Sans justificatif ni attestation, la prestation est à refuser. Si la case n'est pas cochée, l'attestation à signer est imprimée dans l'annexe.</p>
           </section>
 
           <details class="card repli repli-c" id="form-plus">
@@ -1269,8 +1270,8 @@
 </div>
 
 <script src="/gestion-ui.js?v=202612225"></script>
-<script src="/gestion.js?v=20261225"></script>
-<script src="/gestion-ecrans.js?v=20261225"></script>
+<script src="/gestion.js?v=202612252"></script>
+<script src="/gestion-ecrans.js?v=202612252"></script>
 <script>
 // Enregistrement du Service Worker (notifications en arrière-plan)
 if ('serviceWorker' in navigator) {

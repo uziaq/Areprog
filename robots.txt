@@ -25,7 +25,8 @@ Disallow: /netlify.toml
 
 # Pages utilitaires non indexées (noindex, follow) : laissées explorables
 # pour que la balise noindex soit lue — ne pas les bloquer ici.
-# /mentions-legales, /politique-confidentialite, /sitemap-visuel
+# /mentions-legales, /politique-confidentialite, /sitemap-visuel,
+# /conditions-atelier, /conditions-generales-de-vente, /retractation
 
 # Repères pour les assistants IA : https://areprog.fr/llms.txt
 

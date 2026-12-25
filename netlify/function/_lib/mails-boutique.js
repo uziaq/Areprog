@@ -20,6 +20,7 @@ const P = require('./paiement');
 const BTQ = require('../../../boutique-data.js');
 const MA = require('./mails-auto');
 const FACT = require('./facture');
+const RI = require('./retractation-info');
 
 const SITE = P.SITE;
 const ATELIER = 'contact@areprog.fr';
@@ -117,11 +118,13 @@ async function contenuEtape(db, leadId, lead, etape) {
   const article = escape(r.boitierNom || b.produitNom || 'votre calculateur');
 
   if (etape === 'recue' && clonage) {
+    const fin = r.debutImmediat === false ? RI.finDelaiDossier(lead) : null;
+    const attente = fin && fin > Date.now() ? fin : null;
     return {
       type: 'commande-recue',
       sujet: `Calculateur d'origine reçu — commande ${lead.dossier}`,
-      html: cadre(lead, `<p>Nous avons bien reçu votre calculateur d'origine à l'atelier. Nous lisons ses données et les écrivons sur le calculateur d'occasion de votre commande (${article}).</p>`
-        + `<p>${escape(BTQ.CONFIG.DELAI_CLONAGE)}. Nous vous écrivons dès que le clone est prêt.</p>`),
+      html: cadre(lead, `<p>Nous avons bien reçu votre calculateur d'origine à l'atelier. ${attente ? `Le clonage commence après votre délai de rétractation, soit après le ${attente.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}. Pour commencer plus tôt, répondez à cet e-mail : « Je demande que le travail commence sans attendre la fin du délai de rétractation. »` : `Nous lisons ses données et les écrivons sur le calculateur d'occasion de votre commande (${article}).`}</p>`
+        + `<p>${attente ? '' : escape(BTQ.CONFIG.DELAI_CLONAGE) + '. '}Nous vous écrivons dès que le clone est prêt.</p>`),
     };
   }
 

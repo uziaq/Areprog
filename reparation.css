@@ -337,6 +337,10 @@ textarea.rc-input { resize: vertical; min-height: 5.5rem; }
 .rd-t-compte .rc-lien { color: #9cc8ff; font-size: .78rem; margin-top: .4rem; }
 .rd-ticket .rd-cgv { margin: 1rem 0 .4rem; font-size: .84rem; color: #fff; }
 .rd-ticket .rd-cgv a { color: #9cc8ff; }
+.rd-ticket .rd-check[hidden] { display: none; }
+.rd-ticket .rd-cgv small { display: block; margin-top: .25rem; font-size: .76rem; color: rgba(255,255,255,.68); }
+.rd-cond a { color: #9cc8ff; }
+.rc-note a { color: var(--blue); }
 .rd-cond { font-size: .78rem; line-height: 1.5; color: rgba(255,255,255,.8); background: rgba(255,255,255,.06); border-radius: 8px; padding: .7rem .8rem; }
 .rd-ticket .rc-err { color: #ffb4b4; }
 .rd-go { width: 100%; justify-content: center; text-align: center; margin-top: .6rem; }
