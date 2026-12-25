@@ -113,7 +113,7 @@ function poserLiens() {
     el._lien = url;
     if (el.tagName === 'A') el.href = url;
     if (el.tagName === 'IMG') el.src = url;
-    if (el.matches('.veh-thumb, .veh-cover') && !el.style.backgroundImage) el.style.backgroundImage = 'url("' + url + '")';
+    if (el.matches('.veh-thumb, .veh-cover') && !el.style.backgroundImage && !el.querySelector('img')) el.style.backgroundImage = 'url("' + url + '")';
   });
   var chemins = Object.keys(manque).slice(0, 200);
   if (!chemins.length || _liensEnCours) return;
@@ -498,11 +498,12 @@ function ecouterListe(col) {
 
 window.addEventListener('offline', function() {
   setSyncStatus(false);
+  rafraichir();
   if ($('app') && $('app').style.display === 'block') toast('Vous êtes hors ligne', 'info', { detail: 'Vous pouvez continuer : vos modifications partiront au retour du réseau.' });
 });
 
 window.addEventListener('online', function() {
-  if (_syncPrete) setSyncStatus(true); else if (db) lancerSync();
+  if (_syncPrete) { setSyncStatus(true); rafraichir(); } else if (db) lancerSync();
 });
 
 // ── DOCS ────────────────────────────────────────────────────────────────────

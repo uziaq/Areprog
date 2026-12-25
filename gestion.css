@@ -1157,11 +1157,29 @@ label.veh-doc{cursor:pointer}
 .veh-doc a{flex:1;min-width:0;color:var(--blue);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .veh-doc a:hover{text-decoration:underline}
 .veh-doc .lien{flex:none}
+a.veh-doc{color:var(--text);text-decoration:none}
+a.veh-doc:hover{background:var(--blue-50)}
+.veh-doc>img{flex-shrink:0;width:38px;height:32px;margin-left:-6px;object-fit:cover;border-radius:4px}
+/* Écran Fichiers : la fiche à gauche, ce qu'elle contient à droite */
+.fic{display:grid;grid-template-columns:236px minmax(0,1fr);gap:12px 24px;padding:16px 20px}
+.fic .card-title{margin-bottom:0;overflow-wrap:anywhere}
+.fic .lig-s{white-space:normal}
+.fic .lien{margin-top:8px}
+.fic-veh{margin:0 0 8px;font-size:13.5px;font-weight:500;color:var(--text2)}
+*+.fic-veh{margin-top:14px}
+.fic-docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.fic-docs .veh-doc{margin-bottom:0}
+.fic .veh-media:last-child{margin-bottom:0}
+.fic .veh-thumb-acts{justify-content:center;padding:3px 0;font-size:12.5px;color:#fff}
 @media(max-width:760px){
   .veh-fg{grid-template-columns:1fr 1fr}
   .veh-fg>:last-child:nth-child(odd){grid-column:1/-1}
   .exp-row{grid-template-columns:1fr 1fr;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
   .parc-grid{grid-template-columns:1fr}
+  .fic,.fic-docs{grid-template-columns:minmax(0,1fr)}
+  .fic{padding:15px}
+  .fic-qui{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+  .fic .lien{grid-area:1/2/4;align-self:start;min-height:44px;margin:-12px 0 -8px}
 }
 
 /* Véhicules d'un client */

@@ -3,7 +3,7 @@
 //   1. Navigation        2. Recherche et raccourcis   3. Ventes
 //   4. Demandes du site  5. À faire et accueil        6. Dossiers
 //   7. Boutique          8. Clients                   9. Finances
-//  10. Réglages
+//  10. Réglages            11. Fichiers
 // ══════════════════════════════════════════════════════════════════════
 
 // ── 1. NAVIGATION ─────────────────────────────────────────────────────
@@ -23,6 +23,7 @@ var ECRANS = {
   demandes:    { titre: 'Demandes du site', ouvrir: ouvrirDemandes, relire: paintDemandes },
   carnet:      { titre: 'Clients', ouvrir: renderCarnet, relire: renderCarnet },
   client:      { titre: 'Client', menu: 'carnet', relire: renderClient },
+  fichiers:    { titre: 'Fichiers', ouvrir: ouvrirFichiers, relire: renderFichiers },
   form:        { titre: 'Document' },
   liste:       { titre: 'Ventes', ouvrir: ouvrirListe, relire: renderListe },
   stats:       { titre: 'Finances', ouvrir: renderStats, relire: renderStats },
@@ -485,6 +486,7 @@ var QS_ACTIONS = [
   ['Avis clients', 'star', function() { SEGS.dossiers.aller('avis'); }, ''],
   ['Facturation pro du mois', 'receipt', function() { SEGS.dossiers.aller('mensuel'); }, 'groupee mensuelle'],
   ['Clients', 'users', function() { showTab('carnet'); }, 'carnet'],
+  ['Fichiers', 'folder', function() { showTab('fichiers'); }, 'photos videos papiers documents carte grise'],
   ['Demandes du site', 'inbox', function() { showTab('demandes'); }, 'contact simulateur'],
   ['Devis', 'file', function() { ouvrirVentes('devis'); }, ''],
   ['Factures', 'receipt', function() { ouvrirVentes('factures'); }, ''],
@@ -3477,7 +3479,7 @@ function exportCSV() {
 
 // ── 10. RÉGLAGES ──────────────────────────────────────────────────────
 // Tout ce qui se règle une fois, et les outils peu utilisés.
-var _iaTest = '', _fermeture = '', _recherche = '';
+var _iaTest = '', _fermeture = '';
 function resultatReglage(ok, texte) { return '<p class="regl-r is-' + (ok ? 'ok' : 'ko') + '">' + icone(ok ? 'coche' : 'alert') + '<span>' + texte + '</span></p>'; }
 function renderReglages() {
   var user = firebase.auth().currentUser;
@@ -3496,7 +3498,6 @@ function renderReglages() {
   ]) + groupe('Sécurité', [
     ligne('lock', 'Fichiers des clients', 'Fermer les anciens liens publics des photos, papiers et devis', 'fermerFichiers()', '<span class="btn-s btn-sm" id="ferm-b">Fermer</span>') + _fermeture
   ]) + groupe('Autres outils', [
-    ligne('search', 'Retrouver des fichiers', 'Photos et papiers envoyés qui ne sont plus dans une fiche', 'retrouverFichiers()', '<span class="btn-s btn-sm" id="retr-b">Chercher</span>') + _recherche,
     ligne('car', 'Parc auto', 'Achat et revente de véhicules', 'showTab(\'parc\')'),
     ligne('bolt', 'Options codage', 'Ce qui peut être activé, par marque et modèle', 'showTab(\'codage\')'),
     ligne('wrench', 'Ordres de réparation', 'Vos ordres de réparation signés', 'ouvrirVentes(\'ordres\')'),
@@ -3546,61 +3547,146 @@ async function fermerFichiers() {
   if (ongletCourant() === 'reglages') renderReglages();
 }
 
-// ── Retrouver des fichiers ──
-// Un fichier envoyé reste dans le stockage même si aucune fiche ne le cite (application fermée
-// pendant l'envoi, fiche jamais enregistrée ou supprimée…) : il se remet en place d'ici.
-var _retrouves = []; // un groupe par dossier du stockage : { cible (absente si la fiche n'existe pas), fichiers: [{ chemin, nom, le }] }
-var _cibles = {};    // dossier du stockage → { col, id, veh, nom, sous }
+// ── 11. FICHIERS ──────────────────────────────────────────────────────
+// Toutes les photos, vidéos et papiers, rangés par fiche. Les fiches disent ce qu'elles
+// contiennent ; la liste du stockage y ajoute ce qu'aucune ne cite (application fermée pendant
+// l'envoi, fichier retiré, fiche jamais enregistrée ou supprimée) : les fichiers « à ranger ».
+// stock : [[chemin, empreinte]…], relu à chaque ouverture ; etat : '' (à lire), charge, ok, ko
+var _fichiers = { genre: '', nb: 20, stock: [], etat: '', souci: '' };
+var _cibles = {};   // dossier du stockage → sa fiche { col, id, veh, nom, sous, texte }
+var _aRanger = [];  // un groupe par dossier du stockage : { cible (absente si la fiche n'existe pas), fichiers }
+var EST_IMAGE = /\.(jpe?g|png|webp)$/i;
 
-async function retrouverFichiers() {
-  var b = $('retr-b');
-  if (b.classList.contains('is-off')) return;
-  if (!syncOk) { toast('Vous êtes hors ligne', 'attention', { detail: 'La recherche a besoin de vos fiches à jour.' }); return; }
-  b.classList.add('is-off');
-  b.textContent = 'Recherche…';
-  _recherche = '';
-  _retrouves = [];
+function ouvrirFichiers() {
+  _fichiers.nb = 20;
+  if (_fichiers.etat !== 'charge') _fichiers.etat = '';
+  renderFichiers();
+}
+function filtrerFichiers(genre) { _fichiers.genre = genre; _fichiers.nb = 20; renderFichiers(); }
+
+// Seulement une fois les fiches à jour : sinon, un fichier ajouté ailleurs semblerait à ranger
+async function lireStockage() {
+  var tous = [], suite = '';
+  _fichiers.etat = 'charge';
   try {
-    var tous = [], suite = '';
     do {
       var r = await appelFichiers({ action: 'lister', suite: suite });
       tous = tous.concat(r.fichiers);
       suite = r.suite;
     } while (suite);
-    _retrouves = fichiersEgares(tous);
-    if (!_retrouves.length) _recherche = resultatReglage(true, tous.length ? 'Rien ne manque : ' + pluriel(tous.length, 'fichier') + ' dans le stockage, tous dans une fiche.' : 'Aucun fichier dans le stockage.');
-  } catch (e) { _recherche = resultatReglage(false, escHtml(messageErreur(e, 'La recherche n\'a pas abouti.'))); }
-  if (ongletCourant() === 'reglages') renderReglages();
-  if (_retrouves.length) ouvrirRetrouves();
+    _fichiers.stock = tous;
+    _fichiers.etat = 'ok';
+  } catch (e) {
+    _fichiers.etat = 'ko';
+    _fichiers.souci = e instanceof TypeError ? 'le réseau ne répond pas.' : e.message;
+  }
+  if (ongletCourant() === 'fichiers') renderFichiers();
 }
 
-// tous : [[chemin, empreinte]…]
-function fichiersEgares(tous) {
-  var cites = {}, vus = {}, groupes = {};
-  var citer = function(l) { (l || []).forEach(function(f) { cites[f.path] = true; }); };
+// Un élément par fichier : { path, name, type, genre, le (date d'envoi), dossier, cible, hors }
+function tousFichiers() {
+  var l = [], cites = {}, vus = {};
+  var dossier = function(chemin, n) { return chemin.split('/').slice(0, n).join('/'); };
+  var date = function(chemin) { return Number((/\/(\d{13})-[^\/]*$/.exec(chemin) || [])[1]) || 0; };
+  var fiche = function(d, cible, listes) {
+    if (d) _cibles[d] = cible;
+    Object.keys(listes).forEach(function(genre) {
+      (listes[genre] || []).forEach(function(f) {
+        cites[f.path] = true;
+        l.push({ path: f.path, name: f.name, type: f.type, genre: genre, le: date(f.path), cible: cible });
+      });
+    });
+  };
   _cibles = {};
   loadVehicules().forEach(function(v) {
-    citer(v.photos);
-    citer(v.documents);
-    _cibles['vehicules/' + v.id] = { col: 'vehicules', id: v.id, nom: vehLabel(v), sous: ['Parc auto', v.plate].filter(Boolean).join(' · ') };
+    fiche('vehicules/' + v.id, { col: 'vehicules', id: v.id, nom: vehLabel(v), sous: ['Parc auto', v.plate].filter(Boolean).join(' · '), texte: [vehLabel(v), v.year, v.plate, v.vin, 'Parc auto'].join(' ') },
+      { photos: v.photos, documents: v.documents });
   });
   loadClients().forEach(function(c) {
-    citer(c.documents);
-    _cibles['clients/' + c.id] = { col: 'clients', id: c.id, nom: c.nom, sous: 'Fiche client' };
+    var texte = texteClient(c);
+    fiche('clients/' + c.id, { col: 'clients', id: c.id, nom: c.nom || 'Sans nom', sous: 'Fiche client', texte: texte }, { documents: c.documents });
     vehsDe(c).forEach(function(v) {
-      citer(v.photos);
-      citer(v.videos);
-      if (v.id) _cibles['vehicules/' + v.id] = { col: 'clients', id: c.id, veh: { id: v.id, base: v }, nom: c.nom, sous: nomVeh(v) || 'Véhicule' };
+      fiche(v.id && 'vehicules/' + v.id, { col: 'clients', id: c.id, veh: { id: v.id, base: v }, nom: c.nom || 'Sans nom', sous: nomVeh(v) || 'Véhicule', texte: texte }, { photos: v.photos, videos: v.videos });
     });
   });
   // Un fichier envoyé deux fois au même endroit a la même empreinte : une seule copie suffit
-  var dossier = function(f, n) { return f[0].split('/').slice(0, n).join('/'); }, cle = function(f) { return dossier(f, 3) + ' ' + (f[1] || f[0]); };
-  tous.forEach(function(f) { if (cites[f[0]]) vus[cle(f)] = true; });
-  tous.forEach(function(f) {
+  var cle = function(f) { return dossier(f[0], 3) + ' ' + (f[1] || f[0]); };
+  _fichiers.stock.forEach(function(f) { if (cites[f[0]]) vus[cle(f)] = true; });
+  _fichiers.stock.forEach(function(f) {
     if (cites[f[0]] || vus[cle(f)]) return;
     vus[cle(f)] = true;
-    var d = dossier(f, 2), g = groupes[d] = groupes[d] || { cible: _cibles[d], fichiers: [] }, m = /^(?:(\d{13})-)?(.*)$/.exec(f[0].split('/').pop());
-    g.fichiers.push({ chemin: f[0], nom: m[2], le: Number(m[1]) || 0 });
+    var p = f[0].split('/'), d = dossier(f[0], 2);
+    l.push({ path: f[0], name: p[3].replace(/^\d{13}-/, ''), genre: p[2], le: date(f[0]), dossier: d, cible: _cibles[d], hors: true });
+  });
+  return l;
+}
+
+function typeFichier(f) {
+  return f.genre === 'photos' ? 'Photo' : f.genre === 'videos' ? 'Vidéo' : f.hors ? 'Document' : (f.cible.col === 'vehicules' ? DOC_TYPES : CLIENT_DOC_TYPES)[f.type] || 'Autre';
+}
+
+function renderFichiers() {
+  if (syncOk && !_fichiers.etat) lireStockage();
+  var tous = tousFichiers(), ok = chercheur($('fic-q').value), genre = _fichiers.genre, etat = _fichiers.etat, groupes = {};
+  var l = tous.filter(function(f) { return ok(f.name, typeFichier(f), f.hors ? 'à ranger' : '', f.cible ? f.cible.texte : 'sans fiche'); });
+
+  // Ce qui n'est dans aucune fiche
+  var n = tous.filter(function(f) { return f.hors; }).length, bouton = function(texte, clic) { return '<button type="button" class="btn-s" onclick="' + clic + '">' + texte + '</button>'; };
+  var attend = !syncOk || !_fichiers.stock.length && etat === 'charge';
+  var dire = navigator.onLine === false ? 'Vous êtes hors ligne : les fichiers s\'ouvriront au retour du réseau.'
+    : attend ? 'Vérification…' : etat === 'ko' ? 'Vérification impossible : ' + _fichiers.souci
+    : n ? (n > 1 ? n + ' fichiers ne sont' : '1 fichier n\'est') + ' dans aucune fiche.' : tous.length ? 'Tous sont dans une fiche.' : '';
+  if ($('fic-etat').textContent !== dire) $('fic-etat').textContent = dire;
+  $('fic-action').innerHTML = attend ? '' : etat === 'ko' ? bouton('Réessayer', 'lireStockage();renderFichiers()') : n ? bouton(n > 1 ? 'Les ranger' : 'Le ranger', 'ouvrirARanger()') : '';
+
+  $('fic-filtres').innerHTML = tous.length ? filtres([['', 'Tous'], ['photos', 'Photos'], ['documents', 'Documents'], ['videos', 'Vidéos']].map(function(g) {
+    return g.concat(l.filter(function(f) { return !g[0] || f.genre === g[0]; }).length);
+  }).filter(function(g) { return !g[0] || g[2] || g[0] === genre; }), genre, 'filtrerFichiers') : '';
+
+  l.forEach(function(f) {
+    if (genre && f.genre !== genre) return;
+    var c = f.cible, cle = c ? c.col + '/' + c.id : f.dossier, g = groupes[cle] = groupes[cle] || { cible: c, le: 0, fichiers: [] };
+    g.fichiers.push(f);
+    g.le = Math.max(g.le, f.le);
+  });
+  var liste = Object.keys(groupes).map(function(k) { return groupes[k]; }).sort(function(a, b) { return b.le - a.le; });
+  var h = liste.slice(0, _fichiers.nb).map(carteFichiers).join('') + (liste.length > _fichiers.nb ? '<div class="liste-pied">' + bouton('Afficher la suite', '_fichiers.nb+=20;renderFichiers()') + '</div>' : '');
+  if (!h) h = tous.length ? vide('search', 'Aucun fichier trouvé', 'Essayez le nom du client, une plaque ou un type de papier.')
+    : attend ? '<p class="vide">Chargement…</p>' : vide('folder', 'Aucun fichier', 'Les photos, vidéos et papiers de vos clients et du parc auto se retrouvent ici.');
+  if (_fichiers.vu === h) return; // rien de neuf : les images restent en place
+  _fichiers.vu = h;
+  $('fic-liste').innerHTML = h;
+}
+
+// Les fichiers d'une fiche ; pour un client, ses papiers puis ceux de chaque véhicule
+function carteFichiers(g) {
+  var c = g.cible, parc = c && c.col === 'vehicules', parts = {};
+  g.fichiers.forEach(function(f) {
+    var v = c && f.cible.veh, k = v ? v.id : '';
+    (parts[k] = parts[k] || { nom: v ? f.cible.sous : '', l: [] }).l.push(f);
+  });
+  return '<section class="card fic"><div class="fic-qui"><h2 class="card-title">' + (c ? escHtml(c.nom) : 'Sans fiche') + '</h2>'
+    + '<p class="lig-s">' + (!c ? 'Fiche jamais enregistrée ou supprimée' : parc ? escHtml(c.sous) : 'Client') + '</p>'
+    + (g.le ? '<p class="lig-s">Dernier ajout ' + ilYA(g.le) + '</p>' : '')
+    + (c ? '<button type="button" class="lien" onclick="' + (parc ? 'openVehModal(\'' + escHtml(c.id) + '\')' : 'ouvrirClient(' + c.id + ')') + '">Ouvrir la fiche</button>' : '') + '</div><div>'
+    + Object.keys(parts).map(function(k) {
+      var photos = '', lignes = '';
+      parts[k].l.forEach(function(f) {
+        var lien = attrFichier(f), nom = escHtml(f.name || typeFichier(f)), image = '<img loading="lazy" alt=""' + lien + '/>';
+        if (f.genre === 'photos') photos += '<a class="veh-thumb"' + lien + ' target="_blank" rel="noopener" title="' + nom + '" aria-label="' + nom + '">' + image + (f.hors ? '<span class="veh-thumb-acts">À ranger</span>' : '') + '</a>';
+        else lignes += '<a class="veh-doc"' + lien + ' target="_blank" rel="noopener" title="' + nom + '">' + (EST_IMAGE.test(f.path) ? image : icone(f.genre === 'videos' ? 'photo' : 'file'))
+          + '<span class="res-t">' + nom + '</span><span class="' + (f.hors ? 'tag tag-att">À ranger' : 'etat">' + typeFichier(f)) + '</span></a>';
+      });
+      return (parts[k].nom ? '<h3 class="fic-veh">' + escHtml(parts[k].nom) + '</h3>' : '')
+        + (photos ? '<div class="veh-media">' + photos + '</div>' : '') + (lignes ? '<div class="fic-docs">' + lignes + '</div>' : '');
+    }).join('') + '</div></section>';
+}
+
+// ── Fichiers à ranger : chacun retourne dans sa fiche, ou dans celle qu'on choisit ──
+function groupesARanger() {
+  var groupes = {};
+  tousFichiers().forEach(function(f) {
+    if (f.hors) (groupes[f.dossier] = groupes[f.dossier] || { cible: f.cible, fichiers: [] }).fichiers.push(f);
   });
   // Les plus récents d'abord ; ceux qui n'ont plus de fiche à la fin
   return Object.keys(groupes).map(function(d) {
@@ -3610,57 +3696,66 @@ function fichiersEgares(tous) {
   }).sort(function(a, b) { return !a.cible - !b.cible || b.fichiers[b.fichiers.length - 1].le - a.fichiers[a.fichiers.length - 1].le; });
 }
 
-function ouvrirRetrouves() {
+function ouvrirARanger() {
+  if (!syncOk) { toast('Vous êtes hors ligne', 'attention', { detail: 'Le rangement a besoin de vos fiches à jour.' }); return; }
   var jour = function(le) { return le ? new Date(le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
+  _aRanger = groupesARanger();
   var options = function(col, titre) {
     return '<optgroup label="' + titre + '">' + Object.keys(_cibles).filter(function(d) { return _cibles[d].col === col && !_cibles[d].veh; }).sort(function(a, b) { return _cibles[a].nom.localeCompare(_cibles[b].nom, 'fr'); })
       .map(function(d) { return '<option value="' + escHtml(d) + '">' + escHtml(_cibles[d].nom + (col === 'vehicules' ? _cibles[d].sous.replace('Parc auto', '') : '')) + '</option>'; }).join('') + '</optgroup>';
   }, choix = '<option value="">Choisir une fiche…</option>' + options('vehicules', 'Parc auto') + options('clients', 'Clients');
-  var total = _retrouves.reduce(function(n, g) { return n + g.fichiers.length; }, 0);
+  var total = _aRanger.reduce(function(n, g) { return n + g.fichiers.length; }, 0);
   ouvrirFenetre({
-    id: 'retrouves', titre: 'Fichiers retrouvés', classe: 'fen-l', saisie: true,
-    sous: (total > 1 ? total + ' fichiers sont dans votre stockage sans être dans une fiche.' : '1 fichier est dans votre stockage sans être dans une fiche.') + ' Décochez ce que vous aviez retiré vous-même.',
-    html: _retrouves.map(function(g, i) {
+    id: 'ranger', titre: 'Fichiers à ranger', classe: 'fen-l', saisie: true,
+    sous: (total > 1 ? total + ' fichiers ne sont' : '1 fichier n\'est') + ' dans aucune fiche. Décochez ce que vous aviez retiré vous-même.',
+    html: _aRanger.map(function(g, i) {
       var c = g.cible, de = jour(g.fichiers[0].le), a = jour(g.fichiers[g.fichiers.length - 1].le), images = '', lignes = '';
       g.fichiers.forEach(function(f, j) {
-        var coche = '<input type="checkbox" checked data-g="' + i + '" data-f="' + j + '" aria-label="' + escHtml(f.nom) + '" onchange="compterRetrouves()"/>', lien = attrFichier({ path: f.chemin });
-        if (/\.(jpe?g|png|webp)$/i.test(f.nom)) images += '<label class="veh-thumb" title="' + escHtml(f.nom) + '"><img loading="lazy" alt=""' + lien + '/>' + coche + '<span class="veh-thumb-acts"><a' + lien + ' target="_blank" rel="noopener">Ouvrir</a></span></label>';
-        else lignes += '<label class="veh-doc">' + coche + icone('file') + '<span class="res-t">' + escHtml(f.nom) + '</span><a class="lien"' + lien + ' target="_blank" rel="noopener">Ouvrir</a></label>';
+        var coche = '<input type="checkbox" checked data-g="' + i + '" data-f="' + j + '" aria-label="' + escHtml(f.name) + '" onchange="compterARanger()"/>', lien = attrFichier(f);
+        if (EST_IMAGE.test(f.path)) images += '<label class="veh-thumb" title="' + escHtml(f.name) + '"><img loading="lazy" alt=""' + lien + '/>' + coche + '<span class="veh-thumb-acts"><a' + lien + ' target="_blank" rel="noopener">Ouvrir</a></span></label>';
+        else lignes += '<label class="veh-doc">' + coche + icone('file') + '<span class="res-t">' + escHtml(f.name) + '</span><a class="lien"' + lien + ' target="_blank" rel="noopener">Ouvrir</a></label>';
       });
       return '<section class="fen-s"><h3 class="fen-st">' + (c ? escHtml(c.nom) + ' <small>' + escHtml(c.sous) + '</small>' : 'Sans fiche') + '</h3>'
         + '<p class="fr-aide">' + pluriel(g.fichiers.length, 'fichier') + (a ? g.fichiers.length > 1 ? ' envoyés ' : ' envoyé ' : '') + (!a ? '' : de && de !== a ? 'entre le ' + de + ' et le ' + a : 'le ' + a) + (c ? '' : ', dans une fiche jamais enregistrée ou supprimée depuis') + '.</p>'
         + (images ? '<div class="veh-media">' + images + '</div>' : '') + lignes
-        + (c ? '' : '<div class="fr"><label for="retr-' + i + '">Ranger dans</label><select id="retr-' + i + '" onchange="compterRetrouves()">' + choix + '</select></div>') + '</section>';
+        + (c ? '' : '<div class="fr"><label for="ranger-' + i + '">Ranger dans</label><select id="ranger-' + i + '" onchange="compterARanger()">' + choix + '</select></div>') + '</section>';
     }).join(''),
-    pied: '<button type="button" class="btn-s" onclick="fermerFenetre(\'retrouves\')">Fermer</button><button type="button" class="btn-p" id="retr-ok" onclick="rangerRetrouves()"></button>'
+    pied: '<button type="button" class="btn-s" onclick="fermerFenetre(\'ranger\')">Fermer</button><button type="button" class="btn-p" id="ranger-ok" onclick="rangerFichiers()"></button>'
   });
-  compterRetrouves();
+  compterARanger();
 }
 
 // Fichiers cochés dont on connaît la fiche
-function choixRetrouves() {
-  return Array.prototype.map.call(document.querySelectorAll('#retrouves [data-f]:checked'), function(c) {
-    var g = _retrouves[c.dataset.g];
-    return { cible: g.cible || _cibles[$('retr-' + c.dataset.g).value], f: g.fichiers[c.dataset.f] };
+function choixARanger() {
+  return Array.prototype.map.call(document.querySelectorAll('#ranger [data-f]:checked'), function(c) {
+    var f = _aRanger[c.dataset.g].fichiers[c.dataset.f], choisie = $('ranger-' + c.dataset.g);
+    return { cible: _cibles[choisie ? choisie.value : f.dossier], f: f };
   }).filter(function(x) { return x.cible; });
 }
 
-function compterRetrouves() {
-  var n = choixRetrouves().length;
-  $('retr-ok').disabled = !n;
-  $('retr-ok').textContent = n ? 'Remettre ' + pluriel(n, 'fichier') : 'Remettre';
+function compterARanger() {
+  var n = choixARanger().length;
+  $('ranger-ok').disabled = !n;
+  $('ranger-ok').textContent = n ? 'Ranger ' + pluriel(n, 'fichier') : 'Ranger';
 }
 
-function rangerRetrouves() {
-  var l = choixRetrouves(), listes = {};
+function rangerFichiers() {
+  var l = choixARanger(), listes = {};
+  if (!l.length) { compterARanger(); return; } // la fiche vient d'être supprimée ailleurs
   l.forEach(function(x) {
     // Seuls le parc auto et les véhicules des clients ont une liste de photos ; le reste va dans les documents
-    var c = x.cible, genre = x.f.chemin.split('/')[2], champ = genre === 'photos' && (c.veh || c.col === 'vehicules') || genre === 'videos' && c.veh ? genre : 'documents';
+    var c = x.cible, genre = x.f.genre, champ = genre === 'photos' && (c.veh || c.col === 'vehicules') || genre === 'videos' && c.veh ? genre : 'documents';
     var veh = champ === 'documents' ? null : c.veh, cle = [c.col, c.id, veh ? veh.id : '', champ].join('/');
     listes[cle] = listes[cle] || { s: { col: c.col, id: c.id, veh: veh, champ: champ, neuf: [] }, ajouts: [] };
-    listes[cle].ajouts.push(Object.assign({ path: x.f.chemin, name: x.f.nom }, champ === 'documents' ? { type: 'autre' } : {}));
+    listes[cle].ajouts.push(Object.assign({ path: x.f.path, name: x.f.name }, champ === 'documents' ? { type: 'autre' } : {}));
   });
-  Object.keys(listes).forEach(function(k) { majFichiers(listes[k].s, function(liste) { return liste.concat(listes[k].ajouts); }); });
-  fermerFenetre('retrouves');
-  toast(l.length > 1 ? l.length + ' fichiers remis dans leurs fiches' : 'Fichier remis dans sa fiche', 'ok');
+  Object.keys(listes).forEach(function(k) {
+    majFichiers(listes[k].s, function(liste) {
+      // Déjà rangé depuis un autre appareil pendant que la fenêtre était ouverte
+      return liste.concat(listes[k].ajouts.filter(function(a) { return !liste.some(function(f) { return f.path === a.path; }); }));
+    });
+  });
+  fermerFenetre('ranger');
+  toast(l.length > 1 ? l.length + ' fichiers rangés dans leurs fiches' : 'Fichier rangé dans sa fiche', 'ok');
+  rafraichir();
 }
