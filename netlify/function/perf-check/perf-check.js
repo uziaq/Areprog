@@ -70,6 +70,7 @@ const ALLOWED_PATHS = [
   '/guide-reprogrammation-moteur',
   '/mentions-legales',
   '/politique-confidentialite',
+  '/conditions-atelier', '/conditions-generales-de-vente', '/retractation',
 ];
 
 const AUDITS_OF_INTEREST = [

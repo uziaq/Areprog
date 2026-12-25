@@ -1251,6 +1251,7 @@ const TOOLS = [
             reparation: (({ contact, instructions, ...r }) => ({ ...r, adresse: contact ? [contact.adresse, contact.cp, contact.ville, contact.pays].filter(Boolean).join(', ') : '' }))(d.reparation),
           } : {}),
           ...(d.pro ? { comptePro: d.pro } : {}),
+          ...(d.retractation ? { retractation: d.retractation } : {}),
         };
       }).filter((r) => !a.statut || r.statut === a.statut);
       return { nombre: rows.length, demandes: rows.slice(0, lim) };

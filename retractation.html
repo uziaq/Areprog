@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Renoncer au contrat (rétractation) — AREPROG</title>
+  <meta name="description" content="Exercez en ligne votre droit de rétractation de 14 jours sur une commande, une réparation ou une prestation AREPROG conclue à distance."/>
+  <link rel="canonical" href="https://areprog.fr/retractation"/>
+  <meta name="robots" content="noindex, follow"/>
+  <meta name="referrer" content="no-referrer"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
+  <link rel="stylesheet" href="/shared.css?v=20261211"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261225"/>
+  <style>
+    .rt { max-width: 720px; }
+    .rt h1 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: clamp(2rem, 5vw, 3rem); line-height: 1; margin-top: .6rem; }
+    .rt .rc-carte { margin-top: 1.8rem; }
+    .rt h2 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem; }
+    .rt-recap { margin: 0 0 1.2rem; display: grid; gap: .7rem; }
+    .rt-recap div { display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; }
+    .rt-recap dt { color: var(--muted); font-size: .88rem; }
+    .rt-recap dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .rt-b { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.2rem; }
+    .rt-aide { margin-top: 2rem; color: var(--text2); font-size: .92rem; line-height: 1.65; }
+    .rt-aide li { margin: .35rem 0 .35rem 1.1rem; }
+    .rt-aide a, .rt .rep-lead a { color: var(--blue); }
+    @media (max-width: 560px) { .rt-recap div { grid-template-columns: 1fr; gap: .1rem; } .rt-b .btn { width: 100%; justify-content: center; text-align: center; } }
+  </style>
+</head>
+<body data-page="mentions">
+  <div id="nav-container"></div>
+  <main class="page-wrap" id="contenu">
+    <div class="rc-page">
+      <nav class="rep-crumbs" aria-label="Fil d'Ariane"><a href="/">Accueil</a> / <span aria-current="page">Rétractation</span></nav>
+      <div class="rt">
+        <div class="section-tag">Clients particuliers</div>
+        <h1>Renoncer<br>au contrat ici</h1>
+        <p class="rep-lead">Vous avez commandé à distance et vous changez d'avis ? Vous avez 14 jours pour vous rétracter, sans donner de raison.</p>
+
+        <div class="rc-carte" id="rt-saisie">
+          <h2>1. Votre contrat</h2>
+          <form id="rt-form" novalidate>
+            <div class="rc-fg"><label for="rt-nom">Nom et prénom <i aria-hidden="true">*</i></label><input class="rc-input" id="rt-nom" maxlength="120" autocomplete="name" required/></div>
+            <div class="rc-fg"><label for="rt-contrat">Contrat concerné <i aria-hidden="true">*</i></label><input class="rc-input" id="rt-contrat" maxlength="160" aria-describedby="rt-contrat-a" required/>
+              <small class="rc-aide" id="rt-contrat-a">N° de commande (BTQ-…), de dossier (REP-…, DEB-…) ou de devis. Sinon, décrivez la prestation et sa date.</small></div>
+            <div class="rc-fg"><label for="rt-email">E-mail <i aria-hidden="true">*</i></label><input class="rc-input" id="rt-email" type="email" maxlength="160" autocomplete="email" aria-describedby="rt-email-a" required/>
+              <small class="rc-aide" id="rt-email-a">L'accusé de réception y est envoyé aussitôt. Indiquez si possible l'adresse utilisée pour la commande.</small></div>
+            <input type="text" class="rd-leurre" id="rt-website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"/>
+            <p class="rc-err" id="rt-err1" role="alert"></p>
+            <button type="submit" class="btn btn-primary">Continuer</button>
+          </form>
+        </div>
+
+        <div class="rc-carte" id="rt-confirme" hidden tabindex="-1">
+          <h2>2. Vérifiez et confirmez</h2>
+          <dl class="rt-recap">
+            <div><dt>Nom</dt><dd id="rt-r-nom"></dd></div>
+            <div><dt>Contrat concerné</dt><dd id="rt-r-contrat"></dd></div>
+            <div><dt>E-mail</dt><dd id="rt-r-email"></dd></div>
+            <div><dt>Déclaration</dt><dd>Je me rétracte du contrat indiqué ci-dessus.</dd></div>
+          </dl>
+          <p class="rc-err" id="rt-err2" role="alert"></p>
+          <div class="rt-b"><button type="button" class="btn btn-primary" id="rt-ok">Confirmer la rétractation</button><button type="button" class="btn btn-outline" id="rt-retour">Modifier</button></div>
+        </div>
+
+        <div class="rc-carte" id="rt-fini" hidden tabindex="-1" role="status">
+          <h2>Votre rétractation est enregistrée</h2>
+          <dl class="rt-recap">
+            <div><dt>Reçue le</dt><dd id="rt-f-date"></dd></div>
+            <div><dt>Contrat concerné</dt><dd id="rt-f-contrat"></dd></div>
+          </dl>
+          <p id="rt-f-mail"></p>
+          <div class="rt-b"><button type="button" class="btn btn-outline" onclick="window.print()">Imprimer cette page</button></div>
+        </div>
+
+        <div class="rt-aide">
+          <p><strong>Bon à savoir</strong></p>
+          <ul>
+            <li>Le délai part de la réception pour une pièce, et de l'accord pour une prestation.</li>
+            <li>Si vous avez demandé que le travail commence tout de suite, vous payez la part déjà réalisée. Une prestation terminée ne peut plus être annulée.</li>
+            <li>Les détails sont dans les conditions <a href="/conditions-atelier#retractation">atelier et réparation</a> et <a href="/conditions-generales-de-vente#retractation">boutique</a>.</li>
+            <li>Vous préférez écrire ou appeler : <a href="mailto:contact@areprog.fr">contact@areprog.fr</a>, <a href="tel:+33667924630">06 67 92 46 30</a>.</li>
+          </ul>
+          <p>Votre pièce a un défaut ? Ce n'est pas une rétractation : faites jouer la garantie depuis votre <a href="/reparation/compte">espace client</a>.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var n = new URLSearchParams(location.search).get('n');
+    if (n) $('rt-contrat').value = n.slice(0, 160);
+    // Connecté à l'espace client : coordonnées déjà connues
+    try {
+      var c = JSON.parse(localStorage.getItem('areprog_rep_compte') || 'null');
+      if (c) { $('rt-nom').value = [c.prenom, c.nom].filter(Boolean).join(' '); $('rt-email').value = c.email || ''; }
+    } catch (e) { /* stockage indisponible */ }
+
+    var CHAMPS = [
+      ['rt-nom', 'Indiquez votre nom.', function (v) { return v.length >= 2; }],
+      ['rt-contrat', 'Indiquez le contrat concerné.', function (v) { return v.length >= 3; }],
+      ['rt-email', 'Indiquez une adresse e-mail valide.', function (v) { return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v); }]
+    ];
+    function montre(id) {
+      ['rt-saisie', 'rt-confirme', 'rt-fini'].forEach(function (x) { $(x).hidden = x !== id; });
+      if (id !== 'rt-saisie') $(id).focus({ preventScroll: true });
+      $(id).scrollIntoView({ block: 'center' });
+    }
+    $('rt-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var faux = null;
+      CHAMPS.forEach(function (x) {
+        var ok = x[2]($(x[0]).value.trim());
+        $(x[0]).classList.toggle('rc-invalide', !ok);
+        $(x[0]).setAttribute('aria-invalid', ok ? 'false' : 'true');
+        if (!ok && !faux) faux = x;
+      });
+      $('rt-err1').textContent = faux ? faux[1] : '';
+      if (faux) { $(faux[0]).focus(); return; }
+      $('rt-r-nom').textContent = $('rt-nom').value.trim();
+      $('rt-r-contrat').textContent = $('rt-contrat').value.trim();
+      $('rt-r-email').textContent = $('rt-email').value.trim();
+      $('rt-err2').textContent = '';
+      montre('rt-confirme');
+    });
+    $('rt-retour').addEventListener('click', function () { montre('rt-saisie'); $('rt-nom').focus(); });
+    $('rt-ok').addEventListener('click', function () {
+      var b = this;
+      b.disabled = true; b.textContent = 'Envoi…'; $('rt-err2').textContent = '';
+      fetch('/.netlify/functions/reparation', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'retractation', nom: $('rt-nom').value.trim(), contrat: $('rt-contrat').value.trim(), email: $('rt-email').value.trim(), website: $('rt-website').value, confirme: true })
+      }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) {
+          if (!x.ok || !x.j.at) throw new Error(x.j.error || '');
+          $('rt-f-date').textContent = new Date(x.j.at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'medium' }) + ' (heure de Paris)';
+          $('rt-f-contrat').textContent = $('rt-contrat').value.trim();
+          $('rt-f-mail').textContent = x.j.accuse
+            ? 'Un accusé de réception vient de partir à ' + $('rt-email').value.trim() + '. Pensez à regarder dans les indésirables.'
+            : 'L\'e-mail d\'accusé de réception n\'est pas parti. Imprimez cette page : l\'atelier vous enverra l\'accusé.';
+          montre('rt-fini');
+        })
+        .catch(function (e) {
+          $('rt-err2').textContent = (e && e.message && e.message !== 'Failed to fetch' ? e.message : 'L\'envoi n\'a pas abouti.') + ' Vous pouvez aussi écrire à contact@areprog.fr : votre rétractation est valable de la même façon.';
+        })
+        .then(function () { b.disabled = false; b.textContent = 'Confirmer la rétractation'; });
+    });
+  })();
+  </script>
+  <script src="/nav.js?v=20261225"></script>
+  <script src="/whatsapp-widget.js?v=20261207"></script>
+</body>
+</html>

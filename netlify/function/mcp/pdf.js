@@ -17,7 +17,7 @@
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 
 // Copie de DECHARGE_TEXTE (gestion.js) — à garder synchronisée.
-const DECHARGE_TEXTE = 'Prestation(s) de désactivation (EGR / FAP / AdBlue) : le client déclare avoir été informé que la désactivation d\'un dispositif antipollution rend le véhicule non conforme à son homologation pour la circulation sur la voie publique. Cette prestation est réalisée à sa demande, pour un usage hors voie publique (circuit, compétition, export). Le client en assume seul l\'utilisation et les conséquences réglementaires, et dégage AREPROG de toute responsabilité à ce titre.';
+const DECHARGE_TEXTE = 'Prestation(s) de désactivation (EGR / FAP / AdBlue) : réservée(s) aux véhicules qui ne circulent pas sur la voie publique (compétition, circuit ou terrain privé, export). Neutraliser un dispositif antipollution sur un véhicule routier est interdit (article L.318-3 du Code de la route). Le client atteste que le véhicule ne circulera pas sur la voie publique et remet à AREPROG un justificatif de cet usage. Sans ces deux éléments, AREPROG ne réalise pas la prestation.';
 const DECHARGE_RE = /\begr\b|\bfap\b|\bdpf\b|adblue|\bscr\b/;
 // « Remplacement vanne EGR » est une réparation, pas une désactivation (même règle dans gestion.js).
 const REPARATION_RE = /remplac|changement|echange|repar|nettoy|decalamin|regener|diagnos|controle|\bpose\b|montage|fourniture|\bpieces?\b|\bjoints?\b|\bsondes?\b|\bcapteurs?\b|\bpompes?\b|reservoir|injecteur|\bplein\b|\bneu(f|ve)\b/;
@@ -33,7 +33,7 @@ const MODELE_DEFAUT = {
   nom: 'AREPROG', activite: 'Reprogrammation moteur en atelier',
   tel: '06 67 92 46 30', email: 'contact@areprog.fr', web: 'areprog.fr', adresse: 'Atelier : Biarritz (64)',
   legal: 'AREPROG SASU au capital de 500 € · Siège : 47 rue Vivienne 75002 Paris · RCS Paris 130 785 355 · SIRET 130 785 355 00012 · TVA intracom. FR01 130 785 355',
-  footer: 'AREPROG — Reprogrammation moteur en atelier · Biarritz · Pays Basque (64) · Landes (40)\n06 67 92 46 30 · areprog.fr · Garantie 2 ans sur chaque prestation · 100% réversible',
+  footer: 'AREPROG — Reprogrammation moteur en atelier · Biarritz · Pays Basque (64) · Landes (40)\n06 67 92 46 30 · areprog.fr · Reprogrammation garantie 2 ans, 100% réversible',
   color: '#1E90FF', showVeh: true, showFooter: true, showLegal: true, showCgv: true, cgv: '', validite: 30,
 };
 // → { tpl, synchro } ; synchro : le modèle de la gestion a bien été lu.
@@ -255,7 +255,7 @@ async function buildDocPdf(doc, tpl) {
   if ((doc.type === 'devis' || doc.type === 'facture') && (doc.lines || []).some((l) => estDesactivation(l.label))) {
     const dl = wrap('Mention d\'usage — ' + DECHARGE_TEXTE, font, 8, A4[0] - 2 * M - 16);
     const ac = doc.accordUsage || {};
-    const sig = ac.ok ? ['Accord du client enregistré' + (ac.date ? ' le ' + dateFr(ac.date) : '') + (ac.mode ? ' — ' + ac.mode : '')] : ['Lu et approuvé — Date :                                Signature du client :'];
+    const sig = ac.ok ? ['Attestation du client enregistrée' + (ac.date ? ' le ' + dateFr(ac.date) : '') + (ac.mode ? ' — ' + ac.mode : '') + (ac.justificatif ? ' — justificatif : ' + String(ac.justificatif).slice(0, 50) : '')] : ['Justificatif remis :                         Lu et approuvé, date et signature du client :'];
     const h = (dl.length + 2) * 10.5 + 14;
     ensure(h);
     page.drawRectangle({ x: M, y: y - h + 10, width: A4[0] - 2 * M, height: h, borderColor: rgb(0.85, 0.6, 0.2), borderWidth: 0.8, color: rgb(1, 0.98, 0.94) });

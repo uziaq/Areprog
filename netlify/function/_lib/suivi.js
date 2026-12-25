@@ -20,6 +20,7 @@
 const P = require('./paiement');
 const BQ = require('./boutique');
 const MA = require('./mails-auto');
+const RI = require('./retractation-info');
 const REP = require('../../../reparation-data.js');
 
 const SITE = P.SITE;
@@ -230,7 +231,11 @@ async function contenuMail(db, leadId, lead, etape) {
   const objet = btq ? 'commande' : 'réparation';
   let corps = '', sujet = `${e.t} — ${btq ? 'commande' : 'dossier'} ${lead.dossier}`, cta = bouton(lienEspace, btq ? 'Suivre ma commande' : 'Suivre ma réparation');
 
-  if (etape === 'recue') {
+  // Travail non demandé avant la fin du délai de rétractation : il attend.
+  const fin = r.debutImmediat === false ? RI.finDelaiDossier(lead) : null;
+  if (etape === 'recue' && !btq && fin && fin > Date.now()) {
+    corps = `<p>Votre boîtier est bien arrivé à l'atelier. Le diagnostic démarre après votre délai de rétractation, soit après le <strong>${fin.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' })}</strong>. Pour commencer plus tôt, répondez à cet e-mail : « Je demande que le travail commence sans attendre la fin du délai de rétractation. »</p>`;
+  } else if (etape === 'recue') {
     corps = btq ? '<p>Votre calculateur d\'origine est bien arrivé à l\'atelier. Nous lançons le clonage.</p>'
       : `<p>Votre boîtier est bien arrivé à l'atelier${r.envoi === 'atelier' ? '' : ' en bon état'}. Le diagnostic démarre : vous êtes prévenu par e-mail à chaque étape.</p>`;
   } else if (etape === 'diagnostic') {
@@ -238,11 +243,11 @@ async function contenuMail(db, leadId, lead, etape) {
   } else if (etape === 'attente_accord') {
     const dv = await devisComplement(db, r);
     sujet = `Devis complémentaire à valider — dossier ${lead.dossier}`;
-    corps = '<p>Le diagnostic est terminé : la panne de votre boîtier dépasse le forfait de réparation. Voici le devis complémentaire'
+    corps = '<p>Le diagnostic est terminé : votre boîtier demande plus que le forfait de réparation (panne plus étendue, ou échange standard s\'il n\'est pas réparable). Voici le devis complémentaire'
       + (dv && dv.num ? ` <strong>${escape(dv.num)}</strong>` : '') + ' :</p>'
       + (dv ? tableauDevis(dv) : '')
       + '<p>Dans votre espace client, vous pouvez :</p><ul style="padding-left:18px;margin:0 0 12px">'
-      + '<li><strong>accepter</strong> le devis : nous lançons la réparation ;</li>'
+      + '<li><strong>accepter</strong> le devis : nous lançons le travail aussitôt ;</li>'
       + '<li>ou le <strong>refuser</strong> : votre boîtier vous est renvoyé <strong>sans réparation</strong>, en l\'état. '
       + `Vous ne réglez alors que les frais de diagnostic : <strong>${escape(eur(FRAIS_DIAGNOSTIC_TTC))} TTC</strong>, acompte déduit.</li></ul>`;
     cta = bouton(lienEspace, 'Répondre au devis', '#0b7a52');
@@ -253,6 +258,9 @@ async function contenuMail(db, leadId, lead, etape) {
       // Devis soumis mais sans réponse notée : on ne dit surtout pas que la panne entre dans le forfait.
       : c && c.statut === 'propose' ? '<p>La réparation est en cours : intervention sur la carte puis essais sur banc.</p>'
       : '<p>Le diagnostic est fait et la panne entre dans le forfait : la réparation est en cours (intervention sur la carte puis essais sur banc).</p>';
+  } else if (etape === 'non_reparee' && r.retractation) {
+    corps = '<p>Suite à votre rétractation, votre boîtier vous est renvoyé <strong>sans réparation</strong>, dans l\'état où nous l\'avons reçu.</p>'
+      + '<p>Les sommes que vous avez versées vous sont remboursées sous 14 jours à compter de votre rétractation, moins la part de travail déjà réalisée si vous aviez demandé de commencer tout de suite.</p>';
   } else if (etape === 'non_reparee') {
     const s = await soldeDossier(db, leadId);
     const liens = [];

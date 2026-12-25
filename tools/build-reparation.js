@@ -21,10 +21,10 @@ const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
-  css: '20261215147',
+  css: '20261225',
   avis: '20261214',
   data: '20261224',
-  nav: '20261222',
+  nav: '20261225',
   wa: '20261207',
 };
 const TODAY = new Date().toISOString().slice(0, 10);

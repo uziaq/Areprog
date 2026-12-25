@@ -22,12 +22,13 @@ const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
-  rep: '20261215147',
+  rep: '20261225',
   css: '202612152',
   data: '20261225',
+  cmd: '202612252',              // boutique-commande.js
   compte: '20261209',
   vsel: '20261225',
-  nav: '20261222',
+  nav: '20261225',
   wa: '20261207',
 };
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -575,6 +576,7 @@ function commande() {
               <label><input type="radio" name="paiement" value="30j"/><span>À ${CONFIG.ECHEANCE_JOURS} jours, sur facture <small id="t-encours"></small></span></label>
             </fieldset>
             <label class="rd-check rd-cond"><input type="checkbox" id="f-cgv"/><span>J'accepte les <a href="/conditions-generales-de-vente" target="_blank" rel="noopener">conditions générales de vente</a> et je confirme avoir vérifié la famille de mon calculateur.</span></label>
+            <label class="rd-check rd-cgv" id="l-delai"><input type="checkbox" id="f-delai"/><span>Commencez sans attendre la fin de mon délai de rétractation de 14 jours. Je peux me rétracter tant que le clonage n'est pas terminé, en payant la part déjà réalisée. Ensuite, je perds ce droit.<small>Facultatif. Sans cette demande, le travail commence après 14 jours.</small></span></label>
             <input type="text" id="f-website" class="rd-leurre" tabindex="-1" autocomplete="off" aria-hidden="true"/>
             <button type="button" class="btn btn-primary rd-go" id="b-payer">Payer par carte</button>
             <p class="rc-err" id="t-err" role="alert"></p>
@@ -588,7 +590,7 @@ function commande() {
   <script src="/vehicules-data.js?v=${V.vsel}"></script>
   <script src="/vehicule-select.js?v=${V.vsel}"></script>
   <script src="/reparation-compte.js?v=${V.compte}"></script>
-  <script src="/boutique-commande.js?v=${V.data}"></script>
+  <script src="/boutique-commande.js?v=${V.cmd}"></script>
 ${foot('', ' ')}`;
 }
 

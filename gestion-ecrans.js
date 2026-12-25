@@ -1043,7 +1043,7 @@ var _demandes = [];               // fiches normalisées, les plus récentes d'a
 var _demandesEtat = 'attente';    // attente | ok | erreur
 var _leads = {};                  // une liste par écoute, assemblées dans _demandes
 var _ouvertLe = new Date();
-var SOURCES = { contact: 'Formulaire de contact', simulateur: 'Simulateur', deblocage: 'Déblocage de calculateur', reparation: 'Réparation de boîtier', 'compte-pro': 'Compte pro', boutique: 'Boutique' };
+var SOURCES = { contact: 'Formulaire de contact', simulateur: 'Simulateur', deblocage: 'Déblocage de calculateur', reparation: 'Réparation de boîtier', 'compte-pro': 'Compte pro', boutique: 'Boutique', retractation: 'Rétractation' };
 
 // Écoute en direct : une demande, un paiement ou un colis reçu s'affiche sans
 // recharger. Les dossiers sont tous suivis, même anciens : un dossier encore en
@@ -1082,7 +1082,7 @@ function ecouterLeads(cle, requete) {
 // annoncée qu'une fois payée, par la notification)
 function annoncerDemande(d) {
   if (!d || d.source === 'boutique' || d.statut !== 'nouveau' || !d.quand || d.quand < _ouvertLe || (d.reparation && d.reparation.creePar)) return;
-  toast(d.reparation ? 'Nouveau dossier de réparation' : d.pro ? 'Nouveau compte pro' : 'Nouvelle demande du site', 'info', {
+  toast(d.retractation ? 'Un client se rétracte' : d.reparation ? 'Nouveau dossier de réparation' : d.pro ? 'Nouveau compte pro' : 'Nouvelle demande du site', 'info', {
     detail: [d.pro ? d.pro.societe : d.nom, d.reparation ? d.reparation.boitierNom : nomVehDemande(d)].filter(Boolean).join(' · '),
     action: { texte: 'Ouvrir', fn: function() { ouvrirDossier(refDemande(d)); } }
   });
@@ -1107,6 +1107,7 @@ function normaliserDemande(id, d, collection) {
     dossier: d.dossier || '',
     clientNotified: d.clientNotified,
     reparation: d.reparation || null,
+    retractation: d.retractation || null,
     etapes: Array.isArray(d.etapes) ? d.etapes : [],
     pro: d.pro || null,
     compteId: d.compteId || '',
@@ -1220,7 +1221,24 @@ function paintDemandes() {
 // Prix de toutes les lignes connus : le devis peut partir après une relecture
 function devisDemandePret(d) { return !!(d.devisDraft && d.devisDraft.lignes.length && !d.devisDraft.aTarifer && d.email); }
 
+// ── Rétractation d'un particulier (page /retractation ou espace client) ──
+// Dossier ou commande visé par une déclaration, s'il a été retrouvé
+function dossierRetracte(d) { return d.retractation && d.retractation.leadId ? trouverDemande('leads:' + d.retractation.leadId) : null; }
+function limiteRemboursement(iso) { return new Date(Date.parse(iso) + 14 * 864e5).toLocaleDateString('fr-FR'); }
+
+// Travail non demandé tout de suite : date avant laquelle il ne commence pas (14 jours après
+// le dernier accord, reportés au lundi). Même calcul dans _lib/retractation-info.js.
+function finRetractation(d) {
+  var r = d.reparation || {}, c = r.complement;
+  if (r.debutImmediat !== false || !d.quand) return null;
+  var fin = new Date(Math.max(+d.quand, Date.parse((r.acompte && r.acompte.payeLe) || '') || 0, Date.parse((c && c.statut === 'accepte' && c.reponduLe) || '') || 0) + 14 * 864e5);
+  while (fin.getUTCDay() === 0 || fin.getUTCDay() === 6) fin.setUTCDate(fin.getUTCDate() + 1);
+  return fin > new Date() ? fin : null;
+}
+
 function actionDemande(d) {
+  if (d.retractation) return dossierRetracte(d) ? { texte: 'Ouvrir le dossier', clic: 'ouvrirDossier(\'leads:' + d.retractation.leadId + '\')' }
+    : d.statut === 'nouveau' ? { texte: 'Classer', clic: 'marquerDemande(\'' + refDemande(d) + '\',\'traite\')' } : { texte: 'Voir', clic: 'ouvrirDossier(\'' + refDemande(d) + '\')' };
   var ref = refDemande(d), devis = devisDeDemande(d, ref);
   if (devis) return { texte: devis.statut === 'créé' ? 'Envoyer le devis' : 'Voir le devis', clic: devis.statut === 'créé' ? 'envoyerDocument(' + devis.id + ')' : 'ouvrirDoc(' + devis.id + ')' };
   return devisDemandePret(d) ? { texte: 'Envoyer le devis', clic: 'envoyerDevisDemande(\'' + ref + '\')' } : { texte: 'Créer le devis', clic: 'demandeVersDevis(\'' + ref + '\')' };
@@ -1243,11 +1261,11 @@ function menuDemande(ref, ancre) {
   if (!d) return;
   var cl = clientDeDemande(d);
   ouvrirMenu(ancre, [
-    { texte: devisDeDemande(d, ref) ? 'Modifier le devis' : 'Préparer le devis', icone: 'edit', fn: function() { demandeVersDevis(ref); } },
-    { texte: 'Prendre un rendez-vous', icone: 'calendar', fn: function() { nouveauRdvPour(d); } },
+    !d.retractation && { texte: devisDeDemande(d, ref) ? 'Modifier le devis' : 'Préparer le devis', icone: 'edit', fn: function() { demandeVersDevis(ref); } },
+    !d.retractation && { texte: 'Prendre un rendez-vous', icone: 'calendar', fn: function() { nouveauRdvPour(d); } },
     cl && { texte: 'Fiche du client', icone: 'user', fn: function() { ouvrirClient(cl.id); } },
     '-',
-    d.statut === 'nouveau' ? { texte: 'Classer sans devis', icone: 'check', fn: function() { marquerDemande(ref, 'traite'); } } : { texte: 'Remettre à traiter', icone: 'undo', fn: function() { marquerDemande(ref, 'nouveau'); } }
+    d.statut === 'nouveau' ? { texte: d.retractation ? 'Classer' : 'Classer sans devis', icone: 'check', fn: function() { marquerDemande(ref, 'traite'); } } : { texte: 'Remettre à traiter', icone: 'undo', fn: function() { marquerDemande(ref, 'nouveau'); } }
   ], d.nom);
 }
 
@@ -1289,7 +1307,12 @@ function peindreDemande(d, ref) {
     + '<section class="pan-s">' + infosDl([
       ['Client', cl ? '<button type="button" class="lien" onclick="ouvrirClient(' + cl.id + ')">' + escHtml(cl.nom) + '</button>' : escHtml(d.nom) + ' <span class="tag">Nouveau client</span>', true],
       ['E-mail', d.email], ['Véhicule', nomVehDemande(d)], ['Motorisation', d.moteur], ['Kilométrage', fmtKm(d.km)], ['Plaque', String(d.immat || '').toUpperCase()], ['Ville', d.ville],
-      ['Prestations', d.prestations.join(', ')],
+      !d.retractation && ['Prestations', d.prestations.join(', ')],
+      d.retractation && ['Contrat indiqué', d.retractation.contrat],
+      d.retractation && ['Déclarée', dateHeure(d.retractation.at)],
+      d.retractation && ['À rembourser avant', limiteRemboursement(d.retractation.at)],
+      d.retractation && ['Accusé de réception', d.retractation.accuse ? 'Envoyé au client' : '<span class="st st-ko">Non envoyé</span> Il est obligatoire : envoyez-le au client.', true],
+      d.retractation && !dossierRetracte(d) && ['À savoir', 'Aucun dossier à ce numéro et cet e-mail. Cherchez le client dans vos devis et factures.'],
       d.ecu && ['Dossier', d.dossier], d.ecu && ['Calculateur', [d.ecu.ref, d.ecu.numero].filter(Boolean).join(' · ')], d.ecu && ['Prise en charge', d.ecu.mode === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal'],
       ['Estimation', d.total ? fmt(d.total) : ''],
       d.ecu && d.clientNotified === false && ['À savoir', '<span class="st st-att">E-mail d\'instructions non parti</span> Transmettez l\'adresse d\'envoi au client.', true]
@@ -1299,10 +1322,10 @@ function peindreDemande(d, ref) {
       : b && b.lignes.length ? '<section class="pan-s"><h3 class="pan-h">Devis préparé automatiquement</h3><ul class="plig">' + b.lignes.map(function(l) { return '<li><div>' + escHtml(l.label) + '</div>' + (l.pu > 0 ? '<b>' + fmt(l.pu * (l.qte || 1)) + '</b>' : '<span class="tag tag-att">À tarifer</span>') + '</li>'; }).join('') + '<li class="plig-t"><div>Total HT</div><b>' + fmt(b.total) + '</b></li></ul></section>' : '');
   ouvrirPanneau({
     cle: 'dossier-' + ref, titre: escHtml(d.nom || d.email || 'Demande du site'), sous: escHtml([SOURCES[d.source] || SOURCES.contact, d.quand ? dateHeure(d.quand) : ''].filter(Boolean).join(' · ')), html: html,
-    pied: (d.statut === 'nouveau' ? '<button type="button" class="btn-s" onclick="marquerDemande(\'' + r + '\',\'traite\')">Classer</button>' : '')
+    pied: (d.statut === 'nouveau' && a.texte !== 'Classer' ? '<button type="button" class="btn-s" onclick="marquerDemande(\'' + r + '\',\'traite\')">Classer</button>' : '')
       + (devisDemandePret(d) && !devis ? '<button type="button" class="btn-s" onclick="demandeVersDevis(\'' + r + '\')">Modifier le devis</button>' : '')
       + '<button type="button" class="ibtn ibtn-b" aria-label="Autres actions" aria-haspopup="menu" onclick="menuDemande(\'' + r + '\',this)">' + icone('more') + '</button>'
-      + '<button type="button" class="btn-p" onclick="' + escHtml(a.clic) + '">' + a.texte + '</button>'
+      + (a.texte === 'Voir' ? '' : '<button type="button" class="btn-p" onclick="' + escHtml(a.clic) + '">' + a.texte + '</button>')
   });
 }
 
@@ -1356,6 +1379,14 @@ function suiteDossier(d) {
   }
   if (e === 'attente_paiement') return { qui: 'abandon', texte: 'Paiement abandonné' };
   if (e === 'expediee' || e === 'annulee') return { qui: 'fini', texte: repLibelle(e, d) };
+  // Rétractation : le travail s'arrête, on rembourse et on rend le boîtier s'il est arrivé.
+  // Réparation finie (étape « prête ») : le droit est perdu, le dossier suit son cours.
+  if (r.retractation && !(btq && r.sav) && e !== 'non_reparee' && e !== 'prete') {
+    var rendu = !btq && e !== 'enregistree';
+    var retract = moi(rendu ? 'Rétractation : arrêter et renvoyer le boîtier' : 'Rétractation : clore et rembourser', rendu ? vers('non_reparee') : fn('Clore', 'majEtapeReparation(\'' + ref + '\',\'annulee\')'), true);
+    retract.retractation = true;
+    return retract;
+  }
   if (colisImmobile(d)) return moi('Colis immobile depuis plus de 5 jours', fn('Voir le colis', 'ouvrirDossier(\'' + ref + '\')'), true);
 
   // Rendre la pièce au client : règlement d'abord, étiquette ensuite
@@ -1380,7 +1411,7 @@ function suiteDossier(d) {
   if (btq) {
     var clonage = btq.option === 'clonage', retrait = btq.livraison === 'retrait';
     if (e === 'payee') return clonage ? client('Calculateur d\'origine attendu', vers('recue'), true) : moi('À préparer', vers('preparation'));
-    if (e === 'recue') return moi('À cloner', vers('clonage'));
+    if (e === 'recue') return finRetractation(d) ? client('Attendre le ' + finRetractation(d).toLocaleDateString('fr-FR') + ' (rétractation)', vers('clonage')) : moi('À cloner', vers('clonage'));
     if (e === 'clonage') return moi('Clonage en cours', vers('prete'));
     return rendre(retrait);
   }
@@ -1402,7 +1433,7 @@ function suiteDossier(d) {
     return client('Acompte de ' + fmtRond(ac.montant) + (ac.relanceLe ? ' relancé' : ' demandé'), vers('recue')); // relance automatique à 48 h
   }
   if (c && c.statut === 'brouillon' && (e === 'recue' || e === 'diagnostic' || e === 'attente_accord')) return moi('Devis complémentaire à soumettre', fn('Soumettre', 'soumettreComplement(\'' + ref + '\')'));
-  if (e === 'recue') return moi('À diagnostiquer', vers('diagnostic'));
+  if (e === 'recue') return finRetractation(d) ? client('Attendre le ' + finRetractation(d).toLocaleDateString('fr-FR') + ' (rétractation)', vers('diagnostic')) : moi('À diagnostiquer', vers('diagnostic'));
   if (e === 'diagnostic') return moi('Diagnostic en cours', vers('reparation'));
   if (e === 'attente_accord') return client('Accord du client attendu', vers('reparation'), true);
   if (e === 'reparation') return moi('En réparation', vers('prete'));
@@ -1434,6 +1465,11 @@ function calculerAFaire() {
     } else if (d.statut === 'nouveau' && d.source === 'compte-pro') {
       ajouter('clients', { ecran: 'reparations', le: joursDepuis(d.quand), icone: 'building', titre: 'Nouveau compte pro : ' + ((d.pro && d.pro.societe) || d.nom), sous: [d.pro && d.pro.activite, d.quand && ilYA(d.quand)].filter(Boolean).join(' · '),
         action: { texte: 'Voir', clic: 'ouvrirDossier(\'' + ref + '\')' }, ouvrir: 'ouvrirDossier(\'' + ref + '\')' });
+    } else if (d.statut === 'nouveau' && d.retractation) {
+      var vise = dossierRetracte(d), sv = vise && vise.reparation ? suiteDossier(vise) : null;
+      if (sv && (sv.retractation || (vise.reparation.sav && sv.qui !== 'fini'))) return; // déjà signalée par le dossier
+      ajouter('clients', { ecran: 'demandes', urgent: true, le: joursDepuis(d.quand), icone: 'undo', titre: 'Rétractation : ' + (d.nom || d.email), sous: d.retractation.contrat + ' · à rembourser avant le ' + limiteRemboursement(d.retractation.at),
+        action: { texte: 'Examiner', clic: 'ouvrirDossier(\'' + ref + '\')' }, ouvrir: 'ouvrirDossier(\'' + ref + '\')' });
     } else if (d.statut === 'nouveau') {
       ajouter('clients', { ecran: 'demandes', le: joursDepuis(d.quand), icone: 'inbox', titre: d.nom || d.email || d.tel || 'Demande du site', sous: [nomVehDemande(d), d.prestations.join(', ') || d.message || SOURCES[d.source], d.quand && ilYA(d.quand)].filter(Boolean).join(' · '),
         action: actionDemande(d), ouvrir: 'ouvrirDossier(\'' + ref + '\')' });
@@ -1902,6 +1938,7 @@ function tagsDossier(d) {
   var r = d.reparation, b = estBoutique(d) ? btqInfo(d) : null, t = [];
   if (d.statut === 'nouveau') t.push('<span class="tag tag-info">Nouveau</span>');
   if (r.profil === 'pro') t.push('<span class="tag tag-v">Pro</span>');
+  if (r.retractation) t.push('<span class="tag tag-ko">Rétractation</span>');
   if (b) t.push('<span class="tag">' + ({ clonage: 'Clonage', etat: 'Dans l\'état', vierge: 'Vierge' }[b.option] || 'Commande') + '</span>', b.livraison === 'retrait' ? '<span class="tag">Retrait</span>' : '', b.paiementMode === '30j' ? '<span class="tag">30 jours</span>' : '');
   else t.push('<span class="tag">' + (r.envoi === 'atelier' ? 'Dépôt atelier' : 'Par colis') + '</span>', r.acompte && r.acompte.statut === 'paye' ? '<span class="tag tag-ok">Acompte payé</span>' : '', r.factureMensuelle ? '<span class="tag">Facture mensuelle</span>' : '');
   return '<div class="dos-g">' + t.join('') + '</div>';
@@ -1996,6 +2033,8 @@ function peindreDossier(d, ref) {
     + (s.qui === 'fini' ? '' : '<div class="suite is-' + (s.urgent ? 'urgent' : s.qui) + '">' + icone(s.urgent ? 'alert' : SUITE_IC[s.qui]) + '<span>' + escHtml(s.texte) + '</span></div>')
     + (d.clientNotified === false ? '<p class="etat ko">L\'e-mail de prise en charge n\'est pas parti : transmettez la fiche et l\'adresse d\'envoi au client.</p>' : '')
     + (b ? btqBlocSav(d, ref) : '')
+    + (r.retractation && !(r.sav && r.sav.motif === 'retractation') ? section('Rétractation', infosDl([['Déclarée', dateHeure(r.retractation.at)], ['À rembourser avant', limiteRemboursement(r.retractation.at)],
+        ['À savoir', r.debutImmediat ? 'Le client avait demandé de commencer tout de suite : la part de travail déjà réalisée peut être retenue.' + (e === 'prete' || e === 'expediee' ? ' Travail terminé : il ne peut plus se rétracter.' : '') : r.debutImmediat === false ? 'Le client n\'avait pas demandé de commencer tout de suite : rien ne peut être retenu.' : r.profil === 'pro' ? 'Client professionnel : pas de droit de rétractation, sauf exception.' : 'Aucune demande de commencer tout de suite n\'est enregistrée.']])) : '')
     + boutonsContact(d.tel, d.email, 'Dossier ' + (d.dossier || ''))
     + section(b ? 'Commande' : 'Boîtier et panne', infosDl([
       [b ? 'Référence client' : 'Référence', r.ref], ['Véhicule', nomVehDemande(d)], ['Moteur', d.moteur], ['Plaque', String(d.immat || '').toUpperCase()], ['VIN', r.vin], ['Panne', r.permanente], ['Codes défaut', r.codes], ['Symptômes', r.symptomes], ['Message', d.message]
@@ -2004,6 +2043,7 @@ function peindreDossier(d, ref) {
       ['Nom', cl ? '<button type="button" class="lien" onclick="ouvrirClient(' + cl.id + ')">' + escHtml(r.societe || d.nom) + '</button>' : escHtml(r.societe || d.nom), true],
       r.societe && ['Contact', d.nom], ['SIRET', r.siret], ['E-mail', d.email], ['Adresse', adresse(ct)],
       [b ? 'Livrer à' : 'Renvoyer à', r.retour ? adresse(r.retour) : ''],
+      finRetractation(d) && ['Rétractation', 'Ne pas commencer avant le ' + finRetractation(d).toLocaleDateString('fr-FR') + ' : le client n\'a pas demandé de commencer tout de suite.'],
       ['Formule', b ? (b.livraison === 'retrait' ? 'Retrait à l\'atelier' : 'Envoi suivi') : r.envoi === 'atelier' ? 'Dépôt à l\'atelier' : 'Envoi postal']
     ]))
     + section('Devis et règlement', argent + infosArgent)
@@ -3125,7 +3165,7 @@ function btqBlocSav(d, ref) {
     : s.statut === 'acceptee' ? b('Retour reçu', 'btqSav(\'' + x + '\',\'recu\')', true) + (c.parcelId ? b('Étiquette retour', 'btqPdfRetour(\'' + x + '\')') + (c.suiviUrl ? '<a class="btn-s btn-sm" href="' + escHtml(c.suiviUrl) + '" target="_blank" rel="noopener">Suivre le colis</a>' : '') : b('Créer une étiquette', 'etiquetteSendcloud(\'' + x + '\',\'sav\')'))
     : s.statut === 'recu' ? b('Clore le retour', 'btqSav(\'' + x + '\',\'close\')', true) : '';
   return '<section class="pan-s sav is-' + escHtml(s.statut) + '"><h3 class="pan-h">Retour : ' + escHtml((BTQ_SAV_STATUTS[s.statut] || s.statut).toLowerCase()) + '</h3>' + infosDl([
-    ['Motif', BTQ_SAV_MOTIFS[s.motif] || s.motif], ['Demandé', le(s.demandeLe)], ['Message', s.message], r.profil === 'pro' && ['Profil', 'Pro : pas de rétractation, garantie commerciale seulement'],
+    ['Motif', BTQ_SAV_MOTIFS[s.motif] || s.motif], ['Demandé', le(s.demandeLe)], s.motif === 'retractation' && s.demandeLe && ['À rembourser avant', limiteRemboursement(s.demandeLe) + ', ou au retour de la pièce'], ['Message', s.message], r.profil === 'pro' && ['Profil', 'Pro : pas de rétractation, garantie commerciale seulement'],
     ['Votre message', s.note], ['Résolution', s.resolution], c.parcelId && ['Colis', [c.transporteur, s.suivi, c.statut].filter(Boolean).join(' · ')]
   ]) + (actions ? '<div class="ligne-b">' + actions + '</div>' : '') + '</section>';
 }

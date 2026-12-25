@@ -38,6 +38,7 @@ const SC = require('../_lib/sendcloud');
 const SUIVI = require('../_lib/suivi');
 const MA = require('../_lib/mails-auto');
 const FACT = require('../_lib/facture');
+const RI = require('../_lib/retractation-info');
 const { buildFiche } = require('../reparation/fiche');
 const REP = require('../../../reparation-data.js');
 
@@ -520,7 +521,8 @@ async function mailsCommande(lead, facture, montant) {
     + (facture ? `<p>Votre facture <strong>${escape(facture.num)}</strong> ${pj ? 'est jointe à cet e-mail et reste disponible' : 'est à télécharger'} dans votre espace client.</p>` : '')
     + suite
     + `<p><a href="${SITE}/reparation/compte?dossier=${encodeURIComponent(lead.dossier)}" style="display:inline-block;background:#0d5baf;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Suivre ma commande</a></p>`
-    + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p></div>';
+    + '<p style="color:#666;font-size:13px">Une question ? Répondez à cet e-mail ou appelez le 06 67 92 46 30.</p>'
+    + (r.profil === 'pro' ? '' : RI.bloc({ n: lead.dossier, vente: true, clonage, attente: r.debutImmediat === false ? RI.finDelai(Date.now()) : null })) + '</div>';
   const parti = await mailPj('commande-client', ct.email, `Commande ${lead.dossier} confirmée`, html, pj, lead.dossier).catch((e) => { console.warn('boutique : mail client —', e.message); return false; });
   if (parti && pj) await FACT.noterEnvoi(db, facture, ct.email);
   const v = lead.vehicle || {};
@@ -530,7 +532,8 @@ async function mailsCommande(lead, facture, montant) {
       ['Clonage', clonage ? eur(b.prix.plusTard != null ? b.prix.plusTard : BQ.BTQ.CONFIG.CLONAGE_TTC) + ' TTC à facturer avant renvoi' : ''],
       ['Livraison', b.livraison === 'retrait' ? 'Retrait atelier' : 'Envoi suivi' + (r.retour ? ` à ${r.retour.nom}, ${r.retour.adresse}, ${r.retour.cp} ${r.retour.ville}` : ` à ${ct.adresse || ''}, ${ct.cp || ''} ${ct.ville || ''}`)],
       ['Client', `${lead.name} · ${ct.tel || ''} · ${ct.email || ''}`], ['Véhicule', [v.brand, v.model, v.year, v.engine].filter(Boolean).join(' ')],
-      ['VIN', r.vin], ['Réf. d\'origine', r.ref]]
+      ['VIN', r.vin], ['Réf. d\'origine', r.ref],
+      ['Rétractation', r.debutImmediat === false ? `ne pas cloner avant le ${RI.finDelai(Date.now()).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })} (délai de 14 jours)` : '']]
       .filter((l) => l[1]).map(([k, x]) => `<tr><td style="padding:3px 14px 3px 0;color:#666">${escape(k)}</td><td><strong>${escape(x)}</strong></td></tr>`).join('')
     + '</table><p>À suivre dans la gestion, écran Boutique.</p></div>';
   await mail('commande-atelier', NOTIF_TO_EMAIL, `🛒 Commande ${lead.dossier} — ${r.boitierNom} — ${eur(montant)}`, atelier, ct.email, lead.dossier);

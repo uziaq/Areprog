@@ -17,7 +17,7 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
-  <link rel="stylesheet" href="/reparation.css?v=20261215147"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261225"/>
 </head>
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
@@ -165,6 +165,7 @@
         + factures(d.factures, d.dossier)
         + (d.retourAuPaiement && !close && !fini ? '<p class="rc-retour">Votre colis retour est prêt : il part dès le règlement du solde.</p>' : '')
         + (btq ? retour(d) : '')
+        + renoncer(d)
         + (d.factureMensuelle && !(d.factures && d.factures.length) && (d.etape === 'prete' || fini)
           ? '<ul class="rc-facts"><li class="rc-fact rc-fact--ok"><span>Réparation reportée sur votre <b>facture groupée de fin de mois</b></span></li></ul>' : '')
         + avis(d)
@@ -192,7 +193,8 @@
         + '<tr><td><b>Total TTC</b></td><td><b>' + esc(eur(c.ttc)) + '</b></td></tr></tfoot></table>';
       if (c.statut === 'propose') {
         return '<div class="rc-compl" data-dossier="' + esc(d.dossier) + '"><h4>Devis complémentaire ' + numero(c.num) + '</h4>'
-          + '<p>Le diagnostic montre une panne qui dépasse le forfait. Rien n\'est fait sans votre accord :</p>' + table
+          + '<p>Votre boîtier demande plus que le forfait : panne plus étendue, ou échange standard s\'il n\'est pas réparable. Rien n\'est fait sans votre accord :</p>' + table
+          + (d.profil === 'pro' ? '' : '<p class="rc-retour">En acceptant, vous demandez que le travail commence sans attendre la fin du délai de rétractation de 14 jours. Vous pouvez vous rétracter tant qu\'il n\'est pas terminé, en payant la part déjà réalisée.</p>')
           + '<div class="rc-compl-act">'
           + '<button type="button" class="btn btn-primary rc-rep" data-choix="accepter">Accepter (' + esc(d.profil === 'pro' ? eur(c.ht) + ' HT' : eur(c.ttc) + ' TTC') + ')</button>'
           + '<button type="button" class="btn rc-compl-refus rc-rep" data-choix="refuser">Refuser : retour sans réparation</button>'
@@ -209,7 +211,7 @@
     function repondre(b) {
       var bloc = b.closest('.rc-compl'), n = bloc.getAttribute('data-dossier'), choix = b.getAttribute('data-choix');
       var msg = choix === 'accepter'
-        ? 'Confirmer votre accord sur le devis complémentaire ? Nous lançons la réparation.'
+        ? 'Confirmer votre accord sur le devis complémentaire ? Nous commençons aussitôt.'
         : 'Confirmer le refus du devis ? Votre boîtier vous sera renvoyé sans réparation, dans l\'état où nous l\'avons reçu. Les frais de diagnostic sont facturés, acompte déduit.';
       if (!confirm(msg)) return;
       bloc.querySelectorAll('.rc-rep').forEach(function (x) { x.disabled = true; });
@@ -229,7 +231,8 @@
         h += '<div class="rc-sav rc-sav--' + esc(s.statut) + '"><b>Retour : ' + esc(s.titre) + '</b>'
           + '<span>' + esc(s.motif) + (s.demandeLe ? ' · demandé le ' + esc(date(s.demandeLe)) : '') + '</span>'
           + (s.note ? '<p>' + esc(s.note) + '</p>' : '')
-          + (s.statut === 'demandee' ? '<p>Nous examinons votre demande sous 48 h ouvrées. N\'envoyez rien avant d\'avoir reçu l\'étiquette de retour.</p>' : '')
+          + (s.statut === 'demandee' && s.cle === 'retractation' ? '<p>Votre rétractation est enregistrée. Ne montez pas le calculateur : nous vous indiquons sous 48 h ouvrées comment le renvoyer.</p>'
+            : s.statut === 'demandee' ? '<p>Nous examinons votre demande sous 48 h ouvrées. N\'envoyez rien avant d\'avoir reçu l\'étiquette de retour.</p>' : '')
           + (s.etiquette && s.statut === 'acceptee' ? '<p>Collez l\'étiquette sur le carton (calculateur en sachet antistatique, bien calé) et déposez le colis au point indiqué.</p>'
             + '<button type="button" class="btn btn-primary rc-retour-pdf" data-dossier="' + esc(d.dossier) + '">Télécharger l\'étiquette retour (PDF)</button>' : '')
           + (s.suivi ? '<p class="rc-colis">Suivi du retour : <b>' + esc(s.suivi) + '</b>' + (s.etatColis ? ' · ' + esc(s.etatColis) : '')
@@ -258,6 +261,14 @@
       R.api('retour', { dossier: f.getAttribute('data-dossier'), motif: motif, message: message }).then(function () {
         ouvert = f.getAttribute('data-dossier'); espace();
       }, function (e) { b.disabled = false; b.textContent = 'Envoyer la demande'; if (e.session === false) accueil(); else err.textContent = e.message; });
+    }
+
+    // Particuliers : rétractation en ligne tant que le délai court (art. L.221-21 C. conso)
+    function renoncer(d) {
+      if (d.retractation) return d.sav && d.sav.cle === 'retractation' ? '' : '<div class="rc-sav"><b>Rétractation enregistrée le ' + esc(date(d.retractation.at)) + '</b><p>Nous vous recontactons sous 48 h ouvrées. Les sommes à rembourser le sont sous 14 jours.</p></div>';
+      if (!d.renoncer) return '';
+      return (d.attenteJusquau ? '<p class="rc-note">Le travail commence après votre délai de rétractation, le ' + esc(date(d.attenteJusquau)) + '. Pour commencer plus tôt, écrivez-nous à contact@areprog.fr : « Je demande que le travail commence sans attendre la fin du délai de rétractation. »</p>' : '')
+        + '<p class="rc-note">Vous changez d\'avis ? <a href="/retractation?n=' + encodeURIComponent(d.dossier) + '">Renoncer au contrat ici</a></p>';
     }
 
     function pdfBase64(b64, nom) {
@@ -411,7 +422,7 @@
     else accueil();
   })();
   </script>
-  <script src="/nav.js?v=20261222"></script>
+  <script src="/nav.js?v=20261225"></script>
   <script src="/whatsapp-widget.js?v=20261207"></script>
 </body>
 </html>

@@ -13,6 +13,8 @@ document.documentElement.classList.add('js');
 // ── Mesure d'audience Umami — sans cookie, sans donnée personnelle ─────────
 // Remplacer la valeur ci-dessous par l'identifiant fourni par
 // cloud.umami.is (une seule fois, ici) active le suivi sur tout le site.
+// À faire en même temps : le déclarer dans /politique-confidentialite, qui dit
+// aujourd'hui que le site n'utilise pas de mesure d'audience.
 const UMAMI_WEBSITE_ID = 'UMAMI_WEBSITE_ID';
 if (UMAMI_WEBSITE_ID && UMAMI_WEBSITE_ID !== 'UMAMI_WEBSITE_ID' && !document.querySelector('script[data-website-id]')) {
   const umamiScript = document.createElement('script');
@@ -138,7 +140,9 @@ const FOOTER_COLS = [
 ];
 const LEGAL_LINKS = [
   { label: 'Mentions légales', href: '/mentions-legales' },
+  { label: 'Conditions atelier et réparation', href: '/conditions-atelier' },
   { label: 'CGV boutique', href: '/conditions-generales-de-vente' },
+  { label: 'Renoncer au contrat ici', href: '/retractation' },
   { label: 'Confidentialité', href: '/politique-confidentialite' },
   { label: 'Plan du site', href: '/sitemap-visuel' },
 ];

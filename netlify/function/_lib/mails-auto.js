@@ -86,6 +86,10 @@ const TYPES = [
     quand: 'Un garage autorisé commande sur facture : facture PDF jointe, échéance, suite des opérations.', source: 'Boutique (compte pro)' },
   { id: 'commande-30j-atelier', groupe: 'Boutique', titre: 'Nouvelle commande pro à 30 jours', dest: 'atelier',
     quand: 'Même moment : article, société, facture et échéance (rien n\'est encaissé).', source: 'Boutique (compte pro)' },
+  { id: 'retractation-client', groupe: 'Rétractation', titre: 'Accusé de réception de la rétractation', dest: 'client', essentiel: true,
+    quand: 'Un client renonce à son contrat en ligne : copie datée de sa déclaration. Obligatoire (art. L.221-21 C. conso) : ne pas désactiver.', source: 'Page rétractation, espace client' },
+  { id: 'retractation-atelier', groupe: 'Rétractation', titre: 'Rétractation reçue', dest: 'atelier',
+    quand: 'Même moment : contrat concerné, étape du dossier et date limite de remboursement.', source: 'Page rétractation, espace client' },
   { id: 'paiement-atelier', groupe: 'Paiements', titre: 'Paiement en ligne reçu', dest: 'atelier',
     quand: 'Une facture est réglée par carte (lien Payer).', source: 'Paiement Stripe' },
   { id: 'impaye-alerte', groupe: 'Paiements', titre: 'Alerte facture impayée', dest: 'atelier',
@@ -106,6 +110,7 @@ const PUSH = {
   'complement-atelier': { titre: '🧾 Réponse au devis complémentaire', onglet: 'reparations' },
   'avis-atelier': { titre: '⭐ Nouvel avis client', onglet: 'reparations', vue: 'avis' },
   'commande-atelier': { titre: '🛒 Nouvelle commande', onglet: 'boutique' },
+  'retractation-atelier': { titre: '↩️ Rétractation reçue', onglet: 'demandes' },
   'paiement-atelier': { titre: '💳 Paiement reçu', onglet: 'liste', vue: 'encaissements' },
   'impaye-alerte': { titre: '⚠️ Facture impayée', onglet: 'liste', vue: 'impayes' },
 };
