@@ -544,7 +544,7 @@ function main() {
   const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));
   remplacerBloc('_redirects', '# REPARATION:START (tools/build-reparation.js)', '# REPARATION:END',
     pages.map((s) => s === 'index'
-      ? pad('/reparation', 45) + pad('/reparation/index.html', 49) + '200'
+      ? pad('/reparation', 45) + pad('/reparation/index.html', 49) + '200!'   // « ! » : sinon 301 vers /reparation/
       : pad('/reparation/' + s, 45) + pad('/reparation/' + s + '.html', 49) + '200').join('\n') + '\n');
 
   console.log(`hub + ${generes.length} fiches générées, ${urls.length} URL dans le sitemap`);
