@@ -846,7 +846,7 @@ var CGV_DEFAULT = [
   '1 – Contrat conclu à distance (devis accepté par e-mail, SMS ou en ligne) : le client consommateur dispose de quatorze jours pour se rétracter sans motif, sur areprog.fr/retractation ou par écrit à contact@areprog.fr. S\'il demande expressément que le travail commence avant la fin de ce délai, il règle en cas de rétractation la part déjà réalisée ; une fois la prestation entièrement exécutée, il ne peut plus se rétracter (articles L.221-18 à L.221-28 du Code de la consommation).',
   '2 – Un véhicule ou un boîtier non récupéré malgré une relance écrite peut être vendu dans les conditions de la loi du 31 décembre 1903 (trois mois pour un véhicule, un an pour un autre objet). Aucun frais de garde n\'est facturé.',
   '3 – Client professionnel : tout retard de paiement entraîne des pénalités au taux de trois fois le taux d\'intérêt légal et une indemnité forfaitaire de 40 €. Pas d\'escompte pour paiement anticipé.',
-  '4 – Réclamation : contact@areprog.fr ou 06 67 92 46 30. Sans solution, le client consommateur peut recourir gratuitement à un médiateur de la consommation (articles L.611-1 et suivants). Conditions complètes et coordonnées du médiateur : areprog.fr/conditions-atelier.',
+  '4 – Réclamation : contact@areprog.fr ou 06 67 92 46 30. Sans solution, le client consommateur peut recourir gratuitement au médiateur de la consommation (articles L.611-1 et suivants) : CM2C, 49 rue de Ponthieu, 75008 Paris, www.cm2c.net. Conditions complètes : areprog.fr/conditions-atelier.',
 ].join('\n\n');
 
 function renderCgvHTML(text, tpl) {
