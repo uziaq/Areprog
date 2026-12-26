@@ -78,6 +78,17 @@
 .rep-step h3 { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; padding-right: 3rem; }
 .rep-step p { font-size: .88rem; color: var(--text2); line-height: 1.6; margin-top: .5rem; }
 
+/* ── Vidéo du hub ── */
+.rep-film { position: relative; margin: 2rem 0 0; max-width: max(320px, calc((100vh - 140px) * 16 / 9)); }
+.rep-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #f4f5f7; border: 1px solid var(--border); border-radius: 12px; }
+.rep-film figcaption { font-size: .82rem; color: var(--muted); margin-top: .7rem; }
+.rep-film-btn { position: absolute; top: .9rem; left: .9rem; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(20, 24, 31, .72); cursor: pointer; display: grid; place-items: center; }
+.rep-film-btn[hidden] { display: none; }
+.rep-film-btn::before { content: ''; border-left: 13px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-left: 3px; }
+.rep-film-btn.en-lecture::before { width: 12px; height: 14px; margin: 0; border: 0 solid #fff; border-width: 0 4px; box-sizing: border-box; }
+.rep-film-btn:hover { background: var(--blue); }
+.rep-film-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
 /* ── Bandeau pro ── */
 .rep-pro-band { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2rem; align-items: center; background: var(--text); color: #fff; border-radius: 14px; padding: 2.4rem; }
 .rep-pro-band h2 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: clamp(1.8rem, 3.5vw, 2.6rem); line-height: 1; }
