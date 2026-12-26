@@ -22,7 +22,7 @@ const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
-  rep: '20261225',
+  rep: '20261226',
   css: '202612152',
   data: '20261225',
   cmd: '202612252',              // boutique-commande.js

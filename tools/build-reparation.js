@@ -21,7 +21,7 @@ const TEL = '+33667924630';
 const TEL_TXT = '06 67 92 46 30';
 const V = {                       // ?v= des assets (cf. CLAUDE.md, cache 24 h)
   shared: '20261211',
-  css: '20261225',
+  css: '20261226',
   avis: '20261214',
   data: '20261224',
   nav: '20261225',
@@ -370,6 +370,28 @@ ${foot(AVIS_SCRIPT, sticky)}`;
 }
 
 // ── Hub ───────────────────────────────────────────────────────────────
+// Vidéo du hub : chargée seulement à l'approche de l'écran, en pause hors écran,
+// jamais lancée d'elle-même si le visiteur a réduit les animations.
+const FILM_SCRIPT = `  <script>
+  (function () {
+    var v = document.getElementById('rep-film'), btn = document.getElementById('rep-film-btn');
+    if (!v || !btn) return;
+    var auto = !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData);
+    function lire() {
+      if (!v.src) v.src = matchMedia('(max-width: 900px)').matches ? v.dataset.petit : v.dataset.grand;
+      var p = v.play(); if (p) p.catch(function () {});
+    }
+    function etat() { btn.classList.toggle('en-lecture', !v.paused); btn.setAttribute('aria-label', v.paused ? 'Lire la vidéo' : 'Mettre la vidéo en pause'); }
+    v.muted = true; btn.hidden = false;
+    v.addEventListener('play', etat); v.addEventListener('pause', etat);
+    btn.addEventListener('click', function () { if (v.paused) { auto = true; lire(); } else { auto = false; v.pause(); } });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (e) { if (e[e.length - 1].isIntersecting) { if (auto) lire(); } else if (!v.paused) v.pause(); }, { threshold: .25 }).observe(v);
+    }
+  })();
+  </script>
+`;
+
 function hub() {
   const url = SITE + '/reparation';
   const faq = faqGenerale();
@@ -478,6 +500,16 @@ ${items.map(carte).join('\n')}
     </div>
 
     <div class="rep-wrap">
+      <section class="rep-section rep-film-section">
+        <div class="section-tag">Dans l'atelier</div>
+        <h2 class="section-title">Votre calculateur,<br><em>réparé sur carte</em></h2>
+        <figure class="rep-film">
+          <video id="rep-film" muted loop playsinline preload="none" width="1920" height="1080" poster="/videos/areprog-reparation-calculateur-poster.jpg" data-grand="/videos/areprog-reparation-calculateur.mp4" data-petit="/videos/areprog-reparation-calculateur-mobile.mp4" aria-label="Animation sans son : le calculateur est ouvert, ses données sont sauvegardées, un régulateur qui ne délivre que 0,3 V au lieu de 5 V est remplacé, la carte est testée puis le boîtier d'origine est refermé."></video>
+          <button type="button" class="rep-film-btn" id="rep-film-btn" aria-label="Lire la vidéo" hidden></button>
+          <figcaption>Vue d'illustration : la carte montrée ne correspond à aucun modèle précis.</figcaption>
+        </figure>
+      </section>
+
       <section class="rep-section">
         <div class="section-tag">Boîtiers réparés</div>
         <h2 class="section-title">Choisissez<br><em>votre boîtier</em></h2>
@@ -518,7 +550,7 @@ ${faqHTML(faq)}
       </section>
     </div>
   </div>
-${foot(script + AVIS_SCRIPT)}`;
+${foot(script + FILM_SCRIPT + AVIS_SCRIPT)}`;
 }
 
 // ── Blocs sitemap / _redirects ────────────────────────────────────────

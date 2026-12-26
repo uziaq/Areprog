@@ -347,7 +347,7 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,800;1,300;1,600&family=Barlow:wght@300;400;500;600&display=swap"/></noscript>
   <link rel="stylesheet" href="/shared.css?v=20261211"/>
-  <link rel="stylesheet" href="/reparation.css?v=20261225"/>
+  <link rel="stylesheet" href="/reparation.css?v=20261226"/>
 </head>
 <body data-page="reparation" data-universe="reparation">
   <div id="nav-container"></div>
@@ -386,6 +386,16 @@
     </div>
 
     <div class="rep-wrap">
+      <section class="rep-section rep-film-section">
+        <div class="section-tag">Dans l'atelier</div>
+        <h2 class="section-title">Votre calculateur,<br><em>réparé sur carte</em></h2>
+        <figure class="rep-film">
+          <video id="rep-film" muted loop playsinline preload="none" width="1920" height="1080" poster="/videos/areprog-reparation-calculateur-poster.jpg" data-grand="/videos/areprog-reparation-calculateur.mp4" data-petit="/videos/areprog-reparation-calculateur-mobile.mp4" aria-label="Animation sans son : le calculateur est ouvert, ses données sont sauvegardées, un régulateur qui ne délivre que 0,3 V au lieu de 5 V est remplacé, la carte est testée puis le boîtier d'origine est refermé."></video>
+          <button type="button" class="rep-film-btn" id="rep-film-btn" aria-label="Lire la vidéo" hidden></button>
+          <figcaption>Vue d'illustration : la carte montrée ne correspond à aucun modèle précis.</figcaption>
+        </figure>
+      </section>
+
       <section class="rep-section">
         <div class="section-tag">Boîtiers réparés</div>
         <h2 class="section-title">Choisissez<br><em>votre boîtier</em></h2>
@@ -825,6 +835,24 @@
     document.addEventListener('click', function (e) { if (!e.target.closest('.rep-search')) box.hidden = true; });
     var help = document.getElementById('rep-help-btn'), panel = document.getElementById('rep-help');
     help.addEventListener('click', function () { panel.hidden = !panel.hidden; help.setAttribute('aria-expanded', String(!panel.hidden)); });
+  })();
+  </script>
+  <script>
+  (function () {
+    var v = document.getElementById('rep-film'), btn = document.getElementById('rep-film-btn');
+    if (!v || !btn) return;
+    var auto = !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData);
+    function lire() {
+      if (!v.src) v.src = matchMedia('(max-width: 900px)').matches ? v.dataset.petit : v.dataset.grand;
+      var p = v.play(); if (p) p.catch(function () {});
+    }
+    function etat() { btn.classList.toggle('en-lecture', !v.paused); btn.setAttribute('aria-label', v.paused ? 'Lire la vidéo' : 'Mettre la vidéo en pause'); }
+    v.muted = true; btn.hidden = false;
+    v.addEventListener('play', etat); v.addEventListener('pause', etat);
+    btn.addEventListener('click', function () { if (v.paused) { auto = true; lire(); } else { auto = false; v.pause(); } });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (e) { if (e[e.length - 1].isIntersecting) { if (auto) lire(); } else if (!v.paused) v.pause(); }, { threshold: .25 }).observe(v);
+    }
   })();
   </script>
   <script src="/reparation-avis.js?v=20261214" defer></script>
